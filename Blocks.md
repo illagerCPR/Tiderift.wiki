@@ -1,5 +1,158 @@
 # 方块图鉴
 
-> **待编撰**（批次 1）。页面规划与素材映射见 [Wiki 编撰计划](_Plan)。
+CubeWorld 共注册 **130 种方块**（`BlockRegistry` 运行时计数；`wheat_crop_0..7` 八个生长阶段各计 1 种，含不可获取的 `air`）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实际 148 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
 
-> 素材来源：src/blocks/、survival-items 笔记
+全部方块由程序化 16×16 SVG 像素画生成（`src/blocks/BlockDefs.js` 内联，无外部图片）。挖掘速度、掉落门控与合成用途详见 [Survival-Mechanics](Survival-Mechanics)、[Tools-Farming](Tools-Farming)、[Inventory-Crafting](Inventory-Crafting)；红石系方块的信号规则见 [Redstone](Redstone)。
+
+## 自然方块（19 种）
+
+| 方块 | name | 获取 / 来源 |
+| --- | --- | --- |
+| 空气 | `air` | 世界默认填充，不可获取 |
+| 石头 | `stone` | 主世界石层；**挖掘掉 `stone` 本身（不掉圆石）**；圆石可熔炼回石头 |
+| 草方块 | `grass_block` | 主世界地表；锄地对它使用即变耕地 |
+| 菌丝体 | `mycelium` | 蘑菇岛地表 |
+| 泥土 | `dirt` | 世界生成；挖草方块也掉泥土 |
+| 砂土 | `coarse_dirt` | 世界生成 |
+| 沙子 | `sand` | 世界生成；熔炼得玻璃 |
+| 红沙 | `red_sand` | 世界生成；熔炼得玻璃 |
+| 沙砾 | `gravel` | 世界生成；**挖掘 10% 掉燧石**（特殊掉落） |
+| 粘土块 | `clay` | 世界生成 |
+| 基岩 | `bedrock` | 世界底部屏障，不可破坏（hardness −1） |
+| 水 | `water` | 流体；空桶舀取得水桶 |
+| 岩浆 | `lava` | 流体，光照 15；空桶舀取得岩浆桶 |
+| 冰 | `ice` | 寒冷生物群系生成 |
+| 浮冰 | `packed_ice` | 寒冷生物群系生成 |
+| 蓝冰 | `blue_ice` | 寒冷生物群系生成 |
+| 雪块 | `snow_block` | 雪原生成 |
+| 雪层 | `snow_layer` | 雪原表层薄雪装饰 |
+| 黑曜石 | `obsidian` | 深层岩浆池缘生成（确定性 hash 置换）；需钻石镐才能掉落 |
+
+## 矿石与深板岩（13 种）
+
+矿石方块默认掉自身，放入熔炉冶炼成对应材料（`src/core/Smelting.js`）。
+
+| 方块 | name | minTier | 冶炼产物 |
+| --- | --- | --- | --- |
+| 煤矿石 | `coal_ore` | 1 | 煤炭 |
+| 铁矿石 | `iron_ore` | 2 | 铁锭 |
+| 金矿石 | `gold_ore` | 3 | 金锭 |
+| 钻石矿石 | `diamond_ore` | 3 | 钻石 |
+| 绿宝石矿石 | `emerald_ore` | 3 | 绿宝石 |
+| 红石矿石 | `redstone_ore` | 3 | 红石（微光，光照 9） |
+| 青金石矿石 | `lapis_ore` | 2 | 青金石 |
+| 铜矿石 | `copper_ore` | 2 | 铜锭 |
+| 深板岩 | `deepslate` | 1 | 深层石层基岩质石材 |
+| 深板岩煤矿石 | `deepslate_coal_ore` | 1 | 煤炭 |
+| 深板岩铁矿石 | `deepslate_iron_ore` | 2 | 铁锭 |
+| 深板岩金矿石 | `deepslate_gold_ore` | 3 | 金锭 |
+| 深板岩钻石矿石 | `deepslate_diamond_ore` | 3 | 钻石 |
+
+## 建材（35 种）
+
+| 方块 | name | 获取 / 来源 |
+| --- | --- | --- |
+| 橡木/云杉/白桦/深色橡木/金合欢原木 | `oak_log` 等 | 树木砍伐（斧类工具）；4 木板可合成回原木 |
+| 橡木/云杉/白桦/深色橡木/金合欢木板 | `*_planks` | 原木加工（合成），最常用的合成原料 |
+| 橡树/云杉/白桦/金合欢树叶 | `*_leaves` | 树冠生成；半透明带透光孔 |
+| 圆石 | `cobblestone` | 石头合成；熔炉配方原料，熔炼得石头 |
+| 苔石 | `mossy_cobblestone` | 要塞等结构生成 |
+| 石砖 | `stone_bricks` | 4 石头合成；要塞主材 |
+| 苔石砖 / 裂石砖 | `mossy_stone_bricks` / `cracked_stone_bricks` | 要塞结构生成；裂石砖也可由石砖熔炼 |
+| 红砖块 | `brick_block` | 粘土球熔炼成红砖后再合成 |
+| 砂岩 / 红砂岩 | `sandstone` / `red_sandstone` | 沙漠地表生成 |
+| 石英块 | `quartz_block` | 下界要塞区域生成 |
+| 玻璃 | `glass` | 沙/红沙熔炼；半透明 |
+| 白色混凝土 | `white_concrete` | 建筑用纯色方块 |
+| 白色陶瓦 | `white_terracotta` | 建筑用方块 |
+| 白色羊毛 | `white_wool` | 羊掉落；床配方原料，村民收购 |
+| 干草块 | `hay_block` | 村庄农田生成 |
+| 书架 | `bookshelf` | 要塞图书馆生成，含书纹侧面 |
+| 铁块 / 金块 / 钻石块 / 绿宝石块 / 青金石块 / 煤炭块 | `iron_block` 等 | 9 锭/矿物压缩合成；铁傀儡召唤用铁块 |
+
+## 功能方块（24 种）
+
+| 方块 | name | 获取 / 来源与用途 |
+| --- | --- | --- |
+| 工作台 | `crafting_table` | 3×3 合成入口（背包仅 2×2），见 [Inventory-Crafting](Inventory-Crafting) |
+| 熔炉 | `furnace` | 8 圆石合成（minTier 1）；燃料+熔炼 |
+| 箱子 | `chest` | 8 木板合成；27 格存储，内容确定性生成见战利品表 |
+| 潜影盒 | `shulker_box` | 潜影壳/箱子/潜影壳 竖排合成；27 格容器，**破坏时内容跟随盒体掉落** |
+| 白色床 | `white_bed` | 3 羊毛×3 木板合成；右键设重生点（单机）+ 夜间跳日出 |
+| TNT | `tnt` | 5 火药 + 4 沙合成 |
+| 火把 | `torch` | 煤 + 木棍合成 ×4；光照 14，cross 渲染 |
+| 海晶灯 | `sea_lantern` | 结构战利品（瞭望塔等）；光照 15 |
+| 红石灯 | `redstone_lamp` | 信号点亮发光（光照 15） |
+| 红石火把 | `redstone_torch` | 红石 + 木棍合成；恒供信号源，光照 14 |
+| 红石粉 | `redstone_wire` | 信号传导线，cross 渲染 |
+| 红石块 | `redstone_block` | 9 红石合成；常开信号源 |
+| 拉杆 | `lever` | 木棍 + 圆石合成；开关信号（方块+物品**双注册**） |
+| 石按钮 / 橡木按钮 | `stone_button` / `oak_button` | 2 圆石 / 2 木板合成；脉冲信号（石按钮双注册） |
+| 活塞 | `piston` | 木板+铁锭+圆石+红石合成；推拉方块 |
+| 粘性活塞 | `sticky_piston` | 粘液球 + 活塞合成；可拉回方块 |
+| 活塞头 | `piston_head` | 活塞伸出时的动态方块，不可正常获取 |
+| 音符盒 | `note_block` | 8 木板 + 红石合成 |
+| 橡木门 / 铁门 | `oak_door` / `iron_door` | 木板 / 铁锭合成 |
+| 橡木活板门 | `oak_trapdoor` | 6 木板合成 |
+| 凋零骷髅头颅 | `wither_skeleton_skull` | 凋零骷髅掉落；与灵魂沙摆 T 型召唤凋灵（方块+物品双注册） |
+| 信标 | `beacon` | 3 玻璃 + 下界之星 + 5 黑曜石合成；金字塔基座激活给 buff，光照 15 |
+
+## 作物与植物（20 种）
+
+| 方块 | name | 说明 |
+| --- | --- | --- |
+| 耕地 | `farmland` | 锄地对草方块/泥土使用获得；靠近水分层时作物生长更快 |
+| 小麦（8 阶段） | `wheat_crop_0` … `wheat_crop_7` | **8 个生长阶段各为独立方块 id**（阶段不依赖 id 连续，`src/core/crops.js` 惰性查表）；每 8s 一拍随机推进 1 段，湿润耕地概率 0.3→0.6；成熟收获 = 小麦×1 + 种子 1–3，未熟仅种子×1 |
+| 草丛 | `tall_grass` | 草原装饰，cross 渲染；**破坏 40% 掉小麦种子**（种子主来源） |
+| 睡莲 | `lily_pad` | 水面 flat 渲染装饰 |
+| 向日葵 | `sunflower` | 平原装饰，cross 渲染 |
+| 红色蘑菇 / 棕色蘑菇 | `red_mushroom` / `brown_mushroom` | 蘑菇岛/树荫生成 |
+| 蘑菇柄 / 红色蘑菇盖 / 棕色蘑菇盖 | `mushroom_stem` 等 | 巨型蘑菇结构组成 |
+| 仙人掌 | `cactus` | 沙漠生成 |
+| 南瓜 | `pumpkin` | 平原生成；铁傀儡召唤材料 |
+| 西瓜 | `melon` | 世界生成；破坏得西瓜片 |
+
+## 下界 / 末地 / 天域方块（19 种）
+
+| 方块 | name | 获取 / 来源 |
+| --- | --- | --- |
+| 下界岩 | `netherrack` | 下界主体地形；熔炼得下界砖 |
+| 灵魂沙 | `soul_sand` | 下界地形；凋灵召唤基座 |
+| 岩浆块 | `magma_block` | 下界地形；自发光（光照 6） |
+| 下界砖块 | `nether_bricks` | 下界要塞主材（minTier 1） |
+| 荧石 | `glowstone` | 下界生成 + 天域结构使用；光照 15 |
+| 下界传送门 | `nether_portal` | 黑曜石门框 + 打火石点燃，portal 渲染，光照 13 |
+| 末地石 | `end_stone` | 末地主岛地形 |
+| 紫珀块 / 紫珀柱 | `purpur_block` / `purpur_pillar` | 末地城主材 |
+| 末地砖 | `end_stone_bricks` | 末地城结构 |
+| 紫颂植株 / 紫颂花 | `chorus_plant` / `chorus_flower` | 末地外岛紫颂树 |
+| 末地传送门框架 | `end_portal_frame` | 要塞传送门房生成，不可破坏 |
+| 末地传送门框架（已嵌眼） | `end_portal_frame_eye` | 嵌入末影之眼后的状态 |
+| 末地传送门 | `end_portal` | 12 框架全部嵌眼后激活，光照 15 |
+| 末地折跃门 | `end_gateway` | 击杀末影龙后激活的返程折跃 |
+| 龙蛋 | `dragon_egg` | 击杀末影龙后在主岛中心 (0,0) 生成；真实方块可挖走 |
+| 末影水晶 | `end_crystal` | 末地黑曜石柱顶，为龙回血；光照 15 |
+| 天域传送门 | `aether_portal` | 天域维度入口，portal 渲染，光照 13 |
+
+## 挖掘掉落等级门控（minTier）
+
+门控判定收口在 `Game._blockDropName`：方块 `def.minTier > 0` 时，需手持**类型匹配**的工具（`held.tool === def.tool`）且 `held.tier ≥ minTier` 才掉落。**徒手/低级工具仍能挖碎方块，只是不掉落**（单机不进背包、联机不发 `drop_spawn`）。挖掘速度不受门控影响（速度只看工具类型匹配，另见 [Tools-Farming](Tools-Farming)）。
+
+| minTier | 所需镐级 | 涵盖方块 |
+| --- | --- | --- |
+| 1 | 石镐+（木镐无效） | 石头、深板岩、煤矿石/深板岩煤矿石、圆石、苔石、石砖/苔石砖/裂石砖、红砖块、下界砖块、砂岩/红砂岩、石英块、熔炉 |
+| 2 | 铁镐+ | 铁矿石、铜矿石、青金石矿石、深板岩铁矿石、铁块 |
+| 3 | 钻石镐+ | 金矿石、红石矿石、钻石矿石、绿宝石矿石、深板岩金/钻石矿石、金块、钻石块 |
+| 4 | 仅钻石镐（tier 4） | 黑曜石（hardness 12） |
+
+- 特殊掉落也在 `_blockDropName` 分支：`gravel` → 10% `flint`（其余掉自身）；新增特殊方块掉落**勿在调用点散写**，统一加分支。
+- 矿石挖掘经验按 `ORE_XP` 表（煤 1 / 红石 2 / 青金 3 / 钻 7 / 绿宝 7，铁金不给）；**掉落被门控拒绝时经验也不给**。
+- 注意 `BlockRegistry.register` 是白名单——def 新增字段必须显式透传，否则静默丢弃（`minTier` 曾被吞）。
+
+## 双注册与创造物品栏
+
+- **同名双注册**（既是方块又在 `ItemDefs` 注册物品）：`lever`（拉杆）、`stone_button`（石按钮）、`wither_skeleton_skull`（凋零骷髅头颅）。
+- **名称异构双注册**：方块 `redstone_torch` ↔ 物品 `redstone_torch_item`（红石火把）；物品 `bone_meal` 与 `bone_meal_item` 两个名字同为"骨粉"（历史遗留，使用交互两个名字都接受——注意 `bone_meal` 并非方块）。
+- 创造物品栏**方块优先、同名只显示一次**：`InventoryScreen.renderCreative` 先列方块（跳过 `air`），再用 `Set` 过滤同名物品（见 `src/ui/InventoryScreen.js`）。
+
+> 素材来源：src/blocks/BlockDefs.js、src/items/ItemDefs.js（源码枚举）、docs/agent-notes/survival-items.md
