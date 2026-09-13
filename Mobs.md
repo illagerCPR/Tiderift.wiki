@@ -86,7 +86,8 @@ CubeWorld 的世界里，白天有悠闲游荡的动物与赶集般的村民，�
 - [生存机制](Survival-Mechanics)：经验、Boss 奖励与生存规则
 - [常见问题](FAQ)：游玩中的其他疑问
 
-> TODO(核对源码)：龙败奖励链的具体奖励内容未在素材中确认，正文仅链接生存机制页。
-> TODO(核对源码)：苦力怕爆炸是否会破坏地形未在素材中确认，上文仅描述爆炸波及范围与粒子表现。
+> **龙败奖励链**（源码 `src/player/Game.js` `_activateEndRewards`）：末影龙被击败后会依次触发三件事——①末地出生点旁升起基岩喷泉造型的返程门（3×3 末地传送门 + 12 个已嵌眼的传送门框架，踩上即回主世界，地面不合适时自动垫黑曜石台）；②主岛边缘与外岛边缘成对升起折跃门（站入门中同维传往外岛）；③主岛中央从高处往下数第一块实心方块的顶面生成一枚龙蛋——真实方块，可以挖走。
+
+> **苦力怕爆炸会破坏地形**：爆炸以自身为球心，半径 3 格内的方块（基岩等不可破坏方块除外）会被直接清除，方块不留掉落物、只有碎屑粒子（源码 `src/entity/Mob.js` `explode()`、`src/entity/MobManager.js` `processExplosions()`）。
 
 > 素材来源：project-mc `README.md`（特性列表怪物系统/战斗扩展条目、局域网联机节及已知限制）、`docs/agent-notes/mobs-entities.md`（怪物系统、受击反馈、P3 被动动物/末影人、阶段 7-8 建模、Idea-2D/2E）、`src/entity/MobTextures.js`（MobTypes 定义：掉落表/经验/中文名）、`src/entity/MobManager.js`（生成表与末地城潜影贝点位）、`tests/nether-mobs.mjs`、`tests/end-dragon.mjs`、`tests/aether-mobs.mjs`。

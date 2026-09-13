@@ -163,6 +163,6 @@
 
 [Architecture-Overview](Architecture-Overview) · [Server-Internals](Server-Internals) · [Server-Hosting](Server-Hosting) · [Admin-Panel](Admin-Panel) · [Multiplayer-Guide](Multiplayer-Guide) · [Multiplayer-Limitations](Multiplayer-Limitations) · [Dimensions-Portals](Dimensions-Portals) · [Testing-Guide](Testing-Guide)
 
-> TODO(核对源码)：设计文档 §5.2 的 `set_time` 字段名（`t`）与源码 `msg.time` 不一致，本文按源码记录，设计文档尚未回改。
+> 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
 > 素材来源：project-mc/server/protocol.js、project-mc/server/room.js、project-mc/server/index.mjs、project-mc/server/ratelimit.js、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js

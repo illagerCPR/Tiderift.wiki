@@ -69,6 +69,6 @@
 - [Mobs](Mobs) — 可刷的四种怪物
 - [Chat-Commands](Chat-Commands) — 联机聊天命令
 
-> TODO(核对源码)：README 特性列表写命令面板含「给物品」等调试命令，但 agent-notes/ui-misc.md 的功能清单只记录传送 / 模式 / 刷怪 / 时间四项，两处不一致，请以 `src/ui/CommandPanel.js` 为准核对。
+> 核对源码（`src/ui/CommandPanel.js` 全文）：命令面板**没有「给物品」功能**——README 特性列表所述「给物品」未实装，功能以上方四项为准。面板实际另有「探索：附近建筑」（列出村庄 / 要塞 / 下界要塞等坐标，可点行内按钮直接传送）与「维度传送」两个板块；刷怪按钮按已注册生物动态枚举，不止正文所列 4 种。
 
 > 素材来源：project-mc/docs/agent-notes/ui-misc.md（「命令面板（作弊系统）」节全节）；project-mc/README.md（特性列表「命令面板」条目、操作说明键位表 C / ESC、局域网联机节「游戏内命令」）
