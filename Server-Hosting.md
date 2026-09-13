@@ -1,5 +1,97 @@
 # 服主运维
 
-> **待编撰**（批次 3）。页面规划与素材映射见 [Wiki 编撰计划](_Plan)。
+面向服主的运维手册：启停服务器、`config.json` 逐项详解、世界备份与恢复、限速调优、改配置的两种途径与部署验证。管理面板的功能细节见 [服务器管理面板](Admin-Panel)。
 
-> 素材来源：server/config.js、multiplayer 笔记（Idea-4）
+## 启动与停止
+
+| 系统 | 启动 | 停止 |
+|---|---|---|
+| Linux / macOS | `./start.sh server` | `./start.sh server-stop` |
+| Windows (PowerShell) | `.\start.cmd server` | `.\start.cmd server-stop` |
+
+- 启动后监听 `ws://0.0.0.0:3001/ws`，同时开放管理面板 `http://<服务器IP>:3001/`。
+- **缺依赖自动安装**：脚本检测到 `server/node_modules/ws` 缺失时，自动在 `server/` 下执行 `npm install`（start.sh 与 start.cmd 行为一致）。
+- Windows 首次监听可能弹出防火墙授权，需**放行 TCP 3001**。
+- 服务器重启后，玩家需按**相同房间名**重新加入以恢复世界；断线自动重连仅在服务器运行期间有效。
+
+## config.json 详解
+
+默认值以 `server/config.js` 为权威来源；运行时实际读写 `server/config.json`（面板改动会自动写入该文件）。
+
+| 名称 | 含义 | 默认值 | 合法范围 |
+|---|---|---|---|
+| `dropTtlMs` | 掉落物过期毫秒 | `300000`（5 分钟） | 1000 ~ 3600000 |
+| `heartbeatMs` | 心跳间隔毫秒（超时未收到 pong 视为掉线） | `15000` | 2000 ~ 60000 |
+| `maxPlayersPerRoom` | 每房间最大玩家数（超出拒绝加入） | `10` | 1 ~ 64 |
+| `rateLimits.chat` | 聊天/命令每分钟令牌桶容量（0 = 不限制） | `30` | 0 ~ 100000 |
+| `rateLimits.block` | `block_set` 每分钟容量（0 = 不限制） | `900` | 0 ~ 100000 |
+| `rateLimits.state` | `player_state` 每分钟容量（0 = 不限制） | `1800` | 0 ~ 100000 |
+| `backupIntervalMinutes` | 自动备份间隔分钟（0 = 关闭） | `0` | 0 ~ 14400（最多 10 天） |
+| `backupKeep` | 每房间保留备份份数 | `10` | 1 ~ 50 |
+| `adminToken` | 管理口令（空 = 关闭鉴权） | `""`（空） | 字符串 ≤64 |
+| `adminTokenExpires` | 口令过期时间，**存盘为 Unix 秒**（面板按分钟输入、保存时自动换算） | `0`（永不过期） | 0 ~ 4102444800 |
+| `adminAccounts` | 多账号列表 `[{token,label,expires,role}]` | `[]`（不鉴权） | ≤10 个账号；token 1~64 字符、备注 ≤24、role 为 `op`/`viewer` |
+| `roomWhitelist` | 房间白名单 `{房间名: [昵称...]}`，非空时仅名单内昵称可进 | `{}`（不启用） | ≤32 房 × 每房 ≤16 昵称 |
+| `roomOps` | 房间 op 名单（host 级游戏权限） | `{}`（不启用） | 同上 |
+| `roomSettings` | 房间开关 `{房间名: {pvp,mobs}}` | `{}`（全开） | 仅认 boolean，缺省 = 开 |
+
+- 读取规则：字段缺失/非法/越界时**回退默认值**；JSON 语法错误则整体读取失败并以默认配置启动——手工编辑后建议先过一遍 JSON 校验。
+- 旧配置只写 `adminToken` 的会自动迁移为 `default` 账号。
+
+## 备份与恢复
+
+| 机制 | 说明 |
+|---|---|
+| 世界落盘 | 每房间世界保存为 `server/world/<房间名>.json`，**服务器重启不丢世界**：重启后同名进房自动恢复 |
+| 玩家档案 | `server/world/players/<房间名>.players.json`：背包/位置/生命/饥饿/经验等；客户端 15 秒上报、服务器 10 秒节流落盘（退房立即落盘）——**换设备重进不丢**；位置仅同维度恢复 |
+| 自动备份 | 每 `backupIntervalMinutes` 分钟一次（0 = 关闭），服务器每 60 秒巡检一次；只备份**内存中已建世界**的房间；超出 `backupKeep` 的旧份自动清理；每次备份写操作日志；重启后备份计时重新开始 |
+| 手动备份 | 面板「下载房间备份」：内存有世界则直出最新快照（比磁盘存档新），否则回读磁盘存档，都没有返回 404（op 专属） |
+
+- 备份文件：`server/world/backups/<房间名>-<毫秒时间戳>.json`，与房间存档为**同一序列化格式**，列表按时间降序。
+- **恢复**：停服 → 将备份 JSON 覆盖为 `server/world/<房间名>.json` → 重启服务器后同名进房即恢复。
+- 「删除房间」只移除世界存档本身，`backups/` 与 `players/` 目录不受影响；换/新建世界只需换一个房间名。
+
+## 限速说明
+
+聊天/方块/状态三档**令牌桶**限速（`server/ratelimit.js`），限额 = **每分钟消息数**，`0` = 不限制：
+
+| 档位 | 覆盖消息 | 默认容量 | 阈值依据 |
+|---|---|---|---|
+| `chat` | 聊天与聊天命令（`/` 开头同档） | `30` | 人工节奏 |
+| `block` | `block_set`（挖/放方块） | `900` | 挖放峰值约 15 次/秒 |
+| `state` | `player_state`（20Hz 位置状态） | `1800` | 客户端 20Hz = 1200/分钟，留余量 |
+
+- **热生效**：面板改容量立即生效；容量调小时桶内已有令牌自动收敛。
+- 超速消息被**直接丢弃**并按玩家分档计数，面板「限速丢包」列可见；**正常游玩不会触发**默认阈值。
+- 未列出类型的消息与 `PING`/`PONG`/`HELLO` **天然豁免**——心跳绝不丢。
+
+## 改配置的两种方式
+
+| 方式 | 生效时机 | 适用场景 |
+|---|---|---|
+| 面板热改 | **修改即生效**，自动写入 `server/config.json`（重启保留；非法值忽略） | 日常调整：限速、备份、口令、房间设置等 |
+| 编辑 `config.json` 后重启服务器 | 重启后生效 | 服务器未运行、面板被锁死、批量修改 |
+
+> 锁死逃生口：口令到期后面板仍可续期/关闭鉴权（见 [服务器管理面板](Admin-Panel) §鉴权）；若面板也无法进入，编辑 `server/config.json` 清空 `adminToken` 与 `adminAccounts` 后重启服务器。
+
+## 验证部署
+
+```bash
+./server/run-all-tests.sh   # 一键回归：清状态 → 起服 → 跑全部套件 → 停服（CI 同款入口）
+```
+
+- 回归对**同一台持续运行的服务器**非幂等（测试会遗留房间存档并改动口令）：重复跑批前重启服务器，或清空 `server/world/` 与 `server/config.json`——`run-all-tests.sh` 已自动处理。
+- 各测试套件覆盖范围见 [测试指南](Testing-Guide)。
+
+## 性能与已知事项
+
+- 客户端单机模式**每 30 秒自动保存**一次本地存档，大存档的周期性序列化是已知**单帧尖峰**来源；联机客户端不做本地自动保存（世界状态由服务器落盘），该尖峰不出现在联机中。
+- 可通过面板「状态总览」的方块改动数与掉落物数评估房间负载；需要控制掉落物账本规模时，可调小 `dropTtlMs`。
+
+## 相关页面
+
+- 面板功能与鉴权：[服务器管理面板](Admin-Panel)；玩家开房流程：[局域网联机](Multiplayer-Guide)
+- 服务器内部实现：[服务器内部](Server-Internals)；协议与账本：[网络协议](Network-Protocol)
+- 存档边界：[存档格式](Save-Formats)；联机限制：[联机已知限制](Multiplayer-Limitations)
+
+> 素材来源：README §局域网联机（§1/§4/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6、Idea-3C/4B/4C）、server/config.js、server/store.js、server/ratelimit.js、start.sh / start.cmd、src/player/Game.js（autoSaveInterval）
