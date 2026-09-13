@@ -1,0 +1,148 @@
+# CubeWorld Wiki 编撰计划
+
+> 本计划由项目现状调研拟定，随编撰进展滚动更新。
+> 仓库：`illagerCPR/CubeWorld`（本地工作副本 `~/projects/project-mc/`）· 本 Wiki 仓库：`CubeWorld.wiki`
+
+## 1. 定位与读者
+
+Wiki 是项目的**权威文档站**，服务于三类读者：
+
+| 读者 | 关心什么 | 对应板块 |
+|---|---|---|
+| 玩家 | 怎么玩、有什么内容、怎么联机 | 玩家手册 · 世界与生物 · 联机指南 |
+| 房主/服主 | 开房、管理面板、运维与排障 | 联机指南 |
+| 贡献开发者 | 架构、协议、确定性约束、测试与踩坑 | 开发者文档 |
+
+写作原则：**玩家页讲"是什么、怎么用"，开发者页讲"为什么这样设计、约束是什么"**，两侧互链但不混写。
+
+## 2. 信息源与素材映射
+
+所有页面必须从下列一手素材提炼改写，**禁止臆造参数**；素材未覆盖的细节须回源码核对（`src/`、`server/`、`tests/`），核对不了先标注 `> TODO(核对源码)`。
+
+| 素材 | 位置 | 主要滋养板块 |
+|---|---|---|
+| README（261 行） | `project-mc/README.md` | 全站骨架：特性总览、快速开始、联机教程、操作键位、项目结构、架构要点、已知限制 |
+| 局域网联机设计文档（648 行） | `docs/lan-multiplayer-design.md` | 联机指南（§4 运行形态）、网络协议、服务器内部、架构总览 |
+| 各子系统批次踩坑备忘（7 篇约 490 行） | `docs/agent-notes/`（ui-misc / survival-items / dimensions-portals / rendering-lighting / worldgen-structures / mobs-entities / multiplayer） | 对应特性页的实现细节 + Known-Pitfalls 踩坑集 |
+| AGENTS.md | `project-mc/AGENTS.md` | 开发工作流、提交与交付约定、版本发布纪律 |
+| 确定性测试（15 个） | `project-mc/tests/*.mjs` | 世界生成/结构/群系页面的行为佐证、Testing-Guide |
+| 服务器回归套件（12 个） | `server/test-*.mjs` + `run-all-tests.sh` | Testing-Guide、协议页消息清单 |
+| 源码 | `src/`（player/world/core/render/entity/audio/workers/ui/net/blocks/items）与 `server/` | 参数核对、实现细节兜底 |
+| Release 历史 | GitHub Releases | Changelog |
+
+## 3. 页面规划（信息架构）
+
+命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[[Page-Name|中文显示]]`（gollum 与 GitHub Wiki 双端兼容）。共 39 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
+
+### 板块 A · 首页与导航
+| 页面 | 内容要点 | 主要素材 |
+|---|---|---|
+| `Home` * | 项目一图流简介（3 句话）+ 五大板块入口 + 最新 Release 徽标 | README 开头 |
+| `_Sidebar` * | 全站目录树（常驻左侧） | 本计划 §3 |
+| `_Footer` * | 仓库链接、License/素材声明一行 | — |
+
+### 板块 B · 玩家手册（上手与机制）
+| 页面 | 内容要点 | 主要素材 |
+|---|---|---|
+| `Quick-Start` * | 环境要求、安装、dev/构建/启动命令（start.sh / start.cmd） | README §快速开始 |
+| `Game-Modes` * | 创造/生存/旁观三模式差异、飞行、命令存档开关 | README、ui-misc |
+| `Controls` * | 全键位表（WASD/E/C/T/R/F5/ESC…）+ 观战键位 | README §操作说明 |
+| `Inventory-Crafting` * | 背包/快捷栏、合成、JEI 伴随面板（R 查配方）、潜影盒 | README、ui-misc |
+| `Survival-Mechanics` * | 生命/饥饿/经验/盔甲、床与重生点、死亡掉落规则 | survival-items（P1/P2） |
+| `Tools-Farming` * | 挖掘工具（速度/等级门控）、桶、耕种（锄地/播种/收获）、弓蓄力 | survival-items（P1/P3） |
+| `Redstone` * | 拉杆/活塞/TNT/红石灯等元件与收敛规则 | README、multiplayer 笔记 |
+| `Blocks` * | 方块图鉴（60+ 材质）：分类 + 获取方式 | blocks/、survival-items |
+| `Items` * | 物品图鉴（85 图标）：分类 + 来源 | items/、survival-items |
+| `Commands-Panel` * | C 键命令面板：传送/时间/模式/给物品等 | ui-misc（命令面板） |
+
+### 板块 C · 世界与生物
+| 页面 | 内容要点 | 主要素材 |
+|---|---|---|
+| `World-Generation` * | 确定性种子生成、地形/群系/结构"纯函数"概念（玩家视角） | README 架构要点 |
+| `Biomes` * | 群系清单与规模档位（小/中/大/巨大）、已实现与规划中 | worldgen-structures（群系扩展） |
+| `Caves` * | 自然洞穴：意面通道 + 奶酪空腔、岩浆湖、露头 | worldgen-structures（W 批次） |
+| `Structures` * | 总览页：村庄/要塞/下界要塞/末地城 生成与战利品箱子 | worldgen-structures（T0-T5）、tests |
+| `Villages-Villagers` * | 村庄结构、村民 AI/交易表、僵尸猎杀村民、铁傀儡护村 | README、mobs-entities |
+| `Dimensions-Portals` * | 主世界/下界/末地/天域四维度、传送门搭建与通行 | dimensions-portals |
+| `Nether` * | 下界专属：灵魂沙峡谷、要塞、下界怪物、黑曜石生存闭环 | dimensions-portals、survival-items P0 |
+| `The-End` * | 末影龙战、龙蛋/龙败奖励、末地城、末地折跃门 | dimensions-portals、tests |
+| `Mobs` * | 生物图鉴：敌对（僵尸/骷髅/苦力怕/蜘蛛/末影人/凋零骷髅/凋零 Boss）、被动动物、Boss AI 与掉落 | mobs-entities、README |
+
+### 板块 D · 联机指南（玩家与服主）
+| 页面 | 内容要点 | 主要素材 |
+|---|---|---|
+| `Multiplayer-Guide` * | thin-host 一句话概念（玩家视角）、开房/加入步骤、防火墙、断线重连 | README §局域网联机 |
+| `Chat-Commands` * | T 聊天命令：`/rooms` `/seed` `/room` `/rebuild` `/help` | README 联机节 |
+| `Admin-Panel` * | 管理面板全功能：状态/配置/广播/踢人/世界管理/白名单/多账号/鉴权/日志 | README §管理面板、multiplayer 笔记 |
+| `Server-Hosting` * | 服主运维：启动/停止、config.json 项详解、备份与恢复、性能注意 | server/config.js、Idea-4 笔记 |
+| `Multiplayer-Limitations` * | 已知限制清单（怪物漂移/LWW/背包不同步/观战…）及原因 | README §已知限制 |
+
+### 板块 E · 开发者文档
+| 页面 | 内容要点 | 主要素材 |
+|---|---|---|
+| `Architecture-Overview` * | thin-host + 各端自跑总图、模块地图（src/ 各目录职责）、三大架构红利 | README §架构要点、lan-design §2-3 |
+| `Deterministic-Worldgen` * | 确定性约束：seed 纯函数、禁 Math.random、兼容面纪律、Worker 化 | lan-design、worldgen/mobs 笔记 |
+| `Lighting-Engine` * | 双通道 BFS 天光/方块光、增量更新、平滑光照+AO、纯客户端不进协议 | README、rendering-lighting |
+| `Rendering-Pipeline` * | ChunkMesh/Worker 网格构建、粒子、后处理、SVG 纹理、远端玩家渲染 | rendering-lighting、ui-misc |
+| `Entity-AI` * | Mob/MobManager、box-parts 建模、Boss AI（凋零/末影龙）、事件同步取舍 | mobs-entities |
+| `Audio-Engine` * | WebAudio 程序化合成：九类分路、距离衰减、怪物语音、BGM | ui-misc（Idea-3A/B） |
+| `Network-Protocol` * | C2S/S2C 消息类型全表、账本模型（LWW/容器/掉落物/档案）、限速、RTT 插值 | lan-design §5/§7、protocol.js、multiplayer 笔记 |
+| `Server-Internals` * | room/store/config/ratelimit 职责、世界落盘与备份、玩家档案 | server/ 源码、lan-design §10 |
+| `Save-Formats` * | 本地 localStorage 槽位格式、服务器落盘快照、存什么/不存什么的边界 | README 架构要点、store.js |
+| `Testing-Guide` * | 12 服务器套件 + 15 确定性测试逐个说明、run-all-tests 用法、非幂等注意 | README §回归测试、tests/ |
+| `Dev-Workflow` * | node --check、构建、CI、提交/push 约定、版本发布 checklist（常量核对！） | AGENTS.md |
+| `Known-Pitfalls` * | 全部踩坑备忘按主题重组成检索式清单（本 wiki 独有价值） | agent-notes 全部 7 篇 |
+
+### 板块 F · 杂项
+| 页面 | 内容要点 | 主要素材 |
+|---|---|---|
+| `FAQ` * | 装机/联机/存档高频问题（随批次 1-3 沉淀） | 各页常见问答 |
+| `Changelog` * | Release 时间线（版本号纪律已入 Dev-Workflow） | GitHub Releases |
+| `Credits` * | 原版像素风重绘素材声明、技术栈致谢 | README、res/ |
+
+## 4. 编撰批次与里程碑
+
+按"先能用、后深入"排序，每批次完成即 commit（建议同步 push）并用 gollum 通读验收。
+
+| 批次 | 内容 | 产出 | 验收标准 |
+|---|---|---|---|
+| **批次 0 · 骨架**（已完成） | 建 `_Sidebar`/`_Footer`/Home 改版/全部占位页（每页含标题 + 一句现状 + TODO 标记）+ `preview.sh` | 39 页可导航骨架 | gollum 中侧边栏全链接可点，无红链 |
+| **批次 1 · 玩家上手** | 板块 B 全部 10 页 | 玩家可照页开玩 | 快速开始命令逐条可执行；键位表与 README 一致 |
+| **批次 2 · 世界与生物** | 板块 C 全部 9 页 | 图鉴类页面成型 | 生物/结构清单与 tests/、笔记交叉核对无出入 |
+| **批次 3 · 联机与服主** | 板块 D 全部 5 页 | 服主可照页开房管服 | 管理面板功能清单与 admin.html/README 一致 |
+| **批次 4 · 开发者文档** | 板块 E 全部 12 页（最重） | 协议表、踩坑集、测试指南齐备 | Network-Protocol 消息表与 protocol.js 对账；Known-Pitfalls 覆盖 7 篇笔记全部条目 |
+| **批次 5 · 打磨** | FAQ、Changelog、Credits、全站交叉链接、双端渲染检查 | 全站收口 | 无红链、无 TODO(核对源码) 残留、gollum 与 GitHub Wiki 渲染一致 |
+
+预估总工作量：6-7 个编撰日；批次 4 占一半，可再按 E 板块页拆成 4a（架构/协议/服务器）与 4b（引擎细节/测试/工作流）两批。
+
+## 5. 写作规范
+
+1. **语言**：简体中文；代码、命令、文件路径、参数名保留英文原样。
+2. **命名与链接**：文件名英文连字符；链接用 `[[Page-Name|中文显示]]`，站外链接用标准 Markdown。
+3. **可溯源性**：每页末尾加 `> 素材来源：` 区块列出出处文档/源文件；从踩坑笔记提炼的内容保留"现象→原因→修法"三段式。
+4. **事实纪律**：数值参数（如火把照亮 14 格、掉落物 5 分钟消失）必须标注出处；两处素材冲突时以源码为准并在页内注明。
+5. **代码块**：标注语言与文件路径（```js // src/core/LightEngine.js），玩家页代码块最少化。
+6. **图片**：先文字后补图；游戏画面截图用 agent-browser/playwright 对着 dev server 抓（批次 5 可选），存 wiki 仓库根目录 `images/`。
+7. **gollum 兼容**：只使用双端都支持的语法（标题/表格/围栏代码块/wiki 链接），避免 GitHub 特有 `note` 提示块与 HTML 深度嵌套。
+
+## 6. 预览与验收（gollum）
+
+gollum 6.1.0 已安装，直接指向本仓库工作区预览（编辑 .md 即时可见）：
+
+```bash
+# 启动预览（默认端口 4567）
+gollum --port 4567 /home/illager_aris/projects/cw-wiki/CubeWorld.wiki
+# 浏览器打开 http://127.0.0.1:4567
+```
+
+- 也可用随本计划创建的 `preview.sh`（仓库根目录）一键启动/停止。
+- gollum 读取工作区文件，未 commit 的草稿也能预览 → 验收前先看草稿、确认后再 commit。
+- 推送到 GitHub 后访问 https://github.com/illagerCPR/CubeWorld/wiki 对比双端渲染。
+
+## 7. 风险与注意事项
+
+- **页面名大小写**：gollum 区分大小写，GitHub Wiki 链接不区分 → 统一按本计划页面名拼写，避免双端链接漂移。
+- **素材时效**：README/笔记随项目迭代，编撰时以工作副本 `~/projects/project-mc/` 当前 master 为准；大版本发布后回查 §2 素材表。
+- **中文页面名诱惑**：不用。中文文件名在 GitHub Wiki 可用但 URL 编码难看且跨端易碎，坚持英文文件名。
+- **Home 页**：GitHub Wiki 固定以 `Home` 为首页，改名需同步改仓库设置，不动它。
+- **推送纪律**：沿用项目约定——每批次完成后 commit 并 push，不积压本地提交。
