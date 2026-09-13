@@ -1,5 +1,109 @@
 # 架构总览
 
-> **待编撰**（批次 4）。页面规划与素材映射见 [Wiki 编撰计划](_Plan)。
+本页面向贡献开发者，描述 CubeWorld 的总体架构：客户端如何组织、联机服务器承担什么、哪些横向约定必须遵守。玩法层面见 [Home](Home)，联机使用见 [Multiplayer-Guide](Multiplayer-Guide)，服务器内部细节见 [Server-Internals](Server-Internals)。
 
-> 素材来源：README §架构要点、lan-multiplayer-design.md §2-3
+## 总体模型：thin-host + 各端自跑
+
+CubeWorld 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机共用同一套客户端代码。联机采用**轻量主机（thin-host）+ 各端自跑**模型：
+
+- **服务器不是游戏权威，只是"账本 + 广播总线"**。Node 服务器（`server/`）只做：房间/玩家管理（多房间隔离）、seed 与 biomeScale 的唯一来源（host 决定）、方块/容器（箱子）/掉落物账本的 last-write-wins 仲裁、昼夜时间权威、消息广播与转发、世界落盘与玩家档案存储。
+- **每个客户端本地确定性自模拟**：拿到相同 seed 后自行生成世界、自跑物理/AI/红石，对本地世界完全自洽（能单机运行）。网络只同步"本地产生的外部可见状态"增量，并接收"别人产生的状态"。
+
+```
+              ┌──────────────────────────────────┐
+              │    Node 房间服务器 (server/)      │
+              │  · 房间/玩家管理（多房间隔离）     │
+              │  · seed / biomeScale 唯一来源     │
+              │  · 方块/容器/掉落物账本仲裁        │
+              │  · 昼夜时间权威                   │
+              │  · 消息广播/转发 + 世界落盘        │
+              └────────────────┬─────────────────┘
+               WebSocket /ws (ws://主机IP:3001)
+       ┌─────────────────────┴──────────────────────┐
+       ▼                                            ▼
+┌────────────────┐                          ┌────────────────┐
+│   客户端 A      │    同 seed，各自生成      │   客户端 B      │
+│   Game 实例     │◄──── 地形完全一致 ──────►│   Game 实例     │
+│   本地物理/AI   │     只同步修改增量        │   本地物理/AI   │
+│   setBlock→上报 │                          │   setBlock→上报 │
+│   渲染远端玩家   │                          │   渲染远端玩家   │
+└────────────────┘                          └────────────────┘
+```
+
+### 为什么不选权威服务器（选型记录）
+
+| 方案 | 思路 | 结论 |
+|---|---|---|
+| A. 权威服务器 | 世界/物理/AI 全在 Node，客户端只发输入 | 否决：`Game.update()` 与 DOM/Three.js 紧耦合，等价于把核心逻辑重写一遍到服务端，工作量与风险最大 |
+| B. WebRTC P2P | 浏览器直连，无服务器 | 否决：信令握手/仲裁麻烦，且仍需要一个协调节点，对局域网收益低 |
+| **C. 轻量主机 + 各端自跑（选用）** | Node 服务器做房间管理 + 方块仲裁 + 玩家中继；各客户端同 seed 自行生成世界、自跑本地物理/AI，只同步增量 | 改动可控、可渐进 |
+
+## 三个"架构红利"
+
+联机模型之所以可行，依赖客户端架构中三个既有事实（lan-multiplayer-design.md §2.2）：
+
+| # | 红利 | 内容 | 联机意义 |
+|---|---|---|---|
+| 1 | 确定性世界生成 | `TerrainGenerator(seed)` 用 SimplexNoise + LCG 伪随机，全流程无 `Math.random` | 客户端只需拿到 `seed` 即可本地生成世界，网络只同步"修改增量"，地形零协议传输 |
+| 2 | `setBlock` 唯一写入入口 | 在 `World.setBlock` 挂回调即可截获所有方块变更（挖掘/放置/活塞/TNT 全覆盖） | 天然的网络上报 hook 点 |
+| 3 | `modifiedBlocks` 现成增量格式 | `"x,y,z" -> id` 增量表随每次写方块维护 | 与网络消息格式天然一致 |
+
+## 客户端模块地图（`src/`）
+
+| 目录/文件 | 职责 |
+|---|---|
+| `src/main.js` | 入口：创建单个 `Game` 实例 + `MenuScreen` + `NetworkManager`，`window.game` 全局暴露 |
+| `src/version.js` | 版本常量（`BUILD` / `VERSION_LABEL`，主界面与 HUD 左下角引用） |
+| `src/player/` | `Game`（中枢与主循环，每帧驱动物理/怪物/红石/方块/UI）、`Player`、`Controls`、`Physics`、`Inventory`、`Raycast` |
+| `src/world/` | 地形生成（SimplexNoise、`TerrainGenerator`）、生物群系 |
+| `src/blocks/` `src/items/` | 方块/物品定义 + SVG 程序化纹理（模块顶层执行注册，属副作用导入，见下文 Worker 一节） |
+| `src/core/` | `World`、`Chunk`、`RedstoneSystem`、`Crafting`、`SaveSystem`、`LightEngine`、`Settings`、`Registry` |
+| `src/render/` | `Renderer`、`ChunkMesh`、`Sky`、`SVGTextures`、粒子/后处理/手持物/主菜单全景/远端快捷栏 |
+| `src/entity/` | `Mob`、`MobManager`、`RemotePlayer`（远端玩家）、`WitherAI`/`DragonAI`（Boss AI） |
+| `src/audio/` | `AudioEngine`（WebAudio 程序化合成音效/BGM/怪物语音，模块级单例，零音频资产） |
+| `src/workers/` | `TerrainWorker`(+`TerrainWorkerClient`)、`MeshWorker`(+`MeshWorkerClient`)——地形生成与网格构建下沉 Worker 线程 |
+| `src/ui/` | `MenuScreen`、`HUD`、`Hotbar`、`InventoryScreen`、`ChatBox`、`VideoSettings`、`CommandPanel`、`ChestScreen` 等 |
+| `src/net/` | `NetworkManager`（联机客户端网络层）、`playerColor`（玩家配色） |
+
+## 服务器模块地图（`server/`）
+
+| 文件 | 职责 |
+|---|---|
+| `server/index.mjs` | 入口：http 管理面板 + WebSocket `/ws`，多房间管理 + `/api` 接口 |
+| `server/room.js` | 房间：玩家集合、方块/容器/掉落物账本、消息路由、世界恢复、踢人/清掉落物、玩家档案校验 |
+| `server/store.js` | 世界落盘 + 快照备份（`server/world/<房间名>.json`）、玩家档案读写（详见 [Save-Formats](Save-Formats)） |
+| `server/config.js` | 服务器配置（默认值 + 读写 `server/config.json`，面板改配置即生效并持久化） |
+| `server/ratelimit.js` | 令牌桶限速（聊天/方块/状态三档，热生效） |
+| `server/protocol.js` | 消息类型常量（浏览器与服务器共用，见 [Network-Protocol](Network-Protocol)） |
+| `server/admin.html` | 服务器管理面板页面（房间/玩家/配置/世界/白名单/账号管理） |
+| `server/client-sim.mjs` | 双端验证模拟客户端 |
+| `server/test-*.mjs` + `run-all-tests.sh` | 12 个回归测试套件与 CI 同款一键跑批入口（见 [Testing-Guide](Testing-Guide)） |
+
+## 关键横向约定
+
+### 1. 单一方块写入入口 `World.setBlock`
+
+- `World.setBlock` 是**唯一**方块修改入口，挖掘/放置/TNT 爆炸/活塞全覆盖；所有调用方（含怪物 AI 破坏、红石）都必须走它。
+- 写方块同时维护 `this.modifiedBlocks`（`"x,y,z" -> id` 增量表）并驱动体素光增量更新（见 [Lighting-Engine](Lighting-Engine)）。
+- 联机时：本地发起的修改统一经 `setBlock` 上报服务器；远端落地走 `applyRemoteBlock` 路径，并带 **`_applyingRemote` 防回环标志**——远端落地会再次触发 `setBlock`，若不区分"本地发起"与"远端落地"会造成回环重发。
+- 新增任何"会改方块"的功能前，先确认它走的是 `setBlock` 而不是直接改 `Chunk` 数组。
+
+### 2. 新建型资源的生命周期：`start()` 创建 / `_disposeWorld()` 销毁
+
+- `Game.start()`（新建/读档/换维/联机重启都走它）会**重建所有"新建型"子系统**：`TerrainWorker`、粒子系统、`CommandPanel`、`ChestScreen` 等 UI 均在 `start()` 中创建。
+- 对应的 `_disposeWorld()` 负责统一销毁：`TerrainWorker` 在首行 `dispose()` terminate，粒子系统 dispose GPU 资源，新建型 UI `el.remove()` 并移除挂在 `document` 上的监听器。
+- **跨存档残留 = 内存泄漏或事件串档**（如监听器引用未移除）。新增子系统一律照此惯例：`start()` 里创建、`_disposeWorld()` 里销毁，不依赖构造/析构时序。
+
+## 相关页面
+
+| 主题 | 页面 |
+|---|---|
+| 确定性世界生成与联机根基 | [Deterministic-Worldgen](Deterministic-Worldgen) |
+| 存档格式（单机/联机） | [Save-Formats](Save-Formats) |
+| 网络协议消息 | [Network-Protocol](Network-Protocol) |
+| 服务器内部实现 | [Server-Internals](Server-Internals) |
+| 联机已知限制 | [Multiplayer-Limitations](Multiplayer-Limitations) |
+| 体素光照 / 渲染 | [Lighting-Engine](Lighting-Engine) / [Rendering-Pipeline](Rendering-Pipeline) |
+| 开发与测试流程 | [Dev-Workflow](Dev-Workflow) / [Testing-Guide](Testing-Guide) |
+
+> 素材来源：README §项目结构、§架构要点、§局域网联机；lan-multiplayer-design.md §2.1-2.2、§3；agent-notes/ui-misc.md（CubeWorld 改造节、新建型 UI 惯例）；agent-notes/worldgen-structures.md（T5 批次备忘）
