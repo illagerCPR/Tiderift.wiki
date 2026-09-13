@@ -22,6 +22,21 @@
 | 容器内容 | **惰性生成**：结构求解只放 chest 方块并声明 `[x,y,z,表名]`；玩家打开时才按 `(seed, 表名, 坐标)` 生成 27 槽 | 玩家自放箱子查不到注册 = 空容器 |
 | 方块纹理像素画 | hash2 确定性取色，无 `Math.random` | 新方块编号续接既有 seed 序列 |
 
+## 结构与洞穴的密度锚点
+
+阈值不是"能生成就行"——下列锚点是调参时的回归基线，任何改动先跑漏斗统计（node 双 seed 扫描统计）确认移动幅度可接受：
+
+| 项 | 锚点 | 备注 |
+|---|---|---|
+| 洞穴空腔占比 | 6-7% | 山地/平原露头 2.3-3.4% 列；单区块 +0.6ms |
+| 河流占比 | 基线 ~0.3%（细线状） | `biome-determinism` 占比区间下限勿设 1% |
+| 沼泽 | 占比 ~11%，水洼率 ~27% | 睡莲判定必须查顶层水格（水洼深 2 格时 `surfaceY+1` 会沉到水下，曾真出） |
+| 向日葵平原 / 蘑菇岛 | ~1.6% / ~2.2% | 判定插位见上文种子派生全景 |
+| 村庄选址 | 海拔窗 65-92 + 坡度 ≤8 + `attempts: 6` + `probeR: [10,18]` | 大探针环会系统性排除沙漠小斑块；改动前先跑 node 漏斗统计 |
+| 要塞 | 环带 700-900，2-3 座属正常 | 海拔门 60-100 拒绝深水/极峰，个别 seed 第三座可被合理拒绝 |
+
+冒烟锚点示例（seed `'42'`，字符串）：高山 (-2000, 928) 峰 106 雪顶；桦木森林 (-2000, -1984)；针叶林 (-2000, -1976)；沼泽 (-2000, -1616) 水塘+睡莲。高山冒烟先传 y=130 等落地（`getHeightAt` 对未生成区返回错误值）。
+
 ## 兼容面纪律：改参数 = 移动全世界
 
 - **已发布的概率/盐值参数是兼容面**：噪声盐偏移、洞穴阈值（0.006/0.66）、村庄选址参数、loot/交易派生、风化比例、`BIOME_SCALES` 档位……任何一项改动都会**移动全世界生成结果**（地形、结构位置、群系分布、箱子内容全部变化）。
@@ -42,6 +57,8 @@
 - `TerrainWorker` 把地形生成下沉到 Worker 线程（主线程解堵，不是裸生成提速）。**同 seed 跨线程字节级一致**（探针验证：三区块与主线程逐字节一致），Worker 化不破坏确定性。
 - **worker 图必须补 `import '../blocks/BlockDefs.js'`（副作用注册）**：方块 id 注册在 BlockDefs 模块顶层执行，主线程由 `Game.js` 导入完成；worker 图缺它 → `BlockRegistry` 为空 → `getByName` 全 undefined → 生成**全空气**（生成不报错，只表现为字节差异）。BlockDefs 顶层只做 SVG 字符串生成、DOM 全在函数体内，故 worker 安全。
 - `TerrainWorkerClient`：每 `seed+规模` 缓存生成器（LRU≤4）、`chunk.blocks.buffer` Transferable 回传、失败置 `broken` 熔断回退同步路径——回退只是性能退化，不改变生成结果。
+- **门控与生命周期**：仅主世界注入 Worker（`dimension === 'overworld'`，nether/end 等维度生成器类不同）；注入点在 `Game.start` 的 `new World` 之后（换维/联机重启全走 start，天然覆盖）；`_disposeWorld()` 首行 `terrainWorker.dispose()` terminate（新建型资源，跨存档必须销毁，见 [Architecture-Overview](Architecture-Overview) 生命周期约定）。
+- `World.ensureChunk` 保持同步可用（大量调用方依赖）；Worker 路径新增 `requestChunk(cx, cz)`：已有/在途返回 true，不可用返回 false，调用方按 `if (!requestChunk()) ensureChunk()` 回退。回执落地时同步路径已建则丢弃；finalize 收尾顺序（applyModifications → initChunkLight → 作物扫描）勿变。
 
 ## 联机一致性的验证方式
 
