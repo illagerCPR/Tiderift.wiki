@@ -32,7 +32,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 
 ## 3. 页面规划（信息架构）
 
-命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[[Page-Name|中文显示]]`（gollum 与 GitHub Wiki 双端兼容）。共 39 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
+命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 39 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
 
 ### 板块 A · 首页与导航
 | 页面 | 内容要点 | 主要素材 |
@@ -118,7 +118,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 ## 5. 写作规范
 
 1. **语言**：简体中文；代码、命令、文件路径、参数名保留英文原样。
-2. **命名与链接**：文件名英文连字符；链接用 `[[Page-Name|中文显示]]`，站外链接用标准 Markdown。
+2. **命名与链接**：文件名英文连字符；站内链接统一用 Markdown 相对链接 `[中文显示](Page-Name)`——实测 gollum 与 GitHub Wiki 均正确解析为 wiki 内链。**禁用 `[[页面|别名]]` 双括号语法**：两端对两段语义解释正好相反（gollum 为 `[[显示|目标]]`，GitHub 为 `[[目标|显示]]`），双端必错其一。站外链接用标准 Markdown。
 3. **可溯源性**：每页末尾加 `> 素材来源：` 区块列出出处文档/源文件；从踩坑笔记提炼的内容保留"现象→原因→修法"三段式。
 4. **事实纪律**：数值参数（如火把照亮 14 格、掉落物 5 分钟消失）必须标注出处；两处素材冲突时以源码为准并在页内注明。
 5. **代码块**：标注语言与文件路径（```js // src/core/LightEngine.js），玩家页代码块最少化。
@@ -127,16 +127,17 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 
 ## 6. 预览与验收（gollum）
 
-gollum 6.1.0 已安装，直接指向本仓库工作区预览（编辑 .md 即时可见）：
+gollum 6.1.0 已安装（用户级 gem），用仓库根目录的 `preview.sh` 一键启停：
 
 ```bash
-# 启动预览（默认端口 4567）
-gollum --port 4567 /home/illager_aris/projects/cw-wiki/CubeWorld.wiki
-# 浏览器打开 http://127.0.0.1:4567
+./preview.sh start     # 默认端口 4567，浏览器打开 http://127.0.0.1:4567
+./preview.sh stop      # pidfile 精确停止（不用 pkill）
+./preview.sh status    # 查看状态
+# 或手动启动（gollum 不在系统 PATH 时先 export PATH="$HOME/.local/share/gem/ruby/3.3.0/bin:$PATH"）
+# gollum --port 4567 /path/to/CubeWorld.wiki
 ```
 
-- 也可用随本计划创建的 `preview.sh`（仓库根目录）一键启动/停止。
-- gollum 读取工作区文件，未 commit 的草稿也能预览 → 验收前先看草稿、确认后再 commit。
+- gollum 从 **git HEAD** 读取页面：文件系统上新增/修改的草稿需 commit 后才会出现在预览（gollum 网页端编辑则自动 commit）。
 - 推送到 GitHub 后访问 https://github.com/illagerCPR/CubeWorld/wiki 对比双端渲染。
 
 ## 7. 风险与注意事项

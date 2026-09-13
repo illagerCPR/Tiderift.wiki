@@ -15,12 +15,12 @@
 
 | 板块 | 页面 |
 |---|---|
-| **玩家手册** | [[Quick-Start|快速开始]] · [[Game-Modes|游戏模式]] · [[Controls|操作与键位]] · [[Inventory-Crafting|背包与合成]] · [[Survival-Mechanics|生存机制]] · [[Tools-Farming|工具与耕种]] · [[Redstone|红石]] · [[Blocks|方块图鉴]] · [[Items|物品图鉴]] · [[Commands-Panel|命令面板]] |
-| **世界与生物** | [[World-Generation|世界生成]] · [[Biomes|生物群系]] · [[Caves|自然洞穴]] · [[Structures|结构总览]] · [[Villages-Villagers|村庄与村民]] · [[Dimensions-Portals|维度与传送门]] · [[Nether|下界]] · [[The-End|末地]] · [[Mobs|生物图鉴]] |
-| **联机指南** | [[Multiplayer-Guide|局域网联机]] · [[Chat-Commands|聊天命令]] · [[Admin-Panel|服务器管理面板]] · [[Server-Hosting|服主运维]] · [[Multiplayer-Limitations|联机已知限制]] |
-| **开发者文档** | [[Architecture-Overview|架构总览]] · [[Deterministic-Worldgen|确定性世界生成]] · [[Lighting-Engine|光照引擎]] · [[Rendering-Pipeline|渲染管线]] · [[Entity-AI|实体与怪物 AI]] · [[Audio-Engine|音频引擎]] · [[Network-Protocol|网络协议]] · [[Server-Internals|服务器内部]] · [[Save-Formats|存档格式]] · [[Testing-Guide|测试指南]] · [[Dev-Workflow|开发工作流]] · [[Known-Pitfalls|踩坑备忘集]] |
-| **杂项** | [[FAQ|常见问题]] · [[Changelog|版本历史]] · [[Credits|致谢]] |
+| **玩家手册** | [快速开始](Quick-Start) · [游戏模式](Game-Modes) · [操作与键位](Controls) · [背包与合成](Inventory-Crafting) · [生存机制](Survival-Mechanics) · [工具与耕种](Tools-Farming) · [红石](Redstone) · [方块图鉴](Blocks) · [物品图鉴](Items) · [命令面板](Commands-Panel) |
+| **世界与生物** | [世界生成](World-Generation) · [生物群系](Biomes) · [自然洞穴](Caves) · [结构总览](Structures) · [村庄与村民](Villages-Villagers) · [维度与传送门](Dimensions-Portals) · [下界](Nether) · [末地](The-End) · [生物图鉴](Mobs) |
+| **联机指南** | [局域网联机](Multiplayer-Guide) · [聊天命令](Chat-Commands) · [服务器管理面板](Admin-Panel) · [服主运维](Server-Hosting) · [联机已知限制](Multiplayer-Limitations) |
+| **开发者文档** | [架构总览](Architecture-Overview) · [确定性世界生成](Deterministic-Worldgen) · [光照引擎](Lighting-Engine) · [渲染管线](Rendering-Pipeline) · [实体与怪物 AI](Entity-AI) · [音频引擎](Audio-Engine) · [网络协议](Network-Protocol) · [服务器内部](Server-Internals) · [存档格式](Save-Formats) · [测试指南](Testing-Guide) · [开发工作流](Dev-Workflow) · [踩坑备忘集](Known-Pitfalls) |
+| **杂项** | [常见问题](FAQ) · [版本历史](Changelog) · [致谢](Credits) |
 
-> Wiki 编撰进行中：完整页面规划、批次安排与写作规范见 **[[_Plan|Wiki 编撰计划]]**。
+> Wiki 编撰进行中：完整页面规划、批次安排与写作规范见 **[Wiki 编撰计划](_Plan)**。
 >
 > 仓库：<https://github.com/illagerCPR/CubeWorld> · 本地预览：`./preview.sh` 后访问 <http://127.0.0.1:4567>

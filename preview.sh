@@ -5,6 +5,8 @@ set -u
 WIKI_DIR="$(cd "$(dirname "$0")" && pwd)"
 PID_FILE="$WIKI_DIR/.gollum.pid"
 LOG_FILE="$WIKI_DIR/.gollum.log"
+# 用户级 gem 可执行目录（gollum 装在这里，可能不在系统 PATH；ruby 3.3.x 的 ABI 目录为 3.3.0）
+export PATH="$HOME/.local/share/gem/ruby/3.3.0/bin:$PATH"
 
 is_running() {
   [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
