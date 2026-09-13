@@ -54,6 +54,7 @@ CubeWorld 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联�
 |---|---|
 | `src/main.js` | 入口：创建单个 `Game` 实例 + `MenuScreen` + `NetworkManager`，`window.game` 全局暴露 |
 | `src/version.js` | 版本常量（`BUILD` / `VERSION_LABEL`，主界面与 HUD 左下角引用） |
+| `src/i18n/` | 本地化核心（`t` / `setLocale` / `onLocaleChange`）、8 语言包 `locales/`、方块/物品/怪物名称八语字典 `names.js`（Alpha Build 5 起） |
 | `src/player/` | `Game`（中枢与主循环，每帧驱动物理/怪物/红石/方块/UI）、`Player`、`Controls`、`Physics`、`Inventory`、`Raycast` |
 | `src/world/` | 地形生成（SimplexNoise、`TerrainGenerator`）、生物群系 |
 | `src/blocks/` `src/items/` | 方块/物品定义 + SVG 程序化纹理（模块顶层执行注册，属副作用导入，见下文 Worker 一节） |

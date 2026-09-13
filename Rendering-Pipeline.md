@@ -51,7 +51,7 @@
 |---|---|
 | 方块材质 | `src/blocks/BlockDefs.js`：`makeTex/setPx/fillRect/rgb/hash2` 像素画工具 + 三色噪声 `noiseTex`（基色为主 + 暗/亮碎点 + 抖动）+ 2×2 斑驳 `blotchTex`；结构化图案按原版配色校准（圆石错缝、石砖受光边、木板端缝、原木年轮等） |
 | 物品图标 | `src/items/ItemDefs.js`：`art()` 助手（对角柄/撒点等）+ `P` 调色板 [亮,基,暗] 三色纪律；撒点必须用确定性 `rng(seed)`，勿回退 Math.random（破坏确定性生成约定） |
-| 规模 | 60+ 方块材质 + 85 个物品图标 |
+| 规模 | 130 种方块 / 127 种物品注册（纹理键 148，多面方块按 top/side/bottom 拆分） |
 | 兼容面 | 注册名 / textures key / SVG 管线是存档与合成兼容面，不得改动（`redstone_block` 双注册已清理） |
 | 平铺约束 | 水体波纹用 `sin(x*π/8 + y*π/4)`（16 的整数分频周期）保证 RepeatWrapping 无缝，勿改非周期函数 |
 
@@ -91,10 +91,19 @@
 |---|---|
 | 位置插值 | 时间戳对齐 + 按网络抖动自适应延迟（RTT 为主信号），各端不漂移 |
 | 行走摆臂/头部俯仰 | 按远端移动与视角状态驱动动画 |
-| 3D 手持物 | 方块为六面贴图立方体、cross 方块与物品为薄片；挖掘挥动联动；手持物可能穿墙（与原版一致的简化处理） |
+| 3D 手持物 | 方块为六面贴图立方体、cross 方块与物品为**像素挤出 3D 模型**（Alpha Build 7 起，与本地手持物共享几何缓存）；挖掘挥动联动；手持物可能穿墙（与原版一致的简化处理） |
 | 头顶快捷栏 | 整条快捷栏快照同步（选中槽位与手持物），新加入者可见 |
 
-本地第一人称手持物由 `src/render/FirstPersonHand.js` + `HeldItemMesh.js` 渲染。同步边界与限制见 [Multiplayer-Limitations](Multiplayer-Limitations)。
+本地第一人称手持物由 `src/render/FirstPersonHand.js` + `HeldItemMesh.js` 渲染（像素挤出见下节）。同步边界与限制见 [Multiplayer-Limitations](Multiplayer-Limitations)。
+
+### 手持物像素挤出（Alpha Build 7）
+
+`HeldItemMesh.extrudeSpriteGeometry(data, w, h, depth=0.125)` 替代物品 / cross 方块的双面贴图薄片：
+
+- 贴图 32×32 中 **alpha≥128 的每个像素**生成一个带厚度的小立方体，**只输出暴露面**（前后恒暴露，±x/±y 相邻像素透明才生成侧面）——剑刃、工具柄呈现真实 3D 厚度；
+- UV：front / back 用整像素 UV，侧面用像素窄条（取边缘色）；尺寸归一 [-0.5,0.5]²，canvas 行号 → 世界坐标 `Y=(y)=>0.5-y/h`（**行号翻转方向勿反**，反了物品上下颠倒）；
+- 材质沿用 heldMaterial（Lambert + DoubleSide 兜底绕向 + alphaTest + 低强度自发光）；普通方块仍是 BoxGeometry 六面、portal 保持薄片；几何构建一次进进程缓存（cache Map），clone 零拷贝；
+- **勿改回 PlaneGeometry 薄片**；远端玩家（RemotePlayer）手持物共享该缓存，自动受益。
 
 ## 设计约束（贡献者必读）
 
@@ -103,4 +112,4 @@
 - 主线程只做装配：新增大计算量渲染准备优先下沉 Worker，保持"收集纯数据、主线程装配"分层。
 - 验证口径：视觉断言用 `gl.readPixels` 数值差分（开/关各取一帧比 >6/255 像素占比），肉眼 JPEG 对比太粗；headless 软渲染 FPS 绝对值无意义但 A/B 相对值可信；对持续渲染的 WebGL 画布，无头截图可能冻结在旧帧，以 `readPixels` 帧缓冲导出为准；eval 与 RAF 循环竞速时切档/改 uniform 后须 sleep ≥1s 再断言。
 
-> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js 结构抽查
+> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/HeldItemMesh.js 结构抽查

@@ -21,9 +21,9 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 
 | 素材 | 位置 | 主要滋养板块 |
 |---|---|---|
-| README（261 行） | `project-mc/README.md` | 全站骨架：特性总览、快速开始、联机教程、操作键位、项目结构、架构要点、已知限制 |
+| README（265 行） | `project-mc/README.md` | 全站骨架：特性总览、快速开始、联机教程、操作键位、项目结构、架构要点、已知限制 |
 | 局域网联机设计文档（648 行） | `docs/lan-multiplayer-design.md` | 联机指南（§4 运行形态）、网络协议、服务器内部、架构总览 |
-| 各子系统批次踩坑备忘（7 篇约 490 行） | `docs/agent-notes/`（ui-misc / survival-items / dimensions-portals / rendering-lighting / worldgen-structures / mobs-entities / multiplayer） | 对应特性页的实现细节 + Known-Pitfalls 踩坑集 |
+| 各子系统批次踩坑备忘（7 篇约 780 行） | `docs/agent-notes/`（ui-misc / survival-items / dimensions-portals / rendering-lighting / worldgen-structures / mobs-entities / multiplayer） | 对应特性页的实现细节 + Known-Pitfalls 踩坑集 |
 | AGENTS.md | `project-mc/AGENTS.md` | 开发工作流、提交与交付约定、版本发布纪律 |
 | 确定性测试（15 个） | `project-mc/tests/*.mjs` | 世界生成/结构/群系页面的行为佐证、Testing-Guide |
 | 服务器回归套件（12 个） | `server/test-*.mjs` + `run-all-tests.sh` | Testing-Guide、协议页消息清单 |
@@ -32,7 +32,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 
 ## 3. 页面规划（信息架构）
 
-命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 39 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
+命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 40 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
 
 ### 板块 A · 首页与导航
 | 页面 | 内容要点 | 主要素材 |
@@ -54,6 +54,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | `Blocks` * | 方块图鉴（60+ 材质）：分类 + 获取方式 | blocks/、survival-items |
 | `Items` * | 物品图鉴（85 图标）：分类 + 来源 | items/、survival-items |
 | `Commands-Panel` * | C 键命令面板：传送/时间/模式/给物品等 | ui-misc（命令面板） |
+| `Interface-Language` | 8 种界面语言：切换入口（地球按钮 / 视频设置）、覆盖范围、阿语 LTR 限制；实现要点（t() 原文键 / 名称字典 / 新增语言四步） | Release 5-7、src/i18n/、ui-misc（Build 5/6/7 批次备忘） |
 
 ### 板块 C · 世界与生物
 | 页面 | 内容要点 | 主要素材 |
@@ -112,6 +113,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | **批次 3 · 联机与服主** | 板块 D 全部 5 页 | 服主可照页开房管服 | 管理面板功能清单与 admin.html/README 一致 |
 | **批次 4 · 开发者文档** | 板块 E 全部 12 页（最重） | 协议表、踩坑集、测试指南齐备 | Network-Protocol 消息表与 protocol.js 对账；Known-Pitfalls 覆盖 7 篇笔记全部条目 |
 | **批次 5 · 打磨** | FAQ、Changelog、Credits、全站交叉链接、双端渲染检查 | 全站收口 | 无红链、无 TODO(核对源码) 残留、gollum 与 GitHub Wiki 渲染一致 |
+| **批次 6 · Build 5–7 增量更新**（已完成） | Alpha Build 5/6/7 发布后回查素材：新增界面与多语言页，Changelog 补 3 版，修订 Controls / Inventory-Crafting / Rendering-Pipeline / Save-Formats / Mobs / Commands-Panel / Credits / Redstone / Known-Pitfalls / FAQ / Home 与导航 | 1 新页 + 14 页修订 | Release 说明与源码（src/i18n/、HeldItemMesh.js、Settings.js）对账；版本引用无旧 Build 残留；无红链 |
 
 预估总工作量：6-7 个编撰日；批次 4 占一半，可再按 E 板块页拆成 4a（架构/协议/服务器）与 4b（引擎细节/测试/工作流）两批。
 

@@ -49,6 +49,7 @@
 - **cross 类方块之后整区块索引错位** → `addCross()` 画 2 面共 8 顶点且内部推进两次索引，调用处只 `idx+=4` → 新增特殊 renderType 一律"方法返回推进后索引、调用处接收返回值"。（worldgen-structures）
 - **切渲染档位全场景重建 / 或反过来该重建的不重建** → gfx 后处理与着色器特效挂共享 uniform，切档只写 uniform、**零重建**（勿回退成 markAllDirty）
   → 但**平滑光照**（RenderQuality）切换例外，必须 `world.markAllDirty()`——两个场景勿混。（rendering-lighting / ui-misc）
+- **手持物像素挤出上下颠倒 / 白画被遮挡面** → `extrudeSpriteGeometry` 的行号翻转 `Y=(y)=>0.5-y/h` 方向写反会把物品上下颠倒；给每个像素无脑生成全部侧面会多画内部面 → 行号翻转勿反；alpha≥128 才算实体像素、**只输出暴露面**（前后恒暴露，±x/±y 相邻透明才生成侧面）；勿回退 PlaneGeometry 薄片。（rendering-lighting / ui-misc）
 
 ## 3. Vite 开发与验证探针
 
@@ -64,6 +65,7 @@
 - **冒烟"卡住"先查 paused 与共享字段残留** → 直调 UI 的 show()/hide() 会把 `paused` 留成 true，掉落 age 等全停；直调 respawn() 不隐藏死亡屏属测试痕迹
   → 防怪物干扰可置 `spawnEnabled=false` + `detectionRange=0` + `burningInDay=false`；旁观瞬移后要重置相机平滑字段。（multiplayer / mobs-entities）
 - **换维窗口误判"未触发"** → 联机换维重建世界窗口 10-20s → 轮询断言给足时间再下结论。（dimensions-portals）
+- **裸 import 探针验 i18n"切了没生效"** → 页面模块链被 HMR 编辑过（如 Game.js）后，`import('/src/i18n/index.js')` 是新实例，对它 setLocale 再用页面实例的 tName 读到切换前的语言值（假象） → 验语言切换走 UI 真实路径（语言行 / 语言列表点击 + 断言主菜单按钮文本），不要裸 import 探针。（ui-misc）
 
 ## 4. UI 子系统与生命周期
 
@@ -79,6 +81,14 @@
 - **新容器界面打开后 JEI 伴随面板不跟随** → RecipeViewer 的 `containerVisible` 检测与 `_visiblePanel()` 是两处同源判断
   → 新增容器类 UI 两处都要加；也不要给 RecipeViewer 接管 controls/ESC（它随容器界面显隐，容器界面自身已处理指针与按键）。（ui-misc）
 - **命令面板打开瞬间弹出暂停菜单** → 指针锁 unlock 路径的 `_setupPauseOnUnlock` 不知道面板可见 → 该防护点要加 `commandPanel.visible` 判断；C 键本身有三重门（cheatsEnabled / running / deathScreen.visible）。（ui-misc）
+
+### i18n 批次（Build 5–7）
+
+- **游戏启动即炸（创建/进入存档报错）** → 局部变量 `t`（如 sky.time）遮蔽 i18n 翻译函数 `t()`，翻译调用命中数字 → 含局部 `t` 的作用域要用翻译就重命名局部变量（实例：InfoBar 改名 `timeVal`），接线前全量排查同类遮蔽。（ui-misc）
+- **游戏中切语言后静态文本残留旧语言** → CommandPanel / RecipeViewer / VideoSettings 是构造期一次性 DOM 且未注册 `onLocaleChange` → 常驻 UI 必须注册监听或提供重绘：整体重建（`_rebuild`）与骨架 `_applyLang` 刷新两条路都行；dispose 时解绑监听。（ui-misc）
+- **_mkBtn 双重翻译** → 约定 label 传简体中文原文、内部统一 `t(label)` → 调用点不要再包一层 t（当前无害但语义错，勿扩散）。（ui-misc）
+- **命令面板怪物名始终简体** → mobEntries 走界面翻译 `t()` 查语言包（无怪物名键，缺项回落原文） → 名字类翻译一律走 `tName(注册名, fallback)` 查 names.js 八语字典——`t`（界面文本）与 `tName`（名称）是两条路由，勿混。（ui-misc）
+- **新增语言漏改一处** → LOCALES+PACKS（i18n/index.js）/ LANG_IDX（i18n/name.js）/ names.js 扩列 / locales 新文件**四处同步**；Settings.language 白名单走 `LOCALES.some` 自动放行无需改。（ui-misc）
 
 ## 5. 联机协议与同步
 
@@ -154,6 +164,7 @@
   → 碰撞回退坐标必须取**当前轴**的方块坐标（`axis==='z' ? bz : bx`），勿回退。（worldgen-structures）
 - **末地/天域虚空不掉血** → `Physics.collide` 末尾的旧主世界安全网 `y<-10 → y=100` 把玩家永远弹回 → hasVoid 维度必须跳过该救援（EntityPhysics 的 y<-10 → dead 是虚空杀怪语义，保留）。（dimensions-portals）
 - **掉落断言写 cobblestone 全挂** → 本作石头掉 `stone`（cobblestone 是 stone 的合成/熔炼产物）→ 断言与表按实际掉落写；同理徒手/低级工具能挖碎但不掉落（minTier 门控），掉落被拒时挖矿经验也不给。（survival-items）
+- **信标基座首层检测从 5×5 起（与原版不符）** → `_getBeaconPower` 旧实现 half=l+1，首层按 5×5 判定，整塔多耗 40 块 → Build 5 修复为 half=l（首层 3×3，1~4 层 = 3×3/5×5/7×7/9×9）；**勿改回**。（mobs-entities）
 
 ## 9. 音频
 
@@ -170,4 +181,4 @@
 - **设置口令过期时间后立刻过期/偏差 8 小时** → PowerShell `Get-Date -UFormat %s` 的 epoch 受时区影响偏约 8 小时 → 用 `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`。（multiplayer）
 - **Windows 首次启动联机服务器被拦截** → 防火墙授权 → 首次监听需放行 TCP 3001（README 运维提示）。（README）
 
-> 素材来源：project-mc `docs/agent-notes/` 全部 7 篇批次备忘（ui-misc、survival-items、dimensions-portals、rendering-lighting、worldgen-structures、mobs-entities、multiplayer），个别运维条目取自 project-mc `README.md`
+> 素材来源：project-mc `docs/agent-notes/` 全部 7 篇批次备忘（ui-misc、survival-items、dimensions-portals、rendering-lighting、worldgen-structures、mobs-entities、multiplayer），个别运维条目取自 project-mc `README.md`；Build 5–7 增补条目出自各篇末尾新增的批次备忘（ui-misc / rendering-lighting / mobs-entities）

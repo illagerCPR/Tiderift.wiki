@@ -15,6 +15,9 @@ Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[
 
 ## 单机玩法
 
+**Q：怎么把界面换成其他语言？**
+主菜单或暂停菜单点**地球小按钮**打开语言列表（8 种，当前语言高亮，即选即存），或视频设置「音频与操作」组点「语言」行循环切换；方块 / 物品 / 怪物名称同样跟随。详见[界面与多语言](Interface-Language)。
+
 **Q：怎么飞行？**
 创造模式下**双击空格**切换飞行。模式差异见[游戏模式](Game-Modes)。
 
@@ -73,4 +76,4 @@ Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[
 **Q：怎么验证部署没问题？**
 运行 `./server/run-all-tests.sh` 一键回归（清状态 → 起服 → 12 个套件 → 停服）。详见[测试指南](Testing-Guide)。
 
-> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Survival-Mechanics / Tools-Farming / Structures / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide）提炼。
+> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide）提炼。
