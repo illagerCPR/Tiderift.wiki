@@ -1,5 +1,82 @@
 # 实体与怪物 AI
 
-> **待编撰**（批次 4）。页面规划与素材映射见 [Wiki 编撰计划](_Plan)。
+> 本文面向贡献开发者，梳理 `src/entity/` 的文件组织、box-parts 建模约束、AI 行为分层与联机事件同步取舍。玩家向的生物清单与掉落表见 [Mobs](Mobs)；联机同步的设计边界与已知限制见 [Multiplayer-Limitations](Multiplayer-Limitations)、[Network-Protocol](Network-Protocol)。
 
-> 素材来源：mobs-entities 笔记
+## 实体文件组织
+
+`src/entity/` 共 8 个文件：
+
+| 文件 | 职责 |
+|---|---|
+| `Entity.js` | 实体基类：`position` / `velocity` / `yaw` / `health` / `dead` 等公共字段（玩家与怪物共用） |
+| `EntityPhysics.js` | 通用实体物理：重力 + AABB 碰撞（`collide()`）、`moveAxis` 分轴移动 |
+| `Mob.js` | 单只怪物：类型字段展开、AI 状态机（chase/wander/attack/jump/burn/explode/lineOfSight）、朝向、Boss AI 分发 |
+| `MobTextures.js` | `MobTypes` 类型注册表、各物种 box-parts 部件常量（`HUMANOID_PARTS` 等）、96×64 皮肤 atlas 生成 |
+| `MobManager.js` | 生成（`trySpawn`/`_spawnAt`）、每帧更新、渲染资源、受击/死亡结算、掉落物、联机事件收发 |
+| `RemotePlayer.js` | 远端玩家实体：方块人关节模型 + 时间戳插值 + 昵称/手持物/头顶快捷栏 |
+| `DragonAI.js` | 末影龙 Boss 状态机（circle/dive/perch，纯函数） |
+| `WitherAI.js` | 凋灵 Boss 状态机（rise/hover/狂暴，纯函数） |
+
+要点：
+
+- 类型表 `MobTypes[typeName]` 字段：`health` / `damage` / `speed` / `width` / `height` / `attackRange` / `detectionRange` / `passive` / `neutral` / `flying` / `boss` / `xp` / `drops` 等。`Mob` 实例上的攻击伤害属性名是 **`attackDamage`**（早期叫 `damage`，曾与同名方法冲突，勿回退命名）。
+- Boss AI 是纯函数（`updateDragonAI` / `updateWitherAI`），只改写 `mob.velocity` / `yaw` / 自有状态字段，不持有渲染对象；由 `Mob.update` 按 `type.boss` 分发——凋零分支插在 dragon 分支之后，且**要传 `mobManager`**（dragon 分支不传），齐射靠 `mobManager.onWitherShoot` 回调注入，AI 不直接碰渲染层。
+- 怪物攻击分流用 `target.isMob` **鸭子标记**而非 `instanceof`——Vite HMR 下同一类会存在双模块实例，instanceof 会失效。
+- 释放纪律：`MobManager.dispose()` 释放 type 级共享资源（`mobGeometries` 全 dispose、`mobMaterials.map` 全 dispose、`mobTextures` 清空），`Game._disposeWorld()` 末尾必须调用它，否则切换存档时旧 geometry/texture 会泄漏到 GPU。
+
+## 怪物建模与贴图（box-parts 立体建模）
+
+- **建模**：每只怪是一个 `BufferGeometry`，由若干 cuboid 部件合并而成（head/body/双臂/双腿等），约 6 部位 × 6 面 × 2 三角形 ≈ 72 三角形/怪。部件盒格式 `[minX, minY, minZ, maxX, maxY, maxZ]`，**局部坐标系原点在脚底 y=0，+Z 是脸/头的方向**。蜘蛛为 8 腿（4 对）+ 头胸 + 腹部（约 240 顶点）；凋灵 Boss 7 部件 ≈168 顶点。
+- **部件常量**（`MobTextures.js`）：`HUMANOID_PARTS`（僵尸，**手臂沿 +Z 前伸**）、`SKELETON_PARTS`（细肢宽 0.14、全骨白）、`CREEPER_PARTS`、`SPIDER_PARTS`（头胸在前 z∈[0.26,0.60]）、`WITHER_BOSS_PARTS`（注意：`WITHER_PARTS` 已被凋零骷髅占用，勿复用旧名）。
+- **法线是立体感关键**：`MobManager.buildMaterials()` 合并 geometry 后必须 `geo.computeVertexNormals()`，且每面两三角形绕序统一为 `(0,1,2)(1,3,2)`——沿用 `(0,1,2)(0,2,3)` 会让两三角形一朝外一朝内、法线平均成 ~0，`MeshLambertMaterial` 方向光失效 → 全表面同色（"同色纸片"根因）。方块没这个问题是因为 `ChunkMesh.js` 手动写死了每面法线。
+- **皮肤 atlas**：每 type 一份私有 96×64 `CanvasTexture`（4 行 × 6 列，cell 16×16 方形像素），**不合并进全局方块/物品图集**。行 = head/body/前组肢体/后组肢体；列 = front/back/left/right/top/bot，每面独立 cell（top/bot 复用 front 会"脸贴头顶"）。UV 查表 `mobSkinUV(partRow, faceCol)`，列映射 `FACE_COL`，atlas 尺寸常量 `MOB_ATLAS` 导出——`buildMaterials` 画布必须与之一致（不同步会把 96 宽图压进小画布，UV 全错）。侧面与顶/底用显式 `uvs` 选择器，防止四个侧面水平镜像。
+- **明暗**：两层。① 方向光（依赖上面的法线）；② `FACE_BRIGHTNESS` 逐像素静态面亮度（front 1.0 / back 0.80 / left 1.05 / right 0.88 / top 0.96 / bottom 0.70）提供夜晚也有辨识度的体积感。怪物因此**随环境光照明暗**（洞穴里变暗、白天正常），与方块体素光一致。
+- **朝向**：`Mob.js` 的 yaw 必须为 `atan2(nx, nz)`（nx/nz 指向移动/玩家方向），使局部 +Z（脸面）旋到移动方向；旧公式 `atan2(-nx, -nz)` 会让脸背对移动方向（蜘蛛头拖在身后）。chase 与 wander 两处都要用对。
+- **异步注意**：`buildMaterials()` 是 async（SVG → Image → Canvas），`Game.start()` 必须 `await this.mobManager.buildMaterials()`。
+- **原版风皮肤锚点**：脸朝移动方向、僵尸/骷髅手臂前伸、苦力怕经典脸（眼 4×4，嘴上窄中宽下分叉）、蜘蛛头前红眼。改皮肤时保持 6 面 partCells 结构与三色调色板纪律。
+
+## 生成与 AI 行为
+
+### 生成（MobManager.trySpawn）
+
+- 敌对怪**夜晚优先**，上限 `MAX_MOBS=20`；生成节流 `SPAWN_INTERVAL=2.5s`。
+- 被动动物（牛/羊/鸡）白天草地成群（2-3 只）生成，独立上限 `MAX_PASSIVE=12`（不含村民、不挤敌对名额）；被动分支插在**亮度门之前**（白天可生成）。
+- `_spawnAt(typeName, wx, wy, wz)` 是 trySpawn 尾部提取的共用入口（群生成、村庄补员、手工召唤都走它）——联机下自动经 mob 广播（`mob_spawn` 回执创建实体），勿在调用点本地直接 `spawnMob`。
+- 维度差异：末地/天域 `trySpawn` 直接 return（末地唯一敌人是末影龙；末地仅末影人 50% 生成）；下界走 `pickNetherSpawn` 纯函数（要塞平台 70% 烈焰人 / 20% 猪灵 / 10% 凋零骷髅；灵魂沙峡谷 45% 凋零骷髅；荒地 85% 猪灵）；**有天花维度（下界）的实体落点必须下探穿悬挂体**——"首个实心即停"的扫描会被天花顶面拒绝绝大多数列。
+- 末影人：`neutral: true`，受击激怒 + **受击 60% 瞬移**（±16 格下扫首个"实心 + 2 格净空"，8 次失败原地不动）；夜晚主世界 10% 混入、末地主产。
+
+### 通用 AI（Mob.update）
+
+状态机覆盖 idle/wander/chase/attack/jump/burn/explode/lineOfSight：游荡、追击、近战（带受击击退）、亡灵白天燃烧（`burningInDay`）、苦力怕引信爆炸。扩展标记：`neutral`（受击激怒 25s + 16 格同族传播）、`flying`（物理跳过重力，竖直悬停控制；chase 对齐目标 y、游荡漂回 hoverBaseY、跳跃分支须 `!flying`）、`igniteOnHit`（命中点燃玩家，复用 `player.onFire`）、`witherOnHit`（命中附加凋零 II）。怪 vs 怪伤害统一走 `mobAttackMob`（伤害 + hitFlash + 击退）。
+
+### 村民与铁傀儡护卫
+
+- **村民**（`passive: true`，damage 0 / detectionRange 0，drops 空）三态：home 半径 24 的绳拴游荡（逃离时**家向偏置**，防被敌怪拖离村庄）、玩家 4 格注视、8 格内敌对逃离（速度 ×1.6）。僵尸/骷髅索敌**含村民**（`findNearestMob` 取玩家与村民较近者；苦力怕/蜘蛛仅玩家——防自爆拆村）。村民不进存档，随村庄重载重生；生成/补挂 home/随村清扫的生命周期详见 [Villages-Villagers](Villages-Villagers)。
+- **铁傀儡**（`passive: true` + `guardian: true` 双标记；血 100 / 伤 12 / 速 2.8 / xp 0）：passive 使其不占敌对与动物名额、被动族互不威胁（村民不逃铁傀儡、僵尸不猎铁傀儡）；`Mob.updateGuardianAI`——敌对怪进入 12 格索敌即 `chase()`（chase 的 `target.isMob` 分支自动走 `mobAttackMob`），被玩家攻击则 aggro 20s 死追攻击者，无敌情时按有无 home 走 `wanderVillage`/`wander`。`mobAttackMob` 对 `iron_golem` 攻击者**击退加倍**（水平 12 / 垂直 7）。村庄自动补员：存活村民 ≥5 且无存活护卫，死亡后 60s 冷却（`villageGolemSeen` 记录最后存活时刻），生成点取 `meta.villagerSpawns[0]` 加固定偏移（两端一致）。玩家可用 T 型结构（南瓜头 + 2 格铁柱 + 双臂，头/柱底/柱中三个完成入口都识别）手工召唤，检测只在本地放置成功路径调用（防联机多端重复召唤）。
+
+### Boss 战
+
+- **末影龙**（`DragonAI.js`）：三态状态机——circle（绕主岛 r30/y88 盘旋，引导点切向飞行）→ dive（周期俯冲，1.7× 速度）→ perch（血量 <40% 栖息最近存活水晶柱顶，回血 4/s，回到 85% 离开）。柱环与水晶存活全部经 `world` 实时查询（水晶被打碎立刻反映），**柱顶 +2 是 end.js 与 DragonAI 两处依赖的硬约定**；击碎末影水晶的爆炸复用 `mobManager.pendingExplosions` 破坏路径。末地/天域 trySpawn 不刷普通怪。龙败链路幂等（本地死亡、远端伤害致死、远端死亡广播三个入口都挂标记），奖励链激活返程门/折跃门/龙蛋，详见 [The-End](The-End)。
+- **凋零**（`WitherAI.js`）：玩家用底排 4 灵魂沙 + 头排 3 凋零骷髅头颅召唤（头/沙层位由放置物决定；`_trySummonWither` 与铁傀儡同款"只在本地放置分支调用"防多端重复）。状态机：rise（升空蓄能 4s，只升不攻）→ hover（绕玩家 8 格切向引导点 + 正弦浮沉，齐射周期 2.8s、三发扇形 ±0.14rad）→ 血量 <50% 狂暴（速度 ×1.45、齐射 1.6s）。齐射经 `mobManager.onWitherShoot` 回调由 Game 生成弹射物（本地 + 联机广播），AI 不直接碰渲染层。**凋零 II**：`Player.effects` 的 `wither` 效果（同名取 max 刷新，创造/旁观拒绝），扣血节拍在 `Game.updateSurvival` 每秒 1 血直扣、不走 hurt、可致死。`type.boss` 的怪在玩家攻击路径**免击退**（`attackMob` 击退段包 `if (!closest.type.boss)`；`mobAttackMob` 不受影响，铁傀儡仍可击退凋灵）。Boss 血条 `BossBar.update(mobs[])` 接收 `type.boss` 数组、内部 `Map<typeName, row>` 惰性建行（凋灵红条 / 龙紫条），新增 Boss 类型在 `_row` 补配色分支。
+- **潜影贝**（`stationary`，speed 0）：原地 0.6s 蓄力（hitFlash 复用为紫闪提示）→ 有视线直线判定命中（4 伤 + 击退），射击间隔 2.5s；**无投射物实体**——躲在墙后即躲弹是设计行为。生成随末地城（`updateEndCitySpawns` 仿村民：host 权威广播 + 去重 + 随城清扫）。
+
+## 受击反馈系统（per-mob 资源，勿共享）
+
+- `MobManager.spawnMob()` 中每只怪 **`mat.clone()` 克隆材质**——emissive 是 per-mob 状态（受击红光 / 死亡红光 / 燃烧火光三态都靠 emissive 表达），所有同 type 共享一份 material 会让一只怪受击时全部同 type 变红。
+- 每只怪独立挂载血条：64×8 Canvas + `CanvasTexture`（NearestFilter）+ `THREE.Sprite`（renderOrder 1000、depthTest false）；受击时 `_updateHealthBar(mob)` 重绘并淡出 3s（末 1 秒透明）。相关常量：`HIT_FLASH_DURATION=0.25` / `HEALTH_BAR_FADE=3.0` / `DEATH_ANIM_DURATION=0.4` / `HEALTH_BAR_WIDTH=1.0`。
+- **死亡两段式**：`mob.dead=true` 当帧进入 `dyingAnim`（0.4s 内缩小、旋转、opacity 1→0、红光淡出），动画结束后才 `dropLoot` + 释放资源 + 从数组 splice——**不要在 dead 当帧立即 splice**，否则玩家看不到死亡动画。
+- 玩家攻击怪**不走 `Entity.damage()`**（后者带无敌帧），而是 `MobManager.attackMob()` 内直接扣血并自行设置 hitFlash / 击退 / 血条。命中几何：判定球心取**身体中点**（`y - height*0.5`）、半径 `max(width,height)*0.5`——旧的脚底球对高个怪（末影人/凋零骷髅）几乎无法平射命中。
+- 释放纪律：`dispose()` / `_removeMobResources()` 释放 per-mob 资源（material、SpriteMaterial、CanvasTexture）；geometry 是 type 共享的，**不能 dispose**。
+
+## 事件同步模型
+
+怪物同步是**事件同步**而非状态同步（thin-host 折衷）：
+
+1. **生成**：host 权威（单机与 host 的 `spawnEnabled=true`）；生成统一走 `_spawnAt` → `mob_spawn` 广播，实体在各端由回执创建。房间设置 `mobs=false` 时双闸：服务器 `onMobSpawn` 不分配 id 不转发，客户端 `NetworkManager.sendMobSpawn` 发送口短路（单一漏斗，本端与各端一致零漂移）。
+2. **受击/死亡**：广播受击与死亡事件；受击时附带**位置校正**。各端 AI 独立运行，同一只怪的位置可能有轻微漂移——局域网信任场景可接受（见 [Multiplayer-Limitations](Multiplayer-Limitations)）。非攻击致死（白天燃烧、掉虚空）各端可能各自产生掉落物。
+3. **音效口径**：`applyRemoteMobAttack`（远端同步伤害）也播受击音/受击反馈；**怪 vs 怪（`mobAttackMob` 链）不播受击音**——避免混战噪音，防回退勿加。
+4. **掉落**：怪物掉落是**世界实体**（`dropLoot → droppedItems`，pickupDelay 1s、走近拾取），不是直进背包；挖矿/砾石掉落才是直进背包路径。
+5. **经验归属**：击杀经验只奖励**击杀端**且要求 `mob.playerHitAt`（attackMob 内打点）在 **5 秒窗口内**——仇恨杀村民等间接击杀不给；创造模式不加经验；掉落被 minTier 门控拒绝时挖矿经验同理不给（原版口径）。
+6. **弹射物语义对照**：箭矢 = **射端权威**（远端箭 `remote:true, dmg:0` 只做视觉，不结算伤害），事件式同步只广播初速、各端本地积分；凋灵之首 = **命中本地玩家本地结算**（同怪咬人语义），广播纯视觉（服务器仅转发 except 发起者），客户端生成远端弹射物后不再回播（防回声环）。
+
+> 素材来源：project-mc `docs/agent-notes/mobs-entities.md`（主体），辅以 `multiplayer.md` / `survival-items.md` 相关节与 `src/entity/` 源码抽查（Mob.js、MobManager.js、MobTextures.js、DragonAI.js、WitherAI.js、RemotePlayer.js）

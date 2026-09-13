@@ -1,5 +1,173 @@
 # 踩坑备忘集
 
-> **待编撰**（批次 4）。页面规划与素材映射见 [Wiki 编撰计划](_Plan)。
+> 本页从 `docs/agent-notes/` 全部 7 篇批次备忘中提炼**可跨任务复用的教训**，按主题分组检索，供改代码前自查与 code review 引用。
+>
+> - 每条格式：**现象 → 原因 → 正确做法**，括号内为出处笔记；系统设计本身见对应页面（[Rendering-Pipeline](Rendering-Pipeline)、[Network-Protocol](Network-Protocol)、[Deterministic-Worldgen](Deterministic-Worldgen) 等）。
+> - 素材没写的结论本页不收录；条目中的"勿回退"均有过实际翻车记录，改动相关代码前先读本页对应条目。
+>
+> **分组索引**：1 确定性 / Worker 与模块注册 · 2 渲染与 WebGL · 3 Vite 开发与验证探针 · 4 UI 子系统与生命周期 · 5 联机协议与同步 · 6 服务器与测试 · 7 世界生成参数 · 8 生存交互与物理 · 9 音频 · 10 Windows 与运维工具
 
-> 素材来源：docs/agent-notes/ 全部 7 篇
+## 1. 确定性 / Worker 与模块注册
+
+- **worker 生成"全空气"且不报错** → 地形 worker 模块图漏了 `import '../blocks/BlockDefs.js'` 的顶层副作用（方块 id 在该模块顶层注册，主线程靠 Game.js 导入链完成）
+  → worker 图必须补这行 import；BlockDefs 顶层只做 SVG 字符串生成、DOM 全在函数体内，worker 安全。故障表象只有字节数差异、非零块数 0，极易漏检。（ui-misc）
+- **`Math.random` 用错地方破坏联机一致** → 世界账本相关的一切（方块生成、结构布局、箱子内容 `chestLoot`/`villagerTrades`、纹理像素撒点）必须纯函数或种子化 rng
+  → 物品像素画撒点用确定性 `rng(seed)`；掉落、掷眼碎裂、作物生长这类非账本随机才允许 `Math.random`（掉落不进世界账本、生长是 host 权威）。（ui-misc / survival-items）
+- **方块/物品 def 新增字段"写了不生效"** → `BlockRegistry.register` / `ItemRegistry.register` 是**白名单透传**，新字段不显式透传会被静默丢弃（`minTier`、`armorSlot`/`armorPoints` 都曾中招，行为全错）
+  → 新字段必须同步加进 register 白名单；勿只看 BlockDefs/ItemDefs 源码就以为生效。（survival-items）
+- **战利品表引用"幽灵物品"（箱子渲染空图标）** → 表条目引用了从未注册的物品（flint 曾如此）→ 物品先注册再进战利品表；排查箱子空图标先查注册表。（survival-items）
+- **创造物品栏出现两个相同槽位** → `lever` / `stone_button` 等既是方块又是物品，合并展示列表不去重 → 方块优先、同名物品跳过；新加"既是方块又是物品"的项目先查双注册。（ui-misc）
+- **作物阶段方块对不上号** → `wheat_crop_0..7` 每阶段是独立方块 id 且**不依赖 id 连续**，`src/core/crops.js` 惰性查表 `CROP_STAGE_IDS` → 增删作物 id 必须同步该表。（survival-items）
+- **旧存档读档炸掉** → 背包序列化已升 V2 对象形 `{slots, armor}`，deserialize 双形兼容 → 旧数组形分支**不能删**（全部旧存档靠它）。同理，BlockDefs 追加新方块一律加在文件**末尾**（追加位置防方块 ID 错位）。（survival-items / mobs-entities）
+- **worker 泄漏 / worker 挂了全卡死** → 新建型 worker 资源必须 `_disposeWorld()` 时 terminate/dispose（跨存档泄漏）；worker `.catch` 要置 `broken=true` 熔断并回退同步路径（headless 无 Worker 环境自动回退）
+  → `World.ensureChunk` 保持同步语义，worker 化只新增 `requestChunk()` 供调用方显式回退；`_finalizeChunk` 的 applyModifications → initChunkLight → 作物扫描**顺序勿变**（LightEngine 邻居导入语义耦合）。（ui-misc / rendering-lighting）
+- **注册名与 def 字段是兼容面** → `stack/food/tool/tier/durability/damage` 与注册名本身进存档/合成/协议 → 不得改动；localStorage 存档前缀 `project-mc-save-` 在仓库改名时也**特意不改**（改名会孤立浏览器现有存档）。（ui-misc）
+
+## 2. 渲染与 WebGL
+
+- **自建渲染入口白屏（无报错）** → 把 `(scene, camera)` 传给了 `game.renderer` 包装类的 `render()`——它无参、固定渲染游戏场景，参数被静默忽略 → 子系统自渲染必须取底层 `game.renderer.renderer`（THREE.WebGLRenderer）。（ui-misc）
+- **`geo.setIndex(TypedArray)` 后画面冻结、rAF 静默死亡** → three 0.160 会把原始 TypedArray 原样存为 `geo.index`（不是 BufferAttribute），渲染期读 `attribute.array` 得 undefined → `byteLength` 抛错打断 `Game.loop` 的 rAF 链且无 uncaught 日志
+  → 必须 `geo.setIndex(new THREE.BufferAttribute(g.index, 1))` 显式包装，solid/water/light 三组都要。（rendering-lighting）
+- **放置发光方块后画面永久冻结、时间不走** → `ChunkMesh.build()` 里顶点微抬引用了未定义变量（历史上的 `yOff`）→ 含发光方块的区块一重建就 ReferenceError → `Game.update` 抛错、rAF 链断裂
+  → 排查"画面冻住"先手动 `game.update(0.016)` 抓异常（浏览器 console 工具只显示 console.\*，不捕获 pageerror）。（rendering-lighting）
+- **MeshBasicMaterial 开 `lights: true` 也不出影子（静默失效）** → three 0.160 `materialNeedsLights()` 只认 Lambert/Toon/Phong/Standard/ShaderMaterial，Basic 不挂 shadow uniforms（无报错、无影子）
+  → onBeforeCompile 手工挂 `ShadowUniforms` 三件套（共享引用）+ fragment 手工声明 `uniform bool receiveShadow`。（rendering-lighting）
+- **开太阳阴影后 tab 崩溃循环（Vite 反复重连表象）** → shadow pass 首帧前 `sh.map` 为 null，uShadowMap 绑空纹理在 SwiftShader 下崩溃 → `ready=false` 时 `uShadowOn=0` 短路采样的门控不能删。（rendering-lighting）
+- **影子边缘逐帧抖动** → uniform 每帧 copy 导致 shadow map 与矩阵错位 1 帧 + PCF 硬边缘逐像素振荡 + 斜面自阴影
+  → 三件套：uniform **引用式**同步（`uShadowMatrix.value = [sh.matrix]`）+ `PCFSoftShadowMap` + `normalBias 0.15`；shadow pass 保持每帧更新（节流会造成"冻结数帧+跳格"的阶梯闪动，已否决）。（rendering-lighting）
+- **shader 编译错误、声明顺序错乱** → onBeforeCompile replace 链对同一锚点 `#include <common>` 执行了两次（第二次插在第一次结果之前）→ 同一锚点只拼接一次。（rendering-lighting）
+- **水面倒影"频繁闪动"** → 半分辨率反射 RT 没开 mipmap，掠射区逐像素高频噪点 → RT 必须 `generateMipmaps + LinearMipmapLinearFilter`（render 到 RT 后自动生成）。（rendering-lighting）
+- **泛光开不出来 / 整屏白化** → 泛光 RT 是线性亮度（无 sRGB）：阈值 0.8 高到只有太阳过阈；强度低于视觉差分阈（约 6/255）形同未开；天空 mesh color 是 raw 值直进 RT（正午 0.66）整片过阈洗白
+  → 按实测定标（threshold 1.05 / strength 0.9 / radius 0.5），替换高亮提取掩除蓝天（属性名是 `materialHighPassFilter` 不是 `material`）；新增加法混合天体/粒子先同查一遍——泛光/体积光会放大加法 sprite（日晕白化曾真出，完整档直接隐藏 sunGlow）。（rendering-lighting）
+- **手持物/透明贴图黑底** → SVG 纹理的透明像素按 RGB(0,0,0) 渲染 → 材质必须 `alphaTest: 0.5`（不用 transparent：保持深度写入、双面薄片无排序伪影）。（dimensions-portals）
+- **box-parts 怪物建模三类回退坑** → 三角形绕序回退 `(0,1,2)(0,2,3)`（法线平均成 ~0，"同色纸片"）、yaw 回退 `atan2(-nx,-nz)`（脸背对移动方向）、top/bot 复用 front cell（"脸贴头顶"）
+  → 绕序 `(0,1,2)(1,3,2)` + `computeVertexNormals()`、yaw `atan2(nx,nz)`、atlas 每面独立 cell 且画布尺寸与 `MOB_ATLAS` 同步；细节见 [Entity-AI](Entity-AI)。（mobs-entities）
+- **远处天空变纯黑** → 天空球半径 500 固定在原点，玩家离原点超过 far−500 后球面被远裁剪面裁掉露出 clearColor → `Sky.update()` 每帧 `skyMesh.position.set(playerPos)` + 构造时 `frustumCulled = false`。（mobs-entities）
+- **下界整体全黑** → 无天光维度的光源播种被包进天光分支一起跳过 → 方块光源 LUT 必须**独立扫描播种**；确定性测试不跑 LightEngine，这类 bug 只有浏览器冒烟（断言 `getBlockLightAt(光源格)==15`）能抓。（dimensions-portals）
+- **水面"区块边界"两段色差/方形硬截断** → ① 两片分离水体 α 叠加过深（opacity 已降 0.48）；② 雾距大于加载边界（旧 fog far 160 > 6 区块加载圈 96 格）在雾起效前截断
+  → 雾参数 `near=dist×0.5、far=dist×0.95` 必须经 `applyFogRange` 同源调用（applySettings 与出水恢复两处都要走它，写死数值改渲染距离即复发）。（worldgen-structures）
+- **cross 类方块之后整区块索引错位** → `addCross()` 画 2 面共 8 顶点且内部推进两次索引，调用处只 `idx+=4` → 新增特殊 renderType 一律"方法返回推进后索引、调用处接收返回值"。（worldgen-structures）
+- **切渲染档位全场景重建 / 或反过来该重建的不重建** → gfx 后处理与着色器特效挂共享 uniform，切档只写 uniform、**零重建**（勿回退成 markAllDirty）
+  → 但**平滑光照**（RenderQuality）切换例外，必须 `world.markAllDirty()`——两个场景勿混。（rendering-lighting / ui-misc）
+
+## 3. Vite 开发与验证探针
+
+- **eval 动态 import 探针数据全对不上（单例字段/计数错）** → 页面开着时编辑过模块后，Vite 给 importer 的 import 规格永久加 `?t=<时间戳>`（dev server 生命周期内不消失），裸 URL `import('/src/xxx.js')` 拿到的是另一个模块实例
+  → 先 `fetch('/src/main.js')` 提取页面实际 import 的 URL（含 `?t=`）再 import 同一 URL；生产 build 单 bundle 无此问题。（ui-misc / rendering-lighting）
+- **WebGL 画面截图冻结在旧帧** → 无头截图对持续渲染的画布可能不更新合成器表面
+  → 画面验证用 `gl.readPixels` 帧缓冲导出（render → readPixels → toDataURL），DOM 截图不受影响；视觉断言用开/关两帧 readPixels 数值差分（>6/255 像素占比），肉眼比对 JPEG 太粗。（ui-misc / rendering-lighting）
+- **改了 sky.time / 切了档位后断言"效果为零"** → eval 与 RAF 渲染循环竞速，读到的是上一帧状态 → 断言前 sleep ≥1s 等下一帧喂 uniform/UI 刷新（曾三次误判"效果为零"）；UI 面板 show/toggle 后同理等 ≥0.3s。（rendering-lighting / ui-misc）
+- **无头环境墙钟与帧率全部失真** → 软渲染下 RAF 变速（约 2.3× 慢），FPS 绝对值无意义（开/关 A/B 相对值仍可信）；页面 RAF 可能停转（截图冻结帧）
+  → 时序类断言手动 `g.running=false` + `g.update(1/60)` 步进数帧；复用会话记得恢复 `running=true + requestAnimationFrame(g.loop)`。（mobs-entities / rendering-lighting）
+- **依赖精确瞄准/指针锁的交互验证不可靠** → mouse move 是绝对坐标制、指针锁瞄准本就漂移
+  → 补齐前置状态后直调目标方法走真实代码路径；右键交互用 `controls.mouseRight = true` + 逐帧 update 步进（真实处理器路径）；滑翔读 `p.pitch` 字段不经相机。（mobs-entities / dimensions-portals / survival-items）
+- **冒烟"卡住"先查 paused 与共享字段残留** → 直调 UI 的 show()/hide() 会把 `paused` 留成 true，掉落 age 等全停；直调 respawn() 不隐藏死亡屏属测试痕迹
+  → 防怪物干扰可置 `spawnEnabled=false` + `detectionRange=0` + `burningInDay=false`；旁观瞬移后要重置相机平滑字段。（multiplayer / mobs-entities）
+- **换维窗口误判"未触发"** → 联机换维重建世界窗口 10-20s → 轮询断言给足时间再下结论。（dimensions-portals）
+
+## 4. UI 子系统与生命周期
+
+- **同一帧内暂停菜单既打开又关闭** → PauseMenu 自带 ESC 监听器，与 Game 的 ESC 切换在同一事件里各响应一次 → 菜单键盘统一由 Game 分发、组件不再自带 ESC 监听；需要抢先的面板（如 VideoSettings）用 document capture 拦截 + stopPropagation。（ui-misc）
+- **render() 重建 innerHTML 后按钮失灵** → per-render 重新绑定事件随重建失效 → 面板按钮一律**事件委托挂构造期**（重建后仍有效）。（ui-misc）
+- **换房/重建后一次按键开多个输入框** → ChatBox 的全局 document 键盘监听在反复 `start()` 中堆积 → 全局监听器保存引用并在 dispose 时 removeEventListener。（multiplayer）
+- **跨存档共享实例残留（诡异"上一局"状态）** → HUD/InventoryScreen/Game 字段跨存档共享
+  → armorRow 要在 hideAll/创造/旁观分支都隐藏；tooltip 必须随 `returnCursorItem()`/hide 一起隐藏；`bedSpawn` / `eyeFlight` mesh 等共享字段 `start()` 必须重置或清理（mesh 要 scene remove + dispose）；新建型 worker/UI 子系统在 `_disposeWorld()` dispose/remove。（survival-items / ui-misc）
+- **连续换维"切过去又弹回旧维度"** → `start()` 不可重入，连续换维并发执行互相覆盖共享子系统（竞态曾真出）
+  → 单机 switchDimension 与联机 applyDimensionWorld 全部进 `_dimSwitchJob` promise 串行链；同维重复 dimension_world 走账本覆盖 + markAllDirty，不重建世界。（dimensions-portals）
+- **换维后联机标志/群系档位丢失、传送门落点悬空嵌墙** → 合成换维 loadData 时漏传字段
+  → `networkMode`（start 第 6 参）与 `biomeScale` 必须透传；漏 biomeScale 时落点按 small 群系计算，与实际世界（large/huge）地形不符。（dimensions-portals / worldgen-structures）
+- **新容器界面打开后 JEI 伴随面板不跟随** → RecipeViewer 的 `containerVisible` 检测与 `_visiblePanel()` 是两处同源判断
+  → 新增容器类 UI 两处都要加；也不要给 RecipeViewer 接管 controls/ESC（它随容器界面显隐，容器界面自身已处理指针与按键）。（ui-misc）
+- **命令面板打开瞬间弹出暂停菜单** → 指针锁 unlock 路径的 `_setupPauseOnUnlock` 不知道面板可见 → 该防护点要加 `commandPanel.visible` 判断；C 键本身有三重门（cheatsEnabled / running / deathScreen.visible）。（ui-misc）
+
+## 5. 联机协议与同步
+
+- **重连后"联机数据对不上"（账本/村民漂移）** → 重连重入房发了空 payload `JOIN_ROOM {}`，服务端落到 default 房（房间静默漂移）→ 重连必须带 `JOIN_ROOM { room: this.room }`；排查先核对两端 `net.room` 是否一致。（worldgen-structures）
+- **异步加载窗口内的本地方块改动静默丢失（账本不收敛）** → `net.bindWorld(world)` 绑定过晚 → 必须在 `new World` 之后立即绑定（start 的异步加载窗口内放方块也要上报）。（dimensions-portals）
+- **NaN 消息被校验放行成 0** → `JSON.stringify(NaN)` 序列化为 null，`Number(null)=0` 能混过 `.map(Number).every(Number.isFinite)` 转换式校验（NaN 弹丸被静默放行为 x=0）
+  → 脏包校验**先 typeof 再 isFinite**（`typeof v === 'number' && Number.isFinite(v)`）；玩家档案等数字字段同款：全部 typeof 强校验 + 任一非法整体拒绝（防半套档案污染）。（multiplayer）
+- **箭矢同步语义搞反** → 箭矢是**事件式**同步（只广播初速，各端本地确定性积分）+ **伤害射端权威**（远端箭 `remote:true, dmg:0` 只 despawn 不结算）
+  → 别改成状态同步或远端结算；"远端箭命中本地模拟的怪会即时消失"是设计行为，冒烟"没收到箭"先排除弹道撞怪再怀疑链路。（multiplayer）
+- **两人同时拾取复制物品** → 账本已不存在的 `drop_taken` 若不回复 deny 会被利用 → 该分支不能删：deny + 客户端回滚（取拾取留档 + `Inventory.removeItems` 回滚）。（multiplayer）
+- **潜影盒内容在同步中丢失/串盒** → 携带 data 的物品两处都要改：校验任一槽嵌套 data 整体拒绝降级（all-or-nothing，勿逐槽丢弃）；`Inventory.add` 堆叠条件必须加 `!s.data && !data`（漏了会串内容、带 data 物品不该堆叠）。（multiplayer）
+- **换维/存档后末影龙复活** → 龙败链只挂在本地死亡链入口 → 幂等标记要挂满三个入口（本地死亡、`applyRemoteMobAttack` 致死、`applyRemoteMobDeath`）
+  → `dragonDefeated` 标记持久化三处同改（SaveSystem.save / `_composeSwitchLoadData` / start 恢复），漏一处=换维或存档后龙复活。（mobs-entities）
+- **改消息处理分支把重连逻辑"切断"** → switch case 中间误插 break，后面的 restart/重连逻辑变成不可达代码（WORLD_INFO case 曾真出）→ 在既有 case 顶部统一处理新字段，勿在中间插 break。（multiplayer）
+- **房间设置开关语义漂移** → pvp/mobs 只认 boolean（缺省/非布尔=开，与"未配置即全开"一致）
+  → 服务器权威过滤（`Room.onAttack`/`onMobSpawn`）+ 客户端 `sendMobSpawn` 发送口短路闸门（单一漏斗，本端与各端一致零漂移）→ 别在多个游戏分支各自判断。（multiplayer）
+- **联机客户端跑了 host 专属模拟** → 生长、怪物生成、村庄补员等 host 权威逻辑要在客户端短路（`spawnEnabled` / `networkMode && !isHost` 门控），host 的 setBlock/广播自动带回各端 → 客户端只消费广播，不写生长/生成逻辑。（survival-items / worldgen-structures）
+- **白名单/Op 名单位置放错** → `roomWhitelist`/`roomOps`/`roomSettings` 存 config.json 而**不进房间快照**（管理面板实时改 + 与房间存档生命周期解耦）
+  → 入房拦截用 trimmed 房间名查名单；拒绝必须给系统聊天提示（勿静默忽略）。（multiplayer）
+
+## 6. 服务器与测试
+
+- **测试全部 404** → 测试的 `api()` 帮助函数基座已含 `/api`，路径又传了 `/api/status` → 变成 `/api/api/...` → 路径只传 `/status`。（multiplayer）
+- **测试报 "URL is not a constructor"（batch 假 401）** → 测试文件里 `const URL = 'ws://...'` 遮蔽了全局 URL 类，校验器 `new URL(...)` 抛错被 catch 吞成"无鉴权"
+  → 文件内别用 `URL` 当常量名；读文件路径用 `fileURLToPath(import.meta.url)` + path.join。（multiplayer）
+- **重复跑批结果诡异（鉴权突然开启/房间残留/限速收紧未还原）** → 回归测试对同一台 live 服务器**非幂等**：前序套件遗留 `server/world/*.json`、config 里的 adminToken/adminAccounts/rateLimits
+  → 跑批前清空 `server/world/` 与 `server/config.json`（`run-all-tests.sh` 已自动处理）；断言鉴权的用例必须带 Bearer 头（从 config.json 读未过期账号），否则 401 假阴性；收尾必须 POST /config 还原默认。（multiplayer）
+- **管理面板改限速不生效** → RateLimiter 构造期缓存了容量 → getLimit 闭包必须**每次 allow() 现取** `config.rateLimits`（tokens 超新容量自动收敛），勿缓存容量值。（multiplayer）
+- **下载中文房间名备份报 invalid character** → Content-Disposition 头只放 ASCII → 房间名先过 `[^\w-] → _` 清洗再进 header（`roomFileName` 中文保留只用于磁盘文件名）。（multiplayer）
+- **心跳/普通消息被限速误杀，或丢包日志刷爆** → `tierOf` 只认 chat/block/state 三档，未列出的消息与 PING/PONG/HELLO **天然豁免**（心跳绝不丢）
+  → 新增高频消息先确认豁免语义；超限丢包日志走 10s sweep + WeakMap 增量快照聚合，勿逐包写（200 条环形缓冲瞬间刷爆）。（multiplayer）
+- **测试/冒烟硬编码方块 id** → 方块 id 数字会随注册顺序变化 → 一律 `BlockRegistry.getByName(name).id`（曾因硬编码 54/80 误判"门未生成"）。（dimensions-portals）
+- **快照与落盘内容对不上 / 容器幻影物品** → `roomSnapshot` 与 `saveRoom` 分叉了两套序列化；容器数量校验钳位不当
+  → 快照结构与落盘**逐字段一致**勿分叉；`sanitizeStack` 将 count<1 清为 null 空槽（曾钳到 1 出幻影物品，勿改回 `Math.max(1,...)`）。（multiplayer / worldgen-structures）
+- **备份拿到旧档** → 备份 API 在内存有世界时用 `roomSnapshot` 直出（比磁盘新），不在内存时才回读磁盘；自动备份 sweep 只处理内存中已建世界的房间（磁盘存档本身是备份源）。（multiplayer）
+
+## 7. 世界生成参数
+
+- **长距离探索后村民/结构逻辑失灵** → `recordsNear` 只读 LRU 缓存（maxCache=128），长距离探索会把记录驱逐
+  → 周期性运行时逻辑（村民生成等）必须用 `recordsAround`（3×3 cell 按需重求解）；结构箱子注册表 `sm.chests` 只增不减、幂等，不受 LRU 影响——两者机制不同勿混用。（worldgen-structures）
+- **照搬原版直觉调结构选址门控 → 密度全崩** → 本作河流/地形碎片化与原版不同，门控以实测漏斗统计为准
+  → 村庄海拔窗 65-92 + 坡度 ≤8 + `attempts: 6` + `probeR: [10,18]`（大探针环系统性排除沙漠小斑块）；末地城平坦全距门勿收紧回 6（特定 seed 会 0 接受）；下界要塞选址要 ±8 聚类取最大簇（单一中位数+全距门控曾 0% 接受）；改动前先跑 node 漏斗统计。（worldgen-structures / dimensions-portals）
+- **坡地村民卡进实心方块掉虚空** → 直接用 groundY+1 落点 → 村民出生点必须 `spawnAt`（清柱 + 按 `baseAt` 实际地形垫台）。（worldgen-structures）
+- **下界怪物/实体生成近乎不可能** → 有天花维度用"首个实心即停"扫描，被天花顶面拒绝约 93% 列
+  → 实体落点必须**下探穿悬挂体**（MobManager `trySpawn` 与 `CommandPanel._spawnMob` 两处都要）；`findGroundY` 同理会命中天花把生成物嵌进岩层。（dimensions-portals）
+- **结构在下界求解报错** → StructureManager 各入口没按维度过滤 → 全入口按 `generator.dimensionId` 过滤（下界挂结构后会在缺 `getBaseHeight` 的生成器上抛错）
+  → `NetherGenerator.generateChunk` 的出生探测/选址探针必须传 `decorate=false`（结构选址内部再入 generateChunk，不关装饰会递归）。（dimensions-portals）
+- **改一处阈值全服地形搬家** → 岩浆缘黑曜石的 hash 盐/概率、洞穴阈值、群系频率都是**确定性契约**（两端同版本才一致）
+  → 改前先跑对应 determinism 测试 + 漏斗统计；`biomeScale==='small'`（freqMul 1.0）必须与旧版逐字节一致（旧存档/联机/全部确定性测试的锚点）；只缩放群系布局噪声，洞穴频率与基础地形不缩放；峡谷盖层等装饰遍取群系一律走 `getBiome` 单一来源（方向写反曾致全列不生效）。（survival-items / worldgen-structures / dimensions-portals）
+- **传送门扫描/激活断言失败** → 四个易错点：① `detectPortalInterior` 必须用轴无关 u 偏移坐标（写成 minX/dz 混淆会使 z 轴扫描不前进）；② 末地环激活窗口原点相对点击格枚举 `[-4..0]`（漏 -4 远边点击失效曾真出）
+  → ③ 建门层高语义：`baseY = findGroundY`（立地面首格空气层），**站位 baseY+1**；④ 拆框清波 `removeConnectedPortals` 要挂在全部破坏入口（新增爆炸破坏等也要挂）。（dimensions-portals）
+- **折跃门配对错乱** → `gatewayTarget` 按"两端门角度最近"配对 → 两端 `outerAnchors()` / `gatewayPlacements` 纯函数必须一致，别在别处另造锚点表。（dimensions-portals）
+- **睡莲沉到水下** → lily_pad 判定写成 `surfaceY+1`（水洼深 2 格时不在水面，曾真出）→ 必须判顶层水格 `chunk.get(x, SEA_LEVEL, z)===WATER`。（worldgen-structures）
+- **node 调试坐标和游戏内对不上** → 菜单 seed 是字符串，`seed+N` 在 JS 里是字符串拼接（`'42'+9='429'`）
+  → node 侧复现必须用同类型**字符串** seed 构造生成器（数字 seed 是完全不同的噪声场）；联机两端 seed 类型经协议保持一致。（worldgen-structures）
+
+## 8. 生存交互与物理
+
+- **cross 方块全部被准星穿透（火把拆不掉/按钮点不着/作物无法交互）** → 旧命中条件 `def.solid && !def.fluid` 排除了 cross 渲染类型
+  → 改为 `!def.fluid && (def.solid || def.renderType === 'cross')`；流体仍仅空桶 `includeFluid` 时可命中，勿全局开。（survival-items）
+- **摔落伤害从未生效（存量死代码）** → `moveAxis` y 轴落地把 velocity.y 清零，旧 `onGround && velocity.y < -15` 永假
+  → `Physics.collide` 在 moveAxis 前**捕获冲击速度**（`impactVy` 等），Game 侧读它结算（本作摔落伤害按落地瞬时速度算，无 fallDistance 字段勿臆造）。（survival-items / dimensions-portals）
+- **鞘翅落地后 HUD 恒亮、滑翔反复抖动** → 站立时每帧重力 vy≈-0.533 恰低于展开阈值 -0.5，每帧"折叠↔展开"振荡
+  → aero 展开前置条件**必须含 `!p.onGround`**；滑翔折叠与气动分两层（折叠在移动分支之前、气动不覆写水平速度），合并会让入水后 gliding 残留 true；滑翔禁用 auto-jump 的 `!entity.gliding` 门控勿删（否则俯冲撞山被逐级抬升"漂移爬山"）。（survival-items）
+- **掷眼方位提示全错位 / 对空右键崩溃** → 方向数组必须从'北'起顺时针（`atan2(dx, -dz)`，北=-Z），曾从'东'起全错位
+  → 扔出分支必须在 hit 守卫之外（对空掷出是原版手势），`if (sel && hit)` 守卫勿回退（曾对空右键必崩）。（survival-items）
+- **弓松手不发射 / 蓄力状态卡住** → 松手检测必须在 handleMouseInput **顶部**、UI 早退之前（否则 mouseup 漏检）
+  → 换手持物 / 开 UI / 暂停 / 进观战**四路取消**都要接 `_cancelBowCharge`；对空蓄力依赖的守卫放宽 `!(mouseRight && bowLikeHeld)` 勿回退；蓄力中吞掉全部右键分支防中途误触。（survival-items）
+- **联机时床重生不生效（或被误"修复"）** → 床重生**仅单机**且 `bedSpawn.dimension === world.dimension` 才用（联机重生位置由服务器协调）→ 勿放开成联机也用；`start()` 用 `loadData.bedSpawn || null` 重置。（survival-items）
+- **耕地重载后不再生长 / 登记表被当持久数据** → `world.cropMap` 是**易失运行期登记表**：靠 `World.setBlock` 末尾钩子全路径收口 + `ensureChunk` 末尾重载扫描回填
+  → 生长是每 8s 一拍 + 阶段即方块 id 随存档持久化，勿改成每帧随机刻；cropMap 存的是作物层坐标（y=作物格）不是耕地层。（survival-items）
+- **沿 z 撞墙的实体瞬移到远点（怪物凭空消失/出现在远处地下后坠世界）** → `EntityPhysics.moveAxis` z 轴碰撞回退误用了 x 轴方块坐标 `bx`（一帧约 180 格）
+  → 碰撞回退坐标必须取**当前轴**的方块坐标（`axis==='z' ? bz : bx`），勿回退。（worldgen-structures）
+- **末地/天域虚空不掉血** → `Physics.collide` 末尾的旧主世界安全网 `y<-10 → y=100` 把玩家永远弹回 → hasVoid 维度必须跳过该救援（EntityPhysics 的 y<-10 → dead 是虚空杀怪语义，保留）。（dimensions-portals）
+- **掉落断言写 cobblestone 全挂** → 本作石头掉 `stone`（cobblestone 是 stone 的合成/熔炼产物）→ 断言与表按实际掉落写；同理徒手/低级工具能挖碎但不掉落（minTier 门控），掉落被拒时挖矿经验也不给。（survival-items）
+
+## 9. 音频
+
+- **headless 验证听不到任何声音** → AudioContext 必须首次**真实**用户手势后创建；eval 合成事件（`document.body.click()`）不解锁
+  → 断言走引擎内部（import 与页面同一模块实例、包计数探针）；所有发声入口 `if (!this.ctx) return` 静默早退是正确形态，勿改成报错。（ui-misc）
+- **解锁前改的音量设置丢失** → unlock 前尚无音频图 → volume/enabled 记在实例字段、`_buildGraph()` 时回放。（ui-misc）
+- **新方块脚步/破坏音色怪** → `blockCategory` 按名称启发式归 9 类，未命中回退 stone → 先查是否被误分类，必要时补启发式。（ui-misc）
+- **反馈音被限频吞掉 / 挖掘音 spam** → 限频分工：挖掘命中音挂在 0.25s 碎粒定时器上天然限频（勿另加节流）
+  → 怪物语音 `_gate('voice', 0.3)` **只门 idle**——受击/死亡反馈音必须即时；怪 vs 怪（`mobAttackMob` 链）不播受击音（防混战噪音，防回退勿加）。（ui-misc）
+- **新存档开局"闹鬼"（继承上一局环境音相位）** → `audio.resetAmbient()` 漏调 → 必须在 `Game.start` 调（sky.time 重置旁）。（ui-misc）
+
+## 10. Windows 与运维工具
+
+- **设置口令过期时间后立刻过期/偏差 8 小时** → PowerShell `Get-Date -UFormat %s` 的 epoch 受时区影响偏约 8 小时 → 用 `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`。（multiplayer）
+- **Windows 首次启动联机服务器被拦截** → 防火墙授权 → 首次监听需放行 TCP 3001（README 运维提示）。（README）
+
+> 素材来源：project-mc `docs/agent-notes/` 全部 7 篇批次备忘（ui-misc、survival-items、dimensions-portals、rendering-lighting、worldgen-structures、mobs-entities、multiplayer），个别运维条目取自 project-mc `README.md`
