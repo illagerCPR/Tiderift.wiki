@@ -1,5 +1,108 @@
 # 开发工作流
 
-> **待编撰**（批次 4）。页面规划与素材映射见 [Wiki 编撰计划](_Plan)。
+面向贡献开发者的日常工作流程：环境搭建、开发命令、修改后验证、CI、交付纪律、版本发布与批次备忘制度。约定以仓库根目录 `AGENTS.md` 为权威，本页是其面向新贡献者的整理。
 
-> 素材来源：AGENTS.md
+## 开发环境
+
+| 项 | 要求 |
+|---|---|
+| Node.js | 18+（开发用 24 验证，CI 亦为 Node 24） |
+| 前端依赖 | `npm install`（three / vite） |
+| 服务器依赖 | `npm install --prefix server ws`；`./start.sh server` 缺依赖时会自动在 `server/` 下 npm install |
+| 技术栈 | Vite 5 + Three.js 0.160，纯 vanilla JS（ESM 原生导入）；无 TypeScript、无 lint、无 typecheck、无测试框架 |
+| 平台 | 双平台对标：Windows（PowerShell 5.1，`start.cmd`）与 Linux/macOS（bash，`start.sh`） |
+
+## 开发命令
+
+| 命令 | 用途 |
+|---|---|
+| `./start.sh start` / `stop` / `restart` / `status` | Vite dev server 启停（http://127.0.0.1:5173；Windows 用 `.\start.cmd` 同款动作） |
+| `./start.sh server` / `server-stop` | LAN 服务器启停（`ws://0.0.0.0:3001/ws` + 管理面板 http://127.0.0.1:3001/） |
+| `node --check <file>` | 语法检查——**唯一可自动化验证手段**，每个改动文件都要跑 |
+| `npm run build` | 生产构建（产物输出 `dist/`） |
+| `npm run preview` | 预览构建产物 |
+| `./server/run-all-tests.sh` | 服务器全套回归测试（CI 同款入口，明细见 [测试指南](Testing-Guide)） |
+
+注意：**不走 `npm run dev`**——`start.cmd` / `start.sh` 直接后台拉起 `node node_modules/vite/bin/vite.js`（Linux 下 `nohup` 常驻，pid 兜底在 `.run/`，日志 `dev-out.log`/`dev-err.log`）。端口 5173 无响应时先 `status`，必要时 `restart`。
+
+## 修改后验证要求
+
+1. `node --check` **每个**改动文件（无 lint/typecheck，这是唯一的自动化静态检查）；
+2. 浏览器手测（playwright-cli / agent-browser，验证口径见 [测试指南](Testing-Guide)）；
+3. **联机改动**：跑全套件回归 `./server/run-all-tests.sh`，保持全绿；
+4. 改动某子系统前，先读 `docs/agent-notes/` 对应主题备忘（见下文[批次备忘制度](#批次备忘制度)）。
+
+## CI
+
+`.github/workflows/ci.yml`：
+
+| 项 | 内容 |
+|---|---|
+| 触发 | push 到 `master`、所有 PR、手动 `workflow_dispatch` |
+| 并发 | 同 ref 新跑自动取消旧跑（`cancel-in-progress`） |
+| 环境 | ubuntu-latest，Node 24（缓存前端与 server 两份 package-lock），超时 10 分钟 |
+| 步骤 | `npm ci`（前端）→ `npm ci`（server/）→ `npm run build` → `./server/run-all-tests.sh`（152 项断言） |
+
+`node --check` 级语法由 build 与套件加载覆盖；agent 驱动的浏览器冒烟**不进 CI**。
+
+## 交付纪律
+
+- **每完成一个阶段性批次（实现 + 验证 + 提交后）立即 `git push origin master`**，不积压未推送的本地提交；
+- 推送后用 `gh run watch <runId> --repo illagerCPR/CubeWorld --exit-status` 等 CI 变绿，再收尾汇报；
+- 一个批次 = 一次 push + CI 绿 = 一个 Release（版本规则见下）。
+
+## 版本发布 checklist
+
+- 版本格式 **Alpha Build X**，X 从 1 起，每次功能批次交付（push + CI 绿）递增 1；
+- 版本常量唯一来源 **`src/version.js`**（`BUILD` 数字 + `VERSION_LABEL` 模板）——递增版本只改这一个数字，其他地方一律引用常量，禁止硬编码版本文本；
+- `BUILD` 递增必须**与 GitHub Release 同批次提交**：主界面（`MenuScreen.versionEl`）与游戏内 HUD 左下角（`Hud.versionTag`）引用 `VERSION_LABEL` 自动跟随，改常量即改界面；
+- 发布前**核对 `src/version.js` 的 `BUILD` 数值 = 目标 Build 号**。历史教训：曾连续 3 个 Release 忘改常量，界面一直显示 Build 1，显示版本与实际版本脱节；
+- 发布命令（tag 指向已绿的 master 提交）：
+
+```bash
+gh release create alpha-build-<X> --repo illagerCPR/CubeWorld \
+  --title "CubeWorld Alpha Build <X>" --notes "<本批内容简述>"
+```
+
+### 修正已发布 tag 的正确姿势
+
+需要重打 tag 时，`gh release delete` + `git push origin :refs/tags/<tag>` 之后，**不要**立即 `gh release create --target <sha>`——远端 tag 删除有传播延迟，会报错（`Release.target_commitish is invalid`）。正确顺序：
+
+1. 本地 `git tag <tag> <sha>`；
+2. `git push origin refs/tags/<tag>`；
+3. 再 `gh release create <tag> ...`（**不带** `--target`）。
+
+## 批次备忘制度
+
+- 改动某子系统前**必须先读** `docs/agent-notes/` 对应主题文件（索引表见 `AGENTS.md`「批次备忘索引」）：`worldgen-structures.md`（地形/结构/群系/loot）、`dimensions-portals.md`（维度/传送门/下界/末地）、`survival-items.md`（生存/工具/合成）、`mobs-entities.md`（怪物/AI/建模）、`rendering-lighting.md`（渲染/光照/材质）、`multiplayer.md`（联机协议/管理面板）、`ui-misc.md`（菜单/UI/音频）；
+- 新批次的踩坑备忘**追加到对应主题文件**，并同步更新 `AGENTS.md` 索引表；**禁止**直接追加到 `AGENTS.md`（全局级陷阱除外）；
+- **`AGENTS.md` 预算 65536 字节**：会话注入超限会被**静默截断**——因此备忘原文一律搬移到 `docs/agent-notes/` 控制体积，`AGENTS.md` 只保留每轮会话必需内容与索引表。
+
+## 平台差异与工具链注意
+
+| 场景 | Windows（PowerShell） | Linux / macOS（bash） |
+|---|---|---|
+| 启停脚本 | `.\start.cmd <动作>` | `./start.sh <动作>` |
+| 链式命令 | 用 `;` + `if ($?)`，**不要用 `&&`** | 标准 bash，可用 `&&` |
+| 含空格的可执行文件路径 | call 操作符 `& "路径\工具.cmd"` | 引号包裹即可 |
+| playwright-cli | 必须用带 `.cmd` 的完整路径（直接 `playwright-cli open` 会启动失败） | 直接 `playwright-cli <cmd>` |
+| agent-browser 会话变量 | `$env:AGENT_BROWSER_SESSION` 跨进程不保留，每条命令内联设置 | 内联前缀 `AGENT_BROWSER_SESSION=...` |
+
+另外，Windows 下 `eval` 传字符串字面量常被 PowerShell 吃掉引号/反引号——含 `name: "torch"` 之类的参数改用 `String.fromCharCode(...)` 拼接，或把脚本写到临时文件再 `eval --filename`；Linux/macOS 下 bash 引号规则正常，此陷阱不适用。
+
+## 代码风格约定
+
+- 纯 vanilla JS（.js），无 TypeScript、无 JSX；
+- 注释用中文，代码标识符用英文（不用汉语拼音）；
+- 文件头部保留简短中文说明注释（如 `// Game.js -- 游戏主类`），新文件保持此习惯；
+- 不额外添加注释，除非明确要求。
+
+## 相关页面
+
+- [测试指南](Testing-Guide) —— 回归套件明细与 headless 验证口径
+- [架构总览](Architecture-Overview) —— 代码结构与子系统
+- [联机指南](Multiplayer-Guide) / [服务器搭建](Server-Hosting) —— 手动联机验证
+- [已知陷阱](Known-Pitfalls) —— 高危 bug 与批次踩坑速查
+- [更新日志](Changelog) —— 各批次与 Release 记录
+
+> 素材来源：`AGENTS.md`（全文）；README §快速开始/§开发命令；`.github/workflows/ci.yml`；`docs/agent-notes/`（备忘索引与体积纪律）
