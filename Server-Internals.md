@@ -1,5 +1,149 @@
 # 服务器内部
 
-> **待编撰**（批次 4）。页面规划与素材映射见 [Wiki 编撰计划](_Plan)。
+本文面向贡献开发者，剖析 `server/` 目录的内部实现：各文件职责、`Room` 对象结构、落盘与配置、限速器、管理接口与启动/回归流程。协议消息本身见 [Network-Protocol](Network-Protocol)，对外使用见 [Server-Hosting](Server-Hosting) 与 [Admin-Panel](Admin-Panel)。
 
-> 素材来源：lan-multiplayer-design.md §10、server/ 源码
+## server/ 文件职责总表
+
+| 文件/目录 | 职责 |
+|---|---|
+| `index.mjs` | 入口：`node:http` 监听（默认 3001，`PORT` 环境变量可覆盖）+ WebSocket upgrade（路径 `/ws`）+ 多房间生命周期（`Map<房间名, Room>`）+ 白名单/聊天命令/换房 + `/api/*` 管理接口 + 心跳与各类 sweep 定时器 |
+| `room.js` | `Room` 类：玩家集合、维度化方块/容器账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物 |
+| `store.js` | 世界落盘：`server/world/<房间名>.json` 读写、玩家档案、备份（快照/列表/修剪） |
+| `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json` |
+| `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶 |
+| `protocol.js` | 消息类型常量 `MSG`（客户端浏览器与服务器共用，41 个） |
+| `admin.html` | 自包含管理面板页面（房间/玩家/配置/世界/账号/备份管理） |
+| `client-sim.mjs` | 模拟第二玩家客户端（临时联机验证工具，配合浏览器 host） |
+| `test-*.mjs` | 12 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim） |
+| `run-all-tests.sh` | 一键回归入口（清状态 → 起服 → 跑套件 → 停服） |
+| `world/` | 落盘目录：`<房间名>.json` 世界快照、`players/` 玩家档案、`backups/` 世界备份 |
+
+## index.mjs：入口与连接生命周期
+
+- `getRoom(name)` 惰性建房：名字第一次被引用时创建空 `Room`（世界尚未生成，`seed=null`）。
+- 连接处理（`ws.on('message')`）按固定顺序分发：
+  1. JSON 解析失败或无 `t` 直接丢弃；
+  2. `pong` → 刷新心跳存活标志（任何连接的 pong 都有效）；
+  3. 未进房（`player=null`）时只接受 `hello`：分配自增 `id`、创建连接级限速器组、回 `welcome`；
+  4. 限速钩子：`tierOf` 分档 → `allow()` 失败丢包并 `player.dropped[tier]++`；
+  5. `create_room`/`join_room`：先过白名单（用 trimmed 房间名查名单），再 `addPlayer`（满员直接 `kicked`），成功后进入房间；
+  6. `leave_room` / `switch_room` / `world_reset` / `profile_save` 各有专用分支；
+  7. `chat` 以 `/` 开头 → 服务器聊天命令（`/rooms` `/seed` `/room` `/rebuild` `/help`，仅回给发起者）；
+  8. 其余交给 `room.handle(player, msg)` 路由。
+- 周期任务：`dropSweep`（10s 掉落物过期）、`profileSweep`（10s 档案脏刷盘）、`backupSweep`（60s 自动备份，`backupIntervalMinutes=0` 关闭）、`rateReportSweep`（10s 限速丢包聚合日志，WeakMap 增量快照防刷屏）。
+- 退出：SIGINT/SIGTERM 触发 `shutdown()` 全量保存房间与档案。
+
+## room.js：Room 类
+
+### 对象结构
+
+| 字段 | 说明 |
+|---|---|
+| `players: Map<id, player>` | 在线玩家（含 `ws/name/pos/mode/health/...`、限速器 `rate`、丢包计数 `dropped`） |
+| `dimensionBlocks / dimensionContainers: Map<dim, Map("x,y,z" -> ...)>` | M4 维度分桶账本，同坐标跨维互不干扰 |
+| `drops: Map<dropId, entry>` | 掉落物账本（含 `dim/spawnedAt/owner?/ownerUntil?`），服务器重启从快照恢复 |
+| `seed / biomeScale` | 世界种子与群系规模档位（`null`=未定） |
+| `time / hostId / nextDropId / nextMobId` | 权威时间、房主、id 计数器 |
+| `playerProfiles / _profilesDirty` | Idea-3C 玩家档案（内存 + 脏标记） |
+
+### 房间级参数：首次创建即固定
+
+- `seed` 与 `biomeScale` 只在**首次开房**时从 `create_room` 取值（`if (this.seed === null)` / `if (this.biomeScale === null)` 守卫）：重复开房、加入、重启恢复均**不得覆盖**；房间从磁盘恢复后由首个加入者接管 host。
+- 所有 `WORLD_INFO` 下发路径（`createRoom`/`joinRoom`/`resetWorld` 三出口）**必须携带** `seed`、`biomeScale`、`settings`，客户端据此重建一致世界。
+
+### 关键方法
+
+| 方法 | 行为 |
+|---|---|
+| `handle(player, msg)` | 消息路由 switch（`block_set`/`container_set`/掉落/怪物/红石/弹道/状态/PING 等） |
+| `addPlayer` / `removePlayer` | 入房初始化（恒在主世界、生存初始状态）；退房广播 `player_leave` 并立即刷档案，host 缺位时按加入顺序移交 |
+| `joinRoom` | 回放：`world_info` → 存量玩家 `player_join`（含 `selected/held/hotbar`）→ 同维度方块账本 `block_change` → 容器 `container_set` → 掉落物 `drop_spawn`（含归属锁剩余）→ 广播新人 → 下发 `player_profile` |
+| `restore(snap)` | 重启恢复：seed/biomeScale/time/计数器/维度账本/掉落物（过期不恢复、归属锁过期自动失效）；旧平铺格式迁移进主世界桶 |
+| `resetWorld` | 仅 host/op：新随机 seed + 清空方块/容器/掉落账本 + 时间复位，广播 `world_info(restart:true)` 并重放 `player_join` |
+| `kickPlayer` / `clearDrops` | 管理踢出（先 `kicked` 再断开）/ 清空掉落物（广播 `drop_taken{by:0}`） |
+| `isOperator` | host，或昵称在 `config.roomOps[房间名]` 名单内（gamemode/set_time/world_reset 三处鉴权，拒绝给系统聊天提示） |
+| `settings()` | Idea-4A 房间开关 `config.roomSettings[房间名]`（缺省/缺字段 = 全开）；PvP 关 → `attack_player` 不结算，mobs 关 → 不分配 id |
+
+**多房间隔离与同名共享**：`index.mjs` 持 `Map<房间名, Room>`——同名房间共享同一世界（不同连接进同名房即同图），不同房间世界完全隔离互不可见；房间名即世界的持久化键。
+
+## store.js：世界落盘
+
+- 落盘布局：内存账本 + 磁盘快照 `server/world/<房间名>.json`（方块/容器/掉落物变更即 `save()`，SIGINT 全量保存；重启后 `Room.restore` 恢复）。方块/掉落物/时间会持久化，各端本地地形由种子确定性生成，落盘**不含**玩家背包/位置（玩家档案单独保存）。
+- 快照结构（V2）：`{ name, seed, biomeScale, time, nextDropId, nextMobId, dimensionBlocks: {dim: [entries]}, dimensionContainers: {dim: [entries]}, drops: [...], savedAt }`；`roomSnapshot` 为 saveRoom 与备份导出共用，序列化**逐字段一致，勿分叉两套**。
+- 文件名清洗：`roomFileName` 保留中文/字母/数字/连字符、其余替换 `_`、截断 40 字符。
+- 玩家档案独立目录 `server/world/players/<房间名>.players.json`（高频写与房间快照分离，避免写放大）。
+- 备份（Idea-4B）：`backups/<房间名>-<毫秒ts>.json`；`listBackups` 按时间戳降序（最新在前），`pruneBackups` 只保留 `backupKeep` 份；管理接口优先用内存 `roomSnapshot` 直出（比磁盘新），不在内存时回读磁盘，都没有 → 404。
+
+## config.js：配置读写与热改
+
+| 配置项 | 默认值 | 说明 |
+|---|---|---|
+| `dropTtlMs` | 300000 | 掉落物过期毫秒（1s–1h） |
+| `heartbeatMs` | 15000 | 心跳间隔（2s–60s），超时未收 pong 判掉线 |
+| `maxPlayersPerRoom` | 10 | 单房间人数上限（1–64），超限拒绝入房 |
+| `adminAccounts` | `[]` | 管理账号 ≤10 项 `{token,label,expires,role}`；空数组 = 不鉴权（局域网信任） |
+| `roomWhitelist` / `roomOps` | `{}` | 房间白名单 / op 名单（≤32 房 × 16 名）；存 config 而非房间快照（与房间存档生命周期解耦） |
+| `roomSettings` | `{}` | `{<房间名>: {pvp, mobs}}`，仅认 boolean，缺省 = 开 |
+| `backupIntervalMinutes` / `backupKeep` | 0 / 10 | 自动备份间隔（0=关闭）/ 每房间保留份数 |
+| `rateLimits` | `chat:30, block:900, state:1800` | 限速三档（次/分钟，0=不限制） |
+
+- 读取：`loadConfig()` 缺失/非法字段回退默认值；旧配置（仅 `adminToken`）自动迁移为 `default` 账号。写入：`applyConfig()` 校验合并（非法字段忽略），`saveConfig()` 落盘 `server/config.json`。
+- **热改与重启持久**：管理面板 `POST /api/config` → `applyConfig` → 替换内存 config 对象 → 各模块活读（限速/掉落 TTL/心跳/房间开关即时生效），同时落盘，重启保留。
+- 旧字段 `adminToken`/`adminTokenExpires` 是 `default` 账号的兼容接口，`applyConfig` 双向同步；口令**不回显**（接口返回与日志均掩码 `****`）。
+
+## ratelimit.js：令牌桶与热改约束
+
+- `RateLimiter(getLimit)`：lazy-refill 令牌桶——首次 `allow()` 才按当前限额灌满，此后按流逝时间补充（`limit/60000` 每毫秒），封顶为新容量；`limit<=0` 视为不限制。
+- **热改上限的关键模式**：`getLimit` 是闭包，每次 `allow()` **现取** `config.rateLimits`——面板改配置即时生效，`tokens` 超过新容量会自动收敛，无需重建限速器。⚠️ 若在构造时把容量缓存成数值，热改会**静默失效**（不报错），这是防回退红线。
+- `tierOf(msgType, MSG)` 只认三档：`chat`（`CHAT` 消息，含 `/` 命令同走此档）/ `block`（`BLOCK_SET`）/ `state`（`PLAYER_STATE`）；未列出消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢。
+- `createConnectionLimiters(config)` 按连接创建三档限速器组，挂在 `player.rate` 上。
+
+## admin 面板与 /api 接口
+
+- `http://<host>:3001/` 返回自包含 `admin.html`（3s 轮询 `/api/status` 刷新房间卡）。
+- 鉴权中间件（`authState(req)`，返回 `{state, role}`，勿退化为字符串）：
+  - 无账号配置 = 不鉴权（局域网信任）；有账号时校验 `Authorization: Bearer <token>`，未授权 **401**；
+  - 口令过期 → `expired`：**仅放行 `POST /api/config`** 供续期/关闭（避免永久锁死），其余 401 且错误注明「过期」；
+  - `viewer` 角色非 GET 一律 **403**（该检查必须在各路由前）；备份导出为 **op 专属**（路由内显式判 `role !== 'op'`）。
+- 主要接口：
+
+| 接口 | 方法 | 用途 |
+|---|---|---|
+| `/api/status` | GET | 服务器/房间/玩家状态（含限速丢包 `dropped`、房间开关） |
+| `/api/config` | GET/POST | 读/写配置（POST 落盘 + 热生效） |
+| `/api/whoami` | GET | 当前身份（`state/role`） |
+| `/api/whitelist` | GET/POST | 房间白名单读写 |
+| `/api/settings` | GET | 全部房间开关表（viewer 可读） |
+| `/api/logs` | GET | 管理操作日志（内存环形缓冲 200 条，`logAdmin` 记录 config/broadcast/kick/clear-drops/delete-room/auth-fail 等） |
+| `/api/tokens` `/api/tokens/rotate` `/api/tokens/revoke` | POST | 生成/轮换/撤销管理账号（明文仅创建/轮换响应返回一次；`id` = token 的 SHA-256 前 8 位，轮换后 id 变化） |
+| `/api/broadcast` `/api/kick` | POST | 全房间系统广播 / 按玩家 id 踢出 |
+| `/api/room/<名>/clear-drops` `/delete` | POST | 清掉落物 / 删房间（踢人 + 删磁盘存档 + 内存移除） |
+| `/api/room/<名>/players` | GET/DELETE | 玩家档案列表 / 清除指定昵称档案（防伪造覆盖） |
+| `/api/room/<名>/settings` | POST | 改房间开关（只认 boolean 否则 400），落盘 + 向该房间热广播 `room_settings` |
+| `/api/room/<名>/backup` | GET | 导出世界快照（op 专属；`Content-Disposition` 头只放 ASCII） |
+
+## 世界内换房 / 重建（服务器侧）
+
+| 操作 | 服务器行为 |
+|---|---|
+| `switch_room` | 保持 WebSocket 连接：目标房过白名单（不通过 → 游戏内聊天拒绝，**不踢线**）→ 满员拒绝并留在原房 → 从旧房移除、加入新房 → 回 `world_info(restart:true)`；目标房不存在时 `getRoom` 新建并由首个加入者成为 host |
+| `world_reset`（`/rebuild`） | 仅 `isOperator`：`resetWorld()` 新随机 seed、清空方块/容器/掉落账本、时间复位、计数器复位 → 广播 `world_info(restart:true)` + 对每个玩家重放 `player_join`，各端保持连接重启本地世界 |
+
+客户端收到 `restart` 后 `_ready=false` 缓存消息 → 用新 seed 重启本地世界 → `onWorldStarted()` 落地缓存，全程不断连接（换房/重建后背包按生存初始重置，各房间背包互不相通，见 [Multiplayer-Limitations](Multiplayer-Limitations)）。
+
+## 启动与回归流程
+
+- 手动启动：`node server/index.mjs`（或 `./start.sh server` / `./start.sh server-stop`）。
+- `server/run-all-tests.sh`（CI 同款入口）流程：
+  1. 先跑不依赖服务器的纯 node 确定性套件（结构/战利品/洞穴/群系/维度/传送门/下界/末地/天域等），避免占用 3001 端口；
+  2. 确认 3001 空闲（被占用直接报错退出）；
+  3. **清状态**：`rm -rf server/world` + `rm -f server/config.json`（测试非幂等：遗留快照/账号会污染跑批）；
+  4. `./start.sh server` 后台起服，轮询等待 3001 就绪（最多 10 秒）；
+  5. 依次跑 12 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim`），任一失败累计；
+  6. `./start.sh server-stop` 停服，汇总 `ALL PASS` / `FAILED`（退出码 1）。
+
+## 相关页面
+
+[Network-Protocol](Network-Protocol) · [Architecture-Overview](Architecture-Overview) · [Admin-Panel](Admin-Panel) · [Server-Hosting](Server-Hosting) · [Testing-Guide](Testing-Guide) · [Dev-Workflow](Dev-Workflow) · [Known-Pitfalls](Known-Pitfalls) · [Save-Formats](Save-Formats) · [Deterministic-Worldgen](Deterministic-Worldgen)
+
+> 素材来源：project-mc/server/index.mjs、project-mc/server/room.js、project-mc/server/store.js、project-mc/server/config.js、project-mc/server/ratelimit.js、project-mc/server/protocol.js、project-mc/server/run-all-tests.sh、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）
