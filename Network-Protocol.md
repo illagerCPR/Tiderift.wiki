@@ -1,5 +1,168 @@
 # 网络协议
 
-> **待编撰**（批次 4）。页面规划与素材映射见 [Wiki 编撰计划](_Plan)。
+本文面向贡献开发者，描述 CubeWorld 局域网联机的通信协议：传输方式、全部消息类型、账本同步模型与限速/心跳机制。玩家侧的联机使用说明见 [Multiplayer-Guide](Multiplayer-Guide)，架设服务器的步骤见 [Server-Hosting](Server-Hosting)，服务器内部实现见 [Server-Internals](Server-Internals)。
 
-> 素材来源：lan-multiplayer-design.md §5/§7、server/protocol.js、multiplayer 笔记
+## 传输与消息封装
+
+- 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 41 个常量）。
+- 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
+- `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
+
+## 消息类型全表（与 `server/protocol.js` 对账）
+
+> 载荷要点以源码（`server/index.mjs`、`server/room.js`、客户端 `src/net/NetworkManager.js`）为准；`protocol.js` 只有常量名，载荷语义来自设计文档 `docs/lan-multiplayer-design.md` §5 与分阶段实现。设计文档 §5 中 `set_time`（写作 `t`）、`player_full`（写作 `slot,inventory?`）、`ping`（只写 `seq`）的字段名与现行源码不一致，下表一律按源码记录。
+
+### 客户端 → 服务器（C2S）
+
+| 消息名（`t`） | 载荷要点 | 触发场景 |
+|---|---|---|
+| `hello` | `name, version`（`version='0.1'`，服务器只读 `name`，昵称截断 16 字符） | 连接建立后首条 |
+| `create_room` | `seed, mode, room?, biomeScale?, restart?`；`seed` 是世界种子的唯一来源 | 主菜单开房；换房到不存在房间时客户端自动走此分支 |
+| `join_room` | `room?`（缺省 `default`；同名房间共享同一世界） | 加入指定房间 |
+| `leave_room` | 无 | 主动退出（服务器移出房间并关闭连接） |
+| `switch_room` | `room` | 世界内换房（保持连接，`/room <名>` 命令） |
+| `world_reset` | 无 | 重建当前房间世界（仅 host/op 采纳，`/rebuild`） |
+| `switch_dimension` | `dim, pos?`（`pos={x,z,portal}` 传送门落点，服务器不解释语义、原样回传本人） | 玩家穿过传送门请求换维度 |
+| `block_set` | `x, y, z, id`（`id=0` 表示清除；范围 0–65535，坐标经 `safeInt` 清洗） | 本地挖掘/放置/爆炸产物上报 |
+| `container_set` | `x, y, z, items`（27 槽整箱数组） | 关闭箱子界面时整箱落账本 |
+| `drop_spawn` | `x, y, z, name, count, data?`（`data` 为潜影盒内容，27 槽） | 方块掉落/玩家丢弃物品上报 |
+| `drop_taken` | `id` | 拾取掉落物请求 |
+| `mob_spawn` | `type, x, y, z, tradeSeed?`（交易种子透传，服务器不解释） | host 端发现怪物生成时上报 |
+| `mob_attack` | `id, damage, x, y, z`（位置供校正） | 玩家近战/箭矢命中怪物 |
+| `mob_died` | `id` | 怪物死亡（掉落由击杀端产出上报） |
+| `redstone_state` | `x, y, z, on` | lever/button 等红石源状态变化（低频） |
+| `arrow_shot` | `x, y, z, dx, dy, dz`（初速；六个数值必须 `typeof number && isFinite`，否则脏包丢弃） | 射出箭矢 |
+| `wither_skull` | 同 `arrow_shot` | 凋灵之首发射 |
+| `player_state` | `x, y, z, yaw, pitch, onGround, flying, inWater, selected, held, mine`（约 20Hz） | 每帧汇总的本机状态 |
+| `player_full` | `health, food, saturation, mode, selected, held, hotbar?`（9 槽快捷栏快照） | 加入/属性变更/重生后等低频全量 |
+| `attack_player` | `targetId, damage` | 攻击另一玩家（PvP） |
+| `player_died` | `x, y, z, drops[]`（先读背包再清空；最多产出 64 组） | 本地检测到死亡 |
+| `respawn` | `x, y, z` | 重生（服务器据此更新该玩家位置） |
+| `gamemode` | `mode`（`survival`/`creative`/`spectator`） | 切换游戏模式（仅 host/op 被采纳） |
+| `profile_save` | `profile`（背包 V2 紧凑格式 + 位置/维度/状态） | 客户端每 15s 周期上报（观战期间也发） |
+| `set_time` | `time`（0–1） | host/op 设定昼夜时间（`/time`） |
+| `chat` | `text`（截断 120 字符；以 `/` 开头转交服务器命令处理，不进房间广播） | 聊天或命令 |
+| `ping` | `seq, ts`（`ts=performance.now()`） | 客户端每 2s 的 RTT 直测 |
+| `pong` | `seq`（不带 `ts`，与 RTT 探测区分） | 回应服务器心跳，防止被判定掉线 |
+
+### 服务器 → 客户端（S2C）
+
+| 消息名（`t`） | 载荷要点 | 触发场景 |
+|---|---|---|
+| `welcome` | `selfId, players: []`（`players` 恒为空，进房后由 `player_join` 回放） | `hello` 回执 |
+| `room_created` | `roomId` | 开房确认 |
+| `world_info` | `seed, mode, time, hostId, room, restart, biomeScale, settings:{pvp,mobs}`；`restart=true` 表示换房/重建，客户端保持连接重启本地世界 | 进房/换房/重建后下发 |
+| `player_join` | 回放版含 `id, name, mode, pos, dim, selected, held, hotbar?`；他人加入时的简版广播仅 `id, name, mode, pos` | 新玩家进入 / 进房回放 / 重建后重放 |
+| `player_leave` | `id, name` | 玩家离开/断线/被踢 |
+| `block_change` | `x, y, z, id, by, d`（`d`=维度） | 方块仲裁后的同维度广播（服务器唯一权威） |
+| `container_set` | `x, y, z, items, by, d` | 容器整箱广播（含进房/换维回放，`by=0`） |
+| `drop_spawn` | `id, x, y, z, name, count, d, data?, owner?, ownerLock?`（`ownerLock`=归属锁剩余毫秒） | 掉落物生成广播（含发起者与回放） |
+| `drop_taken` | `id, by, d?`（`by=0` 表示过期自然消失或管理清空） | 拾取/过期/清空掉落物广播 |
+| `drop_deny` | `id, owner`（`owner=0` 表示账本中已不存在或跨维度） | 拾取请求被拒绝，客户端据此回滚 |
+| `mob_spawn` | `id, type, x, y, z, d, tradeSeed?` | 怪物生成广播（含发起者，各端创建同一实体） |
+| `mob_attack` | `id, fromId, damage, x, y, z` | 怪物受击广播（不含发起者） |
+| `mob_died` | `id` | 怪物死亡广播（不含发起者） |
+| `redstone_state` | `x, y, z, on, by` | 红石源状态广播（不含发起者） |
+| `arrow_shot` | `id, x, y, z, dx, dy, dz`（`id`=射者 id，不含发起者） | 箭矢初速广播 |
+| `wither_skull` | 同 `arrow_shot` | 凋灵之首广播 |
+| `player_state` | `id` + 同 C2S 字段 + `ts`（服务器时间戳毫秒） | 高频状态转发（同维度，不含发起者） |
+| `player_full` | `id, health, food, saturation, mode, selected, held, hotbar?` | 低频全量转发 |
+| `attack_player` | `fromId, targetId, damage` | 服务器扣血后的互殴广播 |
+| `player_died` | `id` | 玩家死亡广播 |
+| `respawn` | `id, x, y, z, health, food` | 玩家重生广播 |
+| `gamemode` | `id, mode` | 模式变更广播 |
+| `player_dimension` | `id, dim, name, pos, selected, held` | 某玩家维度变更（发给全房间，含切换者本人） |
+| `dimension_world` | `dim, blocks:[{x,y,z,id}], containers:[{x,y,z,items}], pos?` | 目标维度账本整体下发（仅发给换维者） |
+| `player_profile` | `profile` | 进房后下发该昵称已有档案（仅发本人） |
+| `room_settings` | `room, pvp, mobs` | 管理面板改动后向该房间在线玩家热广播 |
+| `time` | `time` | host 设定时间后的昼夜广播 |
+| `pong` | `seq, ts`（原样回显客户端探测的 `ts`） | RTT 探测回执 |
+| `chat` | `from, fromId, text`（`fromId=0` 为系统提示） | 聊天/系统提示广播 |
+| `kicked` | `reason` | 管理踢出/房间满员（客户端停止自动重连并返回主菜单） |
+
+## 账本与同步模型
+
+服务器是唯一权威（轻量主机模型），核心账本都在 `Room` 对象上，各端本地世界通过广播收敛。
+
+### 方块账本：last-write-wins
+
+- 服务器主副本为维度分桶的 `Map("x,y,z" -> id)`；收到 `block_set` **直接覆盖**并同维度广播 `block_change`，不合并、不排队。
+- 发送方本地已预测应用；若被他人后到写入覆盖，会再收到 `block_change` 覆盖回来。局域网信任场景可接受（见 [Multiplayer-Limitations](Multiplayer-Limitations)）。
+- `id=0` 挖除方块时，同坐标的容器账本一并删除（内容散落由挖掘方 `drop_spawn` 上报）。
+
+### 容器账本：整箱 last-write-wins
+
+- 箱子不做槽位级增量同步：客户端关闭箱子界面时 `container_set` 上报 **27 槽整箱**，服务器校验后整箱覆盖账本并同维度广播。
+- 每槽经 `sanitizeStack` 清洗（`name` 截断、`count` 1–64、可选 `data`）；箱子未被动过时两端由确定性生成对齐，不回放。
+
+### 掉落物账本：过期 + 归属锁 + 拒绝回滚
+
+| 机制 | 规则 |
+|---|---|
+| 生成 | `drop_spawn` 由服务器分配唯一 `id` 入账本，同维度广播（含发起者）；潜影盒内容走可选 `data` 字段 |
+| 过期 | 超过 `dropTtlMs`（默认 300000，即 5 分钟，面板可热改）由 10s sweep 清理，广播 `drop_taken{by:0}` |
+| 归属锁 | 仅死亡掉落物携带 `owner/ownerUntil`（**3 秒**）；锁内非 owner 拾取被拒 |
+| 拒绝 | 服务器回 `drop_deny` + 补发 `drop_spawn`（凭此重建实体）；账本中已不存在的 `drop_taken` **也回 deny**，防止两人同时拾取复制物品 |
+| 回滚 | 客户端收到 `drop_deny` 后 `takePendingPickup(id)` 取拾取留档 + `Inventory.removeItems(name, count)` 回滚本地入包；另有本地预判拦截（锁内直接不拾取） |
+
+### 怪物：事件同步（无状态同步）
+
+服务器不跑怪物 AI、不记录怪物位置，只做三件事：`mob_spawn` 分配唯一 `id` 并同维度广播（各端据此创建同一实体）；`mob_attack` / `mob_died` 纯转发（不含发起者，发起端已本地结算）。同一只怪在各端独立跑 AI，位置允许轻微漂移，受击消息带 `x,y,z` 供校正；伤害由攻击端权威结算。mobs 开关关闭时服务器拒绝分配 id 并给发起者系统提示。
+
+### 弹道：事件式同步（箭矢 / 凋灵之首）
+
+`arrow_shot` / `wither_skull` 只广播**初速**，各端本地确定性积分（重力、寿命一致即视觉对齐）；不进任何账本，钉墙/消失各端本地处理。远端箭命中怪不结算伤害（伤害由射端走 `mob_attack`），只本地 despawn。
+
+### 维度化账本隔离
+
+- 方块/容器账本按维度分桶（`dimensionBlocks` / `dimensionContainers`：`dim -> Map("x,y,z" -> ...)`），同坐标跨维度互不干扰。
+- 方块/容器/掉落物/怪物/红石/弹道/`player_state` 等全部经 `broadcastDim` **只转发给同维度在线玩家**；跨维度拾取一律拒绝。
+- 换维流程：`switch_dimension` → 全体广播 `player_dimension` → 向切换者下发 `dimension_world`（目标维度方块/容器账本全量）+ 同维度掉落物回放 + 同维度 `player_join` 回放。维度地形由种子确定性生成（见 [Dimensions-Portals](Dimensions-Portals)、[Deterministic-Worldgen](Deterministic-Worldgen)）。
+
+## 玩家档案（Idea-3C）
+
+| 环节 | 行为 |
+|---|---|
+| 上报 | 客户端每 15s 发 `profile_save {profile}`（背包 V2 格式 `{slots:[{n,c,d}], armor:[{n,c,d}]}` + 位置/`dim`/`health`/`food`/`saturation`/`xp`/`xpLevel`） |
+| 收录 | `sanitizePlayerProfile` 数值字段全部 `typeof number` 强校验（防 `NaN` 序列化成 `null` 被洗成 0）；任一字段非法 → **整档拒绝**；按 `房间+昵称` 键收录，last-write-wins |
+| 落盘 | 只进内存 + 标脏，10s sweep 节流写 `server/world/players/<房间名>.players.json`；退房立即刷盘 |
+| 恢复 | 进房后服务器查表下发 `player_profile`（仅本人）；客户端世界就绪后应用，**位置仅同维度应用**，异维档案只恢复背包/状态 |
+
+背包/物品栏不做全量实时同步（各端自管），联机仅同步快捷栏快照、手持槽位与生命/饥饿（见 [Inventory-Crafting](Inventory-Crafting)、[Save-Formats](Save-Formats)）。
+
+## 限速：令牌桶三档（Idea-4C）
+
+- `server/ratelimit.js` 提供按连接实例化的 lazy-refill 令牌桶；限额单位为**次数/分钟**，`0 = 不限制`。
+- 三个档位（`tierOf` 映射，未列出的消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢）：
+
+| 档位 | 覆盖消息 | 默认值（次/分钟） |
+|---|---|---|
+| `chat` | `chat`（含 `/` 命令） | 30 |
+| `block` | `block_set` | 900 |
+| `state` | `player_state`（客户端 20Hz=1200/min，留余量） | 1800 |
+
+- 阈值活读 `config.rateLimits`：管理面板改配置**热生效**（详见 [Server-Internals](Server-Internals)）。
+- 超速消息直接丢弃并计数（`player.dropped[tier]++`），管理面板房间卡「限速丢包」列与聚合日志可见；正常游玩不会触发。
+
+## RTT 测量与远端玩家插值
+
+- **RTT 直测**：客户端每 2s 发 `ping {seq, ts: performance.now()}`，`Room` 的 PING 分支回显 `seq` + `ts`；客户端 PONG 分支按 `ts` 计算样本，经 `src/net/netStats.js` 做 **EMA(0.8/0.2)** 平滑得到 `rttMs`，抖动为相邻样本差绝对值的 EMA（首样本无抖动）。游戏内信息栏显示「网络: Xms ± 抖动」。
+- **时间戳对齐插值**：`player_state` 广播带服务器 `ts`；远端玩家样本缓冲（≤40 个），时钟偏移按 0.9/0.1 平滑，`renderTime = now + offset - delay` 线性插值重放（位置直插、yaw 最短角）。包围 `renderTime` 的下标必须钳到 `len-2`，否则越界异常会停摆整条游戏主循环。
+- **自适应插值延迟**：`targetInterpDelay = clamp(0.05 + rtt/2000 + jitter/4000, 0.05, 0.4)`（秒）——抖动权重是 RTT 的一半；缓冲「头余量」仅作 RTT 缺失时的欠载保护。距离突变 >4 格直接快照并清空缓冲，防止传送回拉。
+
+## 心跳保活与被踢语义
+
+| 机制 | 行为 |
+|---|---|
+| 服务器心跳 | 每 `heartbeatMs`（默认 15000，可配 2s–60s）向每个连接发 `ping {seq}`；收到任何 `pong` 刷新存活标志，连续两次未刷新则 `terminate()` 断开 |
+| 断线语义 | 连接关闭即从房间移除并广播 `player_leave`（断线≠被踢，客户端会自动重连，重连同房间名即可恢复世界） |
+| 被踢语义 | 服务器发 `kicked {reason}`（管理踢出、房间满员、白名单拒绝），50ms 后断开底层连接；客户端置 `_explicitClose` **停止自动重连**，返回主菜单 |
+
+## 相关页面
+
+[Architecture-Overview](Architecture-Overview) · [Server-Internals](Server-Internals) · [Server-Hosting](Server-Hosting) · [Admin-Panel](Admin-Panel) · [Multiplayer-Guide](Multiplayer-Guide) · [Multiplayer-Limitations](Multiplayer-Limitations) · [Dimensions-Portals](Dimensions-Portals) · [Testing-Guide](Testing-Guide)
+
+> TODO(核对源码)：设计文档 §5.2 的 `set_time` 字段名（`t`）与源码 `msg.time` 不一致，本文按源码记录，设计文档尚未回改。
+
+> 素材来源：project-mc/server/protocol.js、project-mc/server/room.js、project-mc/server/index.mjs、project-mc/server/ratelimit.js、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js
