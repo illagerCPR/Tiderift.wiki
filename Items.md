@@ -1,6 +1,6 @@
 # 物品图鉴
 
-CubeWorld 共注册 **127 种物品**（`ItemRegistry` 运行时计数，含 `lever`、`stone_button`、`wither_skeleton_skull` 三种与方块同名的双注册物品）。README 中"85 个物品图标"为旧口径——源码内联 SVG 图标实际 127 个（每个注册物品 1 张），两者冲突时以源码注册数为准。
+CubeWorld 共注册 **140 种物品**（`ItemRegistry` 运行时计数，含 `lever`、`stone_button`、`wither_skeleton_skull` 三种与方块同名的双注册物品；其中 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事物品」）。README 中"85 个物品图标"为旧口径——源码内联 SVG 图标实际 140 个（每个注册物品 1 张），两者冲突时以源码注册数为准。
 
 物品定义在 `src/items/ItemDefs.js`（`reg(name, def, svg)` 白名单注册，关键字段 `stack`/`food`/`tool`/`tier`/`damage`/`armorSlot`/`armorPoints`）。物品获取途径汇总：合成（[Inventory-Crafting](Inventory-Crafting)）、熔炼、挖掘/击杀掉落、结构战利品箱（确定性生成，见 [World-Generation](World-Generation)）、村民交易（绿宝石体系，见 [Villages-Villagers](Villages-Villagers)）。
 
@@ -112,6 +112,24 @@ CubeWorld 共注册 **127 种物品**（`ItemRegistry` 运行时计数，含 `le
 | 矿车 | `minecart` | 合成，stack=1 |
 | 船 | `boat` | 合成，stack=1 |
 
+## 叙事物品（13 种，Alpha Build 14–19）
+
+世界观篇章「一潮三分」的收集线与装备（故事见 [Worldview](Worldview)）；带 lore 的物品悬浮提示有灰字来历行。天域篇的复潮线与终局三潮线整理见 Worldview 的收集线速查表。
+
+| 物品 | name | 获取 / 用途 |
+| --- | --- | --- |
+| 云絮 | `cloud_fluff` | 云绒兽掉落；云绒块原料；鲸骨冢考古箱 |
+| 星髓 | `star_marrow` | 星髓矿石直接掉落（铁镐）；神殿圣所保底；潮冢 / 鲸骨冢箱可见 |
+| 潮汐残页（涨潮 / 星髓 / 裂潮） | `page_rising` / `page_marrow` / `page_sunder` | 天域结构探索；带残文 lore；**复潮仪式材料**（三页 + 三心核对恒昼祭坛） |
+| 风暴图腾 | `storm_totem` | 合成；对恒昼祭坛右键**召唤守誓巨像**（创造不消耗；房间关怪时拒绝） |
+| 风暴之核 | `storm_core` | 守誓巨像掉落；**三潮之证**之一（风潮） |
+| 心核碎片 | `heart_shard` | 守誓巨像掉落；复潮仪式材料（三枚） |
+| 缚风之剑 | `wind_brand` | 伤害 7；神殿宝箱与巨像掉落链 |
+| 御风斗篷 | `gale_cloak` | 护甲 3（胸甲槽）；**缓降**（落地钳制下坠速度）+ 天域跳跃增强 |
+| 哀潮之泪 | `mourn_tear` | 哭嚎者必掉 1-2 / 潮火之炉箱保底；**三潮之证**之一（坠潮），tooltip 记坠潮哀鸣 |
+| 雨潮残页 | `page_rain` | 潮冢箱保底 / 要塞箱约 3% 低权；**三潮之证**之一（雨潮），扣雨民祖训 |
+| 原初纹章 | `primordial_emblem` | 听潮仪式结束发放（每人一枚，不可合成）；通关存档**佩戴**后无敌 + 创造式飞行 + 基岩心形（取下即失效） |
+
 ## 红石物品（5 种）
 
 | 物品 | name | 说明 |
@@ -141,4 +159,4 @@ CubeWorld 共注册 **127 种物品**（`ItemRegistry` 运行时计数，含 `le
 - **收购（玩家卖给村民）**：小麦 16–24、煤炭 12–20、胡萝卜 14–22、马铃薯 14–22、生牛肉 6–10、白色羊毛 10–16、苹果 8–14 → 1 绿宝石。
 - **出售（村民卖给玩家）**：面包 1 宝石 ×4–6、箭 1 宝石 ×8–16、火把 2 宝石 ×16–24、铁锭 3 宝石 ×2–4、苹果 1 宝石 ×3–5、指南针 4 宝石 ×1、金苹果 5 宝石 ×1、牛排 2 宝石 ×4–8、附魔之瓶 2 宝石 ×2–4。
 
-> 素材来源：src/blocks/BlockDefs.js、src/items/ItemDefs.js（源码枚举）、docs/agent-notes/survival-items.md
+> 素材来源：src/blocks/BlockDefs.js、src/items/ItemDefs.js（源码枚举）、docs/agent-notes/survival-items.md、docs/worldview.md（收集线定稿）、GitHub Releases alpha-build-14 ~ alpha-build-19

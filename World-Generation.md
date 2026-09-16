@@ -11,7 +11,7 @@ CubeWorld 的世界是**程序化生成**的：没有预先制作好的固定地
 | 地形起伏、海洋与山脉 | 种子 |
 | 生物群系分布 | 种子（见 [生物群系](Biomes)） |
 | 自然洞穴的通道与空腔 | 种子（见 [自然洞穴](Caves)） |
-| 村庄、要塞等结构的位置 | 种子（见 [结构总览](Structures)） |
+| 村庄、要塞、石碑遗迹等结构的位置 | 种子（见 [结构总览](Structures)） |
 | 战利品箱子内容、村民交易表 | 种子 + 坐标 |
 | 你挖掉 / 放置过的方块 | 单独记录，与种子无关 |
 
@@ -29,6 +29,8 @@ CubeWorld 的世界是**程序化生成**的：没有预先制作好的固定地
 ## 结构与建筑
 
 村庄、要塞等自然结构的位置同样由种子决定：同一个世界里，每个村庄、每座要塞永远出现在固定坐标，联机各端看到的建筑也完全一致。结构种类与玩法详见 [结构总览](Structures) 与 [村庄与村民](Villages-Villagers)。
+
+> **旧存档注意**：Alpha Build 14–17 的世界观篇章新增了各维度结构（天域漩风井 / 鲸骨冢、下界潮火之炉、主世界潮冢、末地石环与守望界碑等），并刷新了对应维度的结构分布——**旧存档重访这些维度的新区块时，会按新分布生成出新结构**；旧 seed 的既有结构（村庄 / 要塞 / 末地城等）生成参数零改动，已在的位置不会消失或搬家。这些遗迹讲的故事见 [世界观](Worldview)。
 
 ## 世界规模档位
 
@@ -52,6 +54,7 @@ CubeWorld 的世界是**程序化生成**的：没有预先制作好的固定地
 
 | 页面 | 内容 |
 |---|---|
+| [世界观](Worldview) | 一潮三分：结构与群系背后的故事 |
 | [生物群系](Biomes) | 群系清单与规模档位 |
 | [自然洞穴](Caves) | 意面通道、奶酪空腔与深层岩浆湖 |
 | [结构总览](Structures) | 村庄、要塞等确定性建筑 |
@@ -59,4 +62,4 @@ CubeWorld 的世界是**程序化生成**的：没有预先制作好的固定地
 | [多维度与传送门](Dimensions-Portals) | 四大维度与传送门玩法 |
 | [局域网指南](Multiplayer-Guide) | 联机开房与各端地形一致 |
 
-> 素材来源：project-mc/README.md（特性列表、局域网联机、架构要点）；docs/agent-notes/worldgen-structures.md（生物群系规模批次、W 批次）；tests/biome-determinism.mjs、tests/cave-determinism.mjs
+> 素材来源：project-mc/README.md（特性列表、局域网联机、架构要点）；docs/agent-notes/worldgen-structures.md（生物群系规模批次、W 批次）、docs/worldview.md（篇章分布刷新口径）；tests/biome-determinism.mjs、tests/cave-determinism.mjs、tests/overworld-structures.mjs、tests/nether-structures.mjs、tests/end-structures.mjs

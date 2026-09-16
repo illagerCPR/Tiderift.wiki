@@ -1,6 +1,6 @@
 # 方块图鉴
 
-CubeWorld 共注册 **130 种方块**（`BlockRegistry` 运行时计数；`wheat_crop_0..7` 八个生长阶段各计 1 种，含不可获取的 `air`）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实际 148 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
+CubeWorld 共注册 **143 种方块**（`BlockRegistry` 运行时计数；`wheat_crop_0..7` 八个生长阶段各计 1 种，含不可获取的 `air`；其中 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事方块」）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实际 148 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
 
 全部方块由程序化 16×16 SVG 像素画生成（`src/blocks/BlockDefs.js` 内联，无外部图片）。挖掘速度、掉落门控与合成用途详见 [Survival-Mechanics](Survival-Mechanics)、[Tools-Farming](Tools-Farming)、[Inventory-Crafting](Inventory-Crafting)；红石系方块的信号规则见 [Redstone](Redstone)。
 
@@ -134,6 +134,26 @@ CubeWorld 共注册 **130 种方块**（`BlockRegistry` 运行时计数；`wheat
 | 末影水晶 | `end_crystal` | 末地黑曜石柱顶，为龙回血；光照 15 |
 | 天域传送门 | `aether_portal` | 天域维度入口，portal 渲染，光照 13 |
 
+## 叙事方块（13 种，Alpha Build 14–19）
+
+世界观篇章「一潮三分」的载体方块（故事见 [Worldview](Worldview)）：石碑家族右键可读碑文；祭坛承载天域复潮与终局仪式；append-only 注册（id 只增不改不插）。
+
+| 方块 | name | 获取 / 来源 |
+| --- | --- | --- |
+| 星髓矿石 | `star_marrow_ore` | 天域生成；**铁镐可挖**，直接掉落星髓；挖它会被潮鸣记仇 |
+| 星髓块 | `star_marrow_block` | 星髓合成；神殿内殿封门块，天域石碑的顶帽底座 |
+| 云绒块 | `cloud_wool` | 云絮合成；**任何高度坠落无伤**（群岛基建核心） |
+| 风阵块 | `gale_block` | 合成；放置即向上生成 12 格气流柱，拆块顺柱清除 |
+| 气流 | `wind_current` | 风阵块 / 漩风井生成，cross 渲染；站入风流柱被持续托举（Shift 下潜脱出） |
+| 风纹石碑 | `wind_stele` | 天域碑位生成（九章正文 + 候潮 / 归云章） |
+| 烬纹石碑 | `ember_stele` | 下界碑位生成（烬火纪 4 章） |
+| 苔纹石碑 | `moss_stele` | 主世界碑位生成（雨土纪 3 章） |
+| 界纹石碑 | `end_stele` | 末地碑位生成（彼岸 2 章，碑芯只刻半截） |
+| 恒昼祭坛 | `aether_altar` | 天空神殿内殿圣所；风暴图腾召唤守誓巨像、三残页 + 三心核复潮 |
+| 潮心祭坛 | `tide_altar` | 复潮后由恒昼祭坛置换；右键献三潮之证开启候潮 |
+| 原初祭坛 | `primordial_altar` | 候潮后由潮心祭坛置换；右键可复读候潮章 |
+| 鲸骨块 | `whale_bone_block` | 鲸骨冢结构生成（月白肋纹建材，镐类可采集） |
+
 ## 挖掘掉落等级门控（minTier）
 
 门控判定收口在 `Game._blockDropName`：方块 `def.minTier > 0` 时，需手持**类型匹配**的工具（`held.tool === def.tool`）且 `held.tier ≥ minTier` 才掉落。**徒手/低级工具仍能挖碎方块，只是不掉落**（单机不进背包、联机不发 `drop_spawn`）。挖掘速度不受门控影响（速度只看工具类型匹配，另见 [Tools-Farming](Tools-Farming)）。
@@ -155,4 +175,4 @@ CubeWorld 共注册 **130 种方块**（`BlockRegistry` 运行时计数；`wheat
 - **名称异构双注册**：方块 `redstone_torch` ↔ 物品 `redstone_torch_item`（红石火把）；物品 `bone_meal` 与 `bone_meal_item` 两个名字同为"骨粉"（历史遗留，使用交互两个名字都接受——注意 `bone_meal` 并非方块）。
 - 创造物品栏**方块优先、同名只显示一次**：`InventoryScreen.renderCreative` 先列方块（跳过 `air`），再用 `Set` 过滤同名物品（见 `src/ui/InventoryScreen.js`）。
 
-> 素材来源：src/blocks/BlockDefs.js、src/items/ItemDefs.js（源码枚举）、docs/agent-notes/survival-items.md
+> 素材来源：src/blocks/BlockDefs.js、src/items/ItemDefs.js（源码枚举）、docs/agent-notes/survival-items.md、docs/worldview.md（叙事归属）、GitHub Releases alpha-build-14 ~ alpha-build-19
