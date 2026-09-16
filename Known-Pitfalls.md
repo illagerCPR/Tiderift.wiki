@@ -50,6 +50,7 @@
 - **切渲染档位全场景重建 / 或反过来该重建的不重建** → gfx 后处理与着色器特效挂共享 uniform，切档只写 uniform、**零重建**（勿回退成 markAllDirty）
   → 但**平滑光照**（RenderQuality）切换例外，必须 `world.markAllDirty()`——两个场景勿混。（rendering-lighting / ui-misc）
 - **手持物像素挤出上下颠倒 / 白画被遮挡面** → `extrudeSpriteGeometry` 的行号翻转 `Y=(y)=>0.5-y/h` 方向写反会把物品上下颠倒；给每个像素无脑生成全部侧面会多画内部面 → 行号翻转勿反；alpha≥128 才算实体像素、**只输出暴露面**（前后恒暴露，±x/±y 相邻透明才生成侧面）；勿回退 PlaneGeometry 薄片。（rendering-lighting / ui-misc）
+- **rgba 半透明像素在 cross 方块上画成色块** → solid 材质是 `alphaTest + transparent:false`，rgba 半透明像素按不透明 RGB 填色（气流 `wind_current` 曾真错） → cross 渲染一律**二值 alpha**（全画 / 全透，火把同款）；rgba 半透明只给 transparent 材质（水面）。（ui-misc）
 
 ## 3. Vite 开发与验证探针
 
@@ -65,7 +66,9 @@
 - **冒烟"卡住"先查 paused 与共享字段残留** → 直调 UI 的 show()/hide() 会把 `paused` 留成 true，掉落 age 等全停；直调 respawn() 不隐藏死亡屏属测试痕迹
   → 防怪物干扰可置 `spawnEnabled=false` + `detectionRange=0` + `burningInDay=false`；旁观瞬移后要重置相机平滑字段。（multiplayer / mobs-entities）
 - **换维窗口误判"未触发"** → 联机换维重建世界窗口 10-20s → 轮询断言给足时间再下结论。（dimensions-portals）
-- **裸 import 探针验 i18n"切了没生效"** → 页面模块链被 HMR 编辑过（如 Game.js）后，`import('/src/i18n/index.js')` 是新实例，对它 setLocale 再用页面实例的 tName 读到切换前的语言值（假象） → 验语言切换走 UI 真实路径（语言行 / 语言列表点击 + 断言主菜单按钮文本），不要裸 import 探针。（ui-misc）
+- **裸 import 探针验 i18n"切了没生效"** → 页面模块链被 HMR 编辑过（如 Game.js）后，`import('/src/i18n/index.js')` 是新实例，对它 setLocale 再用页面实例的 tName 读到切换前的语言值（假象；Build 9 再次命中） → 验语言切换走 UI 真实路径（语言行 / 语言列表点击 + 断言主菜单按钮文本）；改持久化语言后必须 reload 页面（菜单监听在页面实例上）。（ui-misc）
+- **方法删除后调用点残留（node --check 查不出）** → 回退 / 重构删了方法，某处 show() 残留调用（实例：`_syncRecipeTab`）→ 运行时 TypeError → **删方法后必须 grep 方法名全仓**，回退干净 = 整文件还原而非选择性摘除。（ui-misc）
+- **`Game.start` 是 async，eval 同步调完就测 = 假阴性** → 图集与 buildMaterials await 未完成，`mobGeometries` 为空致 spawnMob 早退（spawned=0 假象，hit/cleared 不受影响） → await start 完成后再测。（mobs-entities）
 
 ## 4. UI 子系统与生命周期
 
@@ -124,6 +127,7 @@
 - **快照与落盘内容对不上 / 容器幻影物品** → `roomSnapshot` 与 `saveRoom` 分叉了两套序列化；容器数量校验钳位不当
   → 快照结构与落盘**逐字段一致**勿分叉；`sanitizeStack` 将 count<1 清为 null 空槽（曾钳到 1 出幻影物品，勿改回 `Math.max(1,...)`）。（multiplayer / worldgen-structures）
 - **备份拿到旧档** → 备份 API 在内存有世界时用 `roomSnapshot` 直出（比磁盘新），不在内存时才回读磁盘；自动备份 sweep 只处理内存中已建世界的房间（磁盘存档本身是备份源）。（multiplayer）
+- **复潮/终局状态被客户端"修回去"** → `aetherDusk`/`finale` 是房间权威**只进不退**（献证锁首献者坐标、听潮 startTs 经服务器时钟重排），随快照落盘 → 客户端只消费 `AETHER_STATE`/`FINALE_STATE` 与 WORLD_INFO 快照，勿加本地回退；联机 `WORLD_INFO` 先于 start() 到达（先写 game 字段），start 里 loadData 无字段时保留现值、单机才只信存档字段（Build 20 泄漏修复的分野）。（multiplayer / dimensions-portals）
 
 ## 7. 世界生成参数
 
@@ -165,6 +169,10 @@
 - **末地/天域虚空不掉血** → `Physics.collide` 末尾的旧主世界安全网 `y<-10 → y=100` 把玩家永远弹回 → hasVoid 维度必须跳过该救援（EntityPhysics 的 y<-10 → dead 是虚空杀怪语义，保留）。（dimensions-portals）
 - **掉落断言写 cobblestone 全挂** → 本作石头掉 `stone`（cobblestone 是 stone 的合成/熔炼产物）→ 断言与表按实际掉落写；同理徒手/低级工具能挖碎但不掉落（minTier 门控），掉落被拒时挖矿经验也不给。（survival-items）
 - **信标基座首层检测从 5×5 起（与原版不符）** → `_getBeaconPower` 旧实现 half=l+1，首层按 5×5 判定，整塔多耗 40 块 → Build 5 修复为 half=l（首层 3×3，1~4 层 = 3×3/5×5/7×7/9×9）；**勿改回**。（mobs-entities）
+- **上升气流的升力加在 collide 之前 = 被同帧重力抵消** → 追加升力若在 physics.collide 前，当帧重力直接吃掉 → 升力必须 **collide 之后**追加（`vy=min(6, vy+45dt)`），Shift 下潜脱出；只作用玩家。（ui-misc / dimensions-portals）
+- **AI 状态字段漏 init = NaN 污染** → `colossusPhase` 未在 init 块赋值，`undefined += dt` → NaN 扩散到位置/距离，齐射静默失效（曾真出） → 新 AI 的全部状态字段必须在 init 块赋初值。（mobs-entities）
+- **Boss 被静态清除半径抹掉** → despawn 的 80 格清除不看 boss 标记，走远的龙/凋灵/巨像直接消失 → 清除条件加 `!mob.type.boss`，Boss 只经死亡链移除。（dimensions-portals）
+- **摔落/伤害类冒烟在创造模式恒 false** → 创造 hurt 恒 false → 冒烟前切生存（命令面板生存按钮）；且面板开着 update 暂停、物理不走。（ui-misc）
 
 ## 9. 音频
 
@@ -181,4 +189,4 @@
 - **设置口令过期时间后立刻过期/偏差 8 小时** → PowerShell `Get-Date -UFormat %s` 的 epoch 受时区影响偏约 8 小时 → 用 `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`。（multiplayer）
 - **Windows 首次启动联机服务器被拦截** → 防火墙授权 → 首次监听需放行 TCP 3001（README 运维提示）。（README）
 
-> 素材来源：project-mc `docs/agent-notes/` 全部 7 篇批次备忘（ui-misc、survival-items、dimensions-portals、rendering-lighting、worldgen-structures、mobs-entities、multiplayer），个别运维条目取自 project-mc `README.md`；Build 5–7 增补条目出自各篇末尾新增的批次备忘（ui-misc / rendering-lighting / mobs-entities）
+> 素材来源：project-mc `docs/agent-notes/` 全部 7 篇批次备忘（ui-misc、survival-items、dimensions-portals、rendering-lighting、worldgen-structures、mobs-entities、multiplayer），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘（ui-misc / rendering-lighting / mobs-entities / dimensions-portals / multiplayer）

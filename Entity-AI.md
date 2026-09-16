@@ -4,7 +4,7 @@
 
 ## 实体文件组织
 
-`src/entity/` 共 8 个文件：
+`src/entity/` 共 10 个文件：
 
 | 文件 | 职责 |
 |---|---|
@@ -16,6 +16,9 @@
 | `RemotePlayer.js` | 远端玩家实体：方块人关节模型 + 时间戳插值 + 昵称/手持物/头顶快捷栏 |
 | `DragonAI.js` | 末影龙 Boss 状态机（circle/dive/perch，纯函数） |
 | `WitherAI.js` | 凋灵 Boss 状态机（rise/hover/狂暴，纯函数） |
+| `StormColossusAI.js` | 守誓巨像 Boss 状态机（rise/guard/storm/rupture 三阶段，纯函数） |
+| `PlayerSkin.js` | 玩家皮肤：partRects 区域表（classic/slim）、双层贴图应用、legacy 64×32 归一 |
+| `LocalPlayerModel.js` | 本地玩家方块人模型（第三人称；与 RemotePlayer 共源 PARTS 布局） |
 
 要点：
 
@@ -42,12 +45,18 @@
 - 敌对怪**夜晚优先**，上限 `MAX_MOBS=20`；生成节流 `SPAWN_INTERVAL=2.5s`。
 - 被动动物（牛/羊/鸡）白天草地成群（2-3 只）生成，独立上限 `MAX_PASSIVE=12`（不含村民、不挤敌对名额）；被动分支插在**亮度门之前**（白天可生成）。
 - `_spawnAt(typeName, wx, wy, wz)` 是 trySpawn 尾部提取的共用入口（群生成、村庄补员、手工召唤都走它）——联机下自动经 mob 广播（`mob_spawn` 回执创建实体），勿在调用点本地直接 `spawnMob`。
-- 维度差异：末地/天域 `trySpawn` 直接 return（末地唯一敌人是末影龙；末地仅末影人 50% 生成）；下界走 `pickNetherSpawn` 纯函数（要塞平台 70% 烈焰人 / 20% 猪灵 / 10% 凋零骷髅；灵魂沙峡谷 45% 凋零骷髅；荒地 85% 猪灵）；**有天花维度（下界）的实体落点必须下探穿悬挂体**——"首个实心即停"的扫描会被天花顶面拒绝绝大多数列。
+- 维度差异：末地 `trySpawn` 只刷末影人（50%，末地唯一常驻敌人是末影龙）；下界走 `pickNetherSpawn` 纯函数（要塞平台 70% 烈焰人 / 20% 猪灵 / 10% 凋零骷髅；灵魂沙峡谷 45% 凋零骷髅 + 约 25% 哭嚎者；荒地 85% 猪灵 + 约 12% 哭嚎者）；**天域走 `pickAetherSpawnV2`**（水晶群守卫 40% / 潮鸣 30%，霜原守卫 10% / 岚隼 12%，草地岚隼 8%；云绒兽白天草地群生成；复潮后入夜守卫/岚隼加成、云绒兽缩群）；**有天花维度（下界）的实体落点必须下探穿悬挂体**——"首个实心即停"的扫描会被天花顶面拒绝绝大多数列。
 - 末影人：`neutral: true`，受击激怒 + **受击 60% 瞬移**（±16 格下扫首个"实心 + 2 格净空"，8 次失败原地不动）；夜晚主世界 10% 混入、末地主产。
 
 ### 通用 AI（Mob.update）
 
 状态机覆盖 idle/wander/chase/attack/jump/burn/explode/lineOfSight：游荡、追击、近战（带受击击退）、亡灵白天燃烧（`burningInDay`）、苦力怕引信爆炸。扩展标记：`neutral`（受击激怒 25s + 16 格同族传播）、`flying`（物理跳过重力，竖直悬停控制；chase 对齐目标 y、游荡漂回 hoverBaseY、跳跃分支须 `!flying`）、`igniteOnHit`（命中点燃玩家，复用 `player.onFire`）、`witherOnHit`（命中附加凋零 II）。怪 vs 怪伤害统一走 `mobAttackMob`（伤害 + hitFlash + 击退）。
+
+### 创造/旁观豁免（Build 20）
+
+- **索敌排除**：`Mob.update` 通用索敌链入口统一 `playerTargetable = !player.creative && !player.spectator`——视线索敌与 aggro 死追两处目标选择、潜影贝射击入口、铁傀儡激怒追击分支全部排除（旁观此前会被追打只是 hurt() 无效，顺手修复）。
+- **激怒排除**：`MobManager.attackMob(origin, dir, maxDist, damage, opts)` 新增 `opts.provoke`（缺省 true 零漂移）——创造玩家命中仍生效（伤害 / 击退 / 受击反馈 / 掉落）但不设置 neutral / guardian 激怒；创造分支挖星髓不再 `angerTideEchoes`（生存保留）。联机重放走 `applyRemoteMobAttack` 不经 attackMob，语义零漂移。
+- **Boss AI 刻意不动**：召唤 / 龙战不属"激怒"语义，且终局调试（终局演出预览）依赖创造打龙。
 
 ### 村民与铁傀儡护卫
 
@@ -58,6 +67,7 @@
 
 - **末影龙**（`DragonAI.js`）：三态状态机——circle（绕主岛 r30/y88 盘旋，引导点切向飞行）→ dive（周期俯冲，1.7× 速度）→ perch（血量 <40% 栖息最近存活水晶柱顶，回血 4/s，回到 85% 离开）。柱环与水晶存活全部经 `world` 实时查询（水晶被打碎立刻反映），**柱顶 +2 是 end.js 与 DragonAI 两处依赖的硬约定**；击碎末影水晶的爆炸复用 `mobManager.pendingExplosions` 破坏路径。末地/天域 trySpawn 不刷普通怪。龙败链路幂等（本地死亡、远端伤害致死、远端死亡广播三个入口都挂标记），奖励链激活返程门/折跃门/龙蛋，详见 [The-End](The-End)。
 - **凋零**（`WitherAI.js`）：玩家用底排 4 灵魂沙 + 头排 3 凋零骷髅头颅召唤（头/沙层位由放置物决定；`_trySummonWither` 与铁傀儡同款"只在本地放置分支调用"防多端重复）。状态机：rise（升空蓄能 4s，只升不攻）→ hover（绕玩家 8 格切向引导点 + 正弦浮沉，齐射周期 2.8s、三发扇形 ±0.14rad）→ 血量 <50% 狂暴（速度 ×1.45、齐射 1.6s）。齐射经 `mobManager.onWitherShoot` 回调由 Game 生成弹射物（本地 + 联机广播），AI 不直接碰渲染层。**凋零 II**：`Player.effects` 的 `wither` 效果（同名取 max 刷新，创造/旁观拒绝），扣血节拍在 `Game.updateSurvival` 每秒 1 血直扣、不走 hurt、可致死。`type.boss` 的怪在玩家攻击路径**免击退**（`attackMob` 击退段包 `if (!closest.type.boss)`；`mobAttackMob` 不受影响，铁傀儡仍可击退凋灵）。Boss 血条 `BossBar.update(mobs[])` 接收 `type.boss` 数组、内部 `Map<typeName, row>` 惰性建行（凋灵红条 / 龙紫条），新增 Boss 类型在 `_row` 补配色分支。
+- **守誓巨像**（`StormColossusAI.js`，Build 14）：手持风暴图腾对恒昼祭坛右键召唤（创造不消耗；房间 `mobs=false` 时客户端预检拒绝，提示走 chatBox）。四段状态机只进不退：rise（0.6s 立起）→ guard 岩卫（贴地横扫 + 周期 7s 跳跃震地）→ storm（66% 血线：环绕悬浮 + 2.6s 风弹齐射 + 9s 俯冲）→ rupture（33%：贴脸 + 1.7s 双段齐射 + 风拽光环）。**风弹复用 `wither_skull` 通道**（payload `k:'gale'`：青色 18 速 6 伤 + 击退，protocol/room/NetworkManager 三处透传）；震地是新事件 `COLOSSUS_SLAM`（except 发起者，各端 `_applyColossusSlam` 本地结算）。**风拽光环不在 AI 内**——mob 是 host 权威，拉本地玩家会跨端错位，由 `Game._updateColossusAura` 各端对本地玩家结算（读 `mob.health` 判阶段，creative flying / spectator 免疫）。HP 160、`type.boss` 自动接入 BossBar 多实例；掉落 storm_core + heart_shard 走标准死亡链，**可重复召唤、不需要龙败式持久化**。⚠️ AI 初始化漏字段 = NaN 污染（`colossusPhase` 曾漏赋值，`undefined += dt` → NaN 静默失效）。
 - **潜影贝**（`stationary`，speed 0）：原地 0.6s 蓄力（hitFlash 复用为紫闪提示）→ 有视线直线判定命中（4 伤 + 击退），射击间隔 2.5s；**无投射物实体**——躲在墙后即躲弹是设计行为。生成随末地城（`updateEndCitySpawns` 仿村民：host 权威广播 + 去重 + 随城清扫）。
 
 ## 受击反馈系统（per-mob 资源，勿共享）
@@ -79,4 +89,4 @@
 5. **经验归属**：击杀经验只奖励**击杀端**且要求 `mob.playerHitAt`（attackMob 内打点）在 **5 秒窗口内**——仇恨杀村民等间接击杀不给；创造模式不加经验；掉落被 minTier 门控拒绝时挖矿经验同理不给（原版口径）。
 6. **弹射物语义对照**：箭矢 = **射端权威**（远端箭 `remote:true, dmg:0` 只做视觉，不结算伤害），事件式同步只广播初速、各端本地积分；凋灵之首 = **命中本地玩家本地结算**（同怪咬人语义），广播纯视觉（服务器仅转发 except 发起者），客户端生成远端弹射物后不再回播（防回声环）。
 
-> 素材来源：project-mc `docs/agent-notes/mobs-entities.md`（主体），辅以 `multiplayer.md` / `survival-items.md` 相关节与 `src/entity/` 源码抽查（Mob.js、MobManager.js、MobTextures.js、DragonAI.js、WitherAI.js、RemotePlayer.js）
+> 素材来源：project-mc `docs/agent-notes/mobs-entities.md`（主体），辅以 `multiplayer.md` / `survival-items.md` 相关节与 `src/entity/` 源码抽查（Mob.js、MobManager.js、MobTextures.js、DragonAI.js、WitherAI.js、StormColossusAI.js、PlayerSkin.js、RemotePlayer.js）；GitHub Releases alpha-build-14 / 20 / 21

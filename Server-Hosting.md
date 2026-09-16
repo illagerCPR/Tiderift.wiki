@@ -77,10 +77,10 @@
 ## 验证部署
 
 ```bash
-./server/run-all-tests.sh   # 一键回归：清状态 → 起服 → 跑全部套件 → 停服（CI 同款入口）
+./server/run-all-tests.sh   # 一键回归：清状态 → 起服 → 跑全部套件 → 停服 → 自动清除测试世界与鉴权账号（Build 23；CI 同款入口）
 ```
 
-- 回归对**同一台持续运行的服务器**非幂等（测试会遗留房间存档并改动口令）：重复跑批前重启服务器，或清空 `server/world/` 与 `server/config.json`——`run-all-tests.sh` 已自动处理。
+- 回归对**同一台持续运行的服务器**非幂等（测试会遗留房间存档并改动口令）：重复跑批前重启服务器，或清空 `server/world/` 与 `server/config.json`——`run-all-tests.sh` 已自动处理；Build 23 起跑批**收尾**还会自动清除鉴权账号与测试世界（API 级 + 文件级 `rm server/config.json` + `rm -rf server/world/`，恢复默认无鉴权），连续跑批更省心。
 - 各测试套件覆盖范围见 [测试指南](Testing-Guide)。
 
 ## 性能与已知事项

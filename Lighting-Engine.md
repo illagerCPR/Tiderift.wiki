@@ -85,6 +85,10 @@
 
 关闭档必须逐字节保持现状：`uWaterFx/uCloudShadow = 0`、`GfxState.lightBoost = 1`、云色不调制、`NoToneMapping`、postfx 关闭。
 
+## 实体接入体素光（Alpha Build 22）
+
+此前体素光只作用于方块面；Build 22 起本地 / 联机玩家与第一人称手臂按**所在格体素光**采样染色，夜晚火把旁呈现暖光——实现走材质 emissive 通道（`emissiveMap = map` 保持皮肤纹理），受光直发光随白天自动归零。怪物与玩家的明暗观感自此统一（怪物此前已随环境光照明暗）。
+
 ## 设计约束（贡献者必读）
 
 - **光照纯客户端视觉**：不进存档（见 [Save-Formats](Save-Formats)）、不进联机协议（见 [Network-Protocol](Network-Protocol)）；各端靠相同方块状态重建。新增光照相关字段不得写入这两条链路。

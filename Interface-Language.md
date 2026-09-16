@@ -1,6 +1,6 @@
 # 界面与多语言
 
-CubeWorld 界面支持 **8 种语言**（Alpha Build 5 引入本地化系统，Build 6 / 7 陆续扩展）：全部界面文本与方块 / 物品 / 怪物名称均已本地化，语言选择**即选即存**，重启游戏后保持。
+CubeWorld 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，Build 6 / 7 / 9 陆续扩展）：全部界面文本与方块 / 物品 / 怪物名称均已本地化，语言选择**即选即存**，重启游戏后保持。
 
 ## 切换语言
 
@@ -12,7 +12,7 @@ CubeWorld 界面支持 **8 种语言**（Alpha Build 5 引入本地化系统，B
 | 地球按钮（暂停菜单） | `ESC` 暂停菜单 | 同上；离开暂停菜单后返回暂停界面 |
 | 视频设置「语言」行 | 视频设置「音频与操作」组 | 点击循环切换到下一种语言（顺序同下表） |
 
-语言列表单列展示全部 8 种语言（各用**本语言自称**显示，如「日本語」「العربية」），**当前语言高亮**；点击任意一行立即生效并保存，无需确认或重启。`ESC` / 点击遮罩 / 返回键关闭列表。
+语言列表单列展示全部 11 种语言（各用**本语言自称**显示，如「日本語」「العربية」），**当前语言高亮**；点击任意一行立即生效并保存，无需确认或重启。`ESC` / 点击遮罩 / 返回键关闭列表。
 
 ## 支持的语言
 
@@ -26,6 +26,9 @@ CubeWorld 界面支持 **8 种语言**（Alpha Build 5 引入本地化系统，B
 | 日本語 | 日本語 | Build 6 | 按 MC 官方 ja_jp 术语 |
 | 한국어 | 한국어 | Build 6 | 按 MC 官方 ko_kr 术语 |
 | العربية | العربية | Build 7 | 按 MC ar_sa 风格；**界面布局保持 LTR**（见下） |
+| Русский | Русский | Build 9 | 按 MC 官方 ru_ru 术语 |
+| Español | Español | Build 9 | 按 MC es_es 口径 |
+| Português | Português | Build 9 | pt-BR 口径 |
 
 **覆盖范围**：主菜单 / HUD / 暂停菜单 / 死亡界面 / 信标界面 / 背包 / 箱子 / 熔炉 / 交易 / 配方查看面板 / 命令面板 / 信息栏的全部界面文本，加上**全部方块 / 物品 / 怪物名称**（快捷栏物品名气泡、准星目标名、Boss 血条名、命令面板刷怪按钮名）都会跟随语言切换。存档槽位的时间戳也按当前语言格式化。
 
@@ -33,10 +36,10 @@ CubeWorld 界面支持 **8 种语言**（Alpha Build 5 引入本地化系统，B
 
 ## 实现要点（给开发者）
 
-- **模块**：`src/i18n/index.js`（`t` / `initLocale` / `setLocale` / `onLocaleChange` / `LOCALES` / `localeLabel`）+ `src/i18n/locales/` 七个语言包（每包 222 键，以 `en.js` 键集为基准）；语言选择持久化在 `Settings.language`（`loadSettings` 白名单校验，非法值回落 zh-CN），`main.js` 启动时最先 `initLocale()`。
-- **键约定**：`t()` 以**简体中文原文为键**（如 `t('单人游戏')`）——zh-CN 零字典直接返回原文，其余语言查包、缺项回落原文，支持 `{name}` 占位符插值。新加界面文本时各语言包要同步补键。
-- **名称字典**：`src/i18n/names.js` 的 `NAME_I18N[注册名] = 八列数组`（简 / 繁 / En / Fr / De / Ja / Ko / Ar），共 **272 条**；`src/i18n/name.js` 的 `tName(name, fallback)` 按语言 id 映射列下标，缺项回落注册侧简体。注册侧数据（`BlockCN` / `ItemCN` / `MobTypes.displayName`）保持简体不动，出口处翻译。
-- **显示名统一出口**：`src/ui/itemName.js` 的 `getDisplayName(name)`——Hotbar / InventoryScreen / ChestScreen / FurnaceScreen / TradeScreen / RecipeViewer 六处共享，勿再建本地副本；怪物名出口 `tName(mob.type.name, mob.type.displayName)`（BossBar / CommandPanel / 准星三处）。
+- **模块**：`src/i18n/index.js`（`t` / `initLocale` / `setLocale` / `onLocaleChange` / `LOCALES` / `localeLabel`）+ `src/i18n/locales/` 十个语言包（以 `en.js` 键集为基准，407 键）；语言选择持久化在 `Settings.language`（`loadSettings` 白名单校验，非法值回落 zh-CN），`main.js` 启动时最先 `initLocale()`。
+- **键约定**：`t()` 以**简体中文原文为键**（如 `t('单人游戏')`）——zh-CN 零字典直接返回原文，其余语言查包、缺项回落原文，支持 `{name}` 占位符插值。新加界面文本时各语言包要同步补键（正则扫 `t('…')` 字面量与 en.js 键集比对可做全量审计，`tests/i18n-parity.mjs` 兜底）。
+- **名称字典**：`src/i18n/names.js` 的 `NAME_I18N[注册名] = 十一列数组`（简 / 繁 / En / Fr / De / Ja / Ko / Ar / Ru / Es / Pt），共 **301 条**；`src/i18n/name.js` 的 `tName(name, fallback)` 按语言 id 映射列下标，缺项回落注册侧简体。注册侧数据（`BlockCN` / `ItemCN` / `MobTypes.displayName`）保持简体不动，出口处翻译；names.js 扩列用逐行变换脚本 + 前列深度比对断言，勿手抄。
+- **显示名统一出口**：`src/ui/itemName.js` 的 `getDisplayName(name)`——Hotbar / InventoryScreen / ChestScreen / FurnaceScreen / TradeScreen / RecipeViewer 六处共享，勿再建本地副本；怪物名出口 `tName(mob.type.name, mob.type.displayName)`（BossBar / CommandPanel / 准星三处，MobTypes 23 种全覆盖）。
 - **刷新机制**：常驻 UI（主菜单 / 暂停菜单 / 死亡界面等构造期写死文本的面板）必须注册 `onLocaleChange` 重绘；容器类界面打开时才渲染，天然自愈。语言切换相关踩坑（变量遮蔽、实例分裂探针等）见[踩坑备忘集](Known-Pitfalls)。
 - **新增语言四步**：`i18n/index.js`（`LOCALES` + `PACKS`）→ `name.js`（`LANG_IDX`）→ `names.js`（扩列）→ `locales/` 新文件；`Settings.language` 白名单走 `LOCALES.some` 自动放行。翻译完成后程序化校验：键集 missing / extra 双向为零、占位符多重集一致、`node --check`。
 
@@ -46,4 +49,4 @@ CubeWorld 界面支持 **8 种语言**（Alpha Build 5 引入本地化系统，B
 - [方块图鉴](Blocks) / [物品图鉴](Items) / [生物图鉴](Mobs) —— 名称已按语言切换
 - [踩坑备忘集](Known-Pitfalls) —— i18n 批次踩坑
 
-> 素材来源：GitHub Releases（illagerCPR/CubeWorld，alpha-build-5 / 6 / 7 发布说明）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 批次备忘）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）
+> 素材来源：GitHub Releases（illagerCPR/CubeWorld，alpha-build-5 / 6 / 7 / 9 / 13 发布说明）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 / 9 / 13 批次备忘）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）

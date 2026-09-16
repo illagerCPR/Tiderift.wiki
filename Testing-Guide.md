@@ -6,13 +6,13 @@
 
 | 类别 | 位置 | 数量 | 依赖 | 进 CI |
 |---|---|---|---|---|
-| 服务器回归套件 | `server/test-*.mjs` | 12 | 真实 LAN 服务器（`test-store` 除外） | 是 |
-| 客户端确定性测试 | `tests/*.mjs` | 15 | 无（纯 node 直跑） | 是 |
+| 服务器回归套件 | `server/test-*.mjs` | 13 | 真实 LAN 服务器（`test-store` 除外） | 是 |
+| 客户端确定性测试 | `tests/*.mjs` | 32 | 无（纯 node 直跑） | 是 |
 | 浏览器手工 + eval 探针 | 无固定文件 | — | Vite dev server（5173）等真实页面环境 | 否 |
 
 三类测试分工：确定性测试锁**世界生成与内容表**的确定性（联机各端一致的地基）；服务器套件锁**联机协议与管理面板**行为；浏览器验证覆盖**渲染/音频/UI** 等只能在真实页面观察的部分。
 
-## 服务器回归套件（12 个）
+## 服务器回归套件（13 个）
 
 逐套件运行前先启动服务器（`node server/index.mjs` 或 `./start.sh server`），**`test-store` 除外**（无需服务器，可直接跑）：
 
@@ -30,10 +30,11 @@
 | `node server/test-idea2.mjs` | 箭矢/凋灵之首事件同步 16 项 | 是 |
 | `node server/test-profile.mjs` | 玩家档案（上报收录/落盘/恢复）22 项 | 是 |
 | `node server/test-idea4.mjs` | 房间设置开关/限速/备份 42 项 | 是 |
+| `node server/test-skinlog.mjs` | 客户端皮肤拉取日志（IP + 用户名 + 结果写入 `/api/logs` 的 `skin-fetch` 条目） | 是 |
 
 > 上表来自 README §回归测试，已逐一核对 `server/test-*.mjs` 文件实际存在。
 
-## 客户端确定性测试（15 个）
+## 客户端确定性测试（32 个）
 
 全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用）。断言方式统一：逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`。下表按 `run-all-tests.sh` 的执行顺序列出：
 
@@ -55,6 +56,28 @@
 | `aether-structures.mjs` | 天域三结构：维度作用域/选址漏斗/落地/箱子三向/loot/确定性 |
 | `aether-mobs.mjs` | 天域生物：类型注册/模型/生成表分布/悬浮被动标记 |
 
+**Alpha Build 14–23 新增（17 个）**：
+
+| 文件 | 断言内容 |
+|---|---|
+| `aether-content.mjs` | 天域篇内容：方块/物品注册、石碑九章、名称 11 列、MobTypes 全员 names 覆盖 |
+| `aether-boss.mjs` | 守誓巨像：注册/三阶段状态机只进不退/风弹与震地/图腾配方 |
+| `i18n-parity.mjs` | 10 语言包键集与占位符全量对齐 + 静态/动态键（碑文/lore/群系名）覆盖审计 |
+| `nether-steles.mjs` | 烬火纪碑文 4 章、石碑注册与维度计数 |
+| `nether-structures.mjs` | 潮火之炉：选址漏斗/落地/碑位三向/FORCED 保底/确定性 |
+| `overworld-steles.mjs` | 雨土纪碑文 3 章、苔纹石碑注册 |
+| `overworld-structures.mjs` | 潮冢与村庄/要塞碑位：河段命中/水填语义/碑位三向/bbox 不外扩 |
+| `end-steles.mjs` | 彼岸碑文 2 章、拾遗者 lore、龙留白断言 |
+| `end-structures.mjs` | 拾遗者石环与守望界碑：密度/主岛硬编码位/折跃门与群系边界不变量 |
+| `endgame-content.mjs` | 终局内容：原初祭坛/纹章注册、候潮章、append-only 纪律 |
+| `endgame-tide.mjs` | 四界同潮演出：段配置/包络确定性/停写回落/接线绊线 |
+| `endgame-finale.mjs` | 听潮仪式：门控真值表/纹章发放/`finaleDone` 持久化/成就横幅与佩戴 |
+| `whale-barrow.mjs` | 鲸骨冢：注册/solve 确定性/归云章留白/风柱穿门 |
+| `build20-fixes.mjs` | 石碑四格/中键取物/创造不可激怒/F5 三视角/永昼泄漏等七连修复 153 断言 |
+| `build21-skins.mjs` | 皮肤：partRects/双层 overlay/`skin_set` 协议/Mojang 代理/回退链 391 断言 |
+| `build22-fixes.mjs` | Build 22 修复批次回归（overlay 对齐/体素光染色等） |
+| `build23-menu-lan.mjs` | 主界面 LAN 状态组件/皮肤输入框自适应/跑批自动清理 83 断言 |
+
 ## 一键跑批
 
 ```bash
@@ -63,12 +86,13 @@
 
 CI 与本地共用的同一入口，**任何套件失败整体退出 1**。流程：
 
-1. 先跑全部 15 个确定性测试（纯 node，放最前避免占用 3001 端口检查）；
+1. 先跑全部 32 个确定性测试（纯 node，放最前避免占用 3001 端口检查）；
 2. 检查 3001 端口空闲（被占用则报错退出，需先 `./start.sh server-stop`）；
 3. 清空 `server/world/` 与 `server/config.json`，保证干净状态；
 4. `./start.sh server` 起真实服务器，等 3001 就绪（最多 10 秒，超时退出）；
-5. 依次跑 12 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim）；
-6. `./start.sh server-stop` 停服；全部通过输出 `RESULT: ALL PASS`。
+5. 依次跑 13 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim → test-skinlog）；
+6. `./start.sh server-stop` 停服；全部通过输出 `RESULT: ALL PASS`；
+7. 收尾**自动清除**鉴权账号与测试世界（API 级 + 文件级 `rm server/config.json` + `rm -rf server/world/`，恢复默认无鉴权；Alpha Build 23）。
 
 ## 重要注意事项
 
@@ -79,7 +103,7 @@ CI 与本地共用的同一入口，**任何套件失败整体退出 1**。流�
 - 测试房间与世界存档会累积（遗留 `server/world/*.json`）；
 - 鉴权用例会改动口令（`server/config.json` 遗留 adminAccounts）——`test-stage11.mjs` 第 1 用例依赖"鉴权未开启"前提，遗留账号 = 鉴权开启，必炸。
 
-重复跑批前请重启服务器，或清空 `server/world/` 与 `server/config.json`——`run-all-tests.sh` 已自动处理（清状态后起全新服务器）。另注意：跑批中前序套件（test-admin/stage11）会留下管理账号，后序套件的管理 API 断言必须带 Bearer 头（从 config.json 读未过期账号），否则 401 假阴性。
+重复跑批前请重启服务器，或清空 `server/world/` 与 `server/config.json`——`run-all-tests.sh` 已自动处理（清状态后起全新服务器；Build 23 起跑批**收尾**还会再清一次，连续跑批更省心）。另注意：跑批**中途**的非幂等仍存在（前序套件 test-admin/stage11 会留下管理账号），后序套件的管理 API 断言必须带 Bearer 头（从 config.json 读未过期账号），否则 401 假阴性。
 
 ### 服务器套件时序敏感
 
@@ -103,4 +127,4 @@ CI 与本地共用的同一入口，**任何套件失败整体退出 1**。流�
 - [联机指南](Multiplayer-Guide) / [服务器搭建](Server-Hosting) —— 手动联机验证环境
 - [已知陷阱](Known-Pitfalls) —— 各批次踩坑速查
 
-> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`；`server/test-*.mjs`（12 个，已核对存在）；`tests/*.mjs` 头注释（15 个）；`docs/agent-notes/multiplayer.md`、`ui-misc.md`；`.github/workflows/ci.yml`
+> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`；`server/test-*.mjs`（13 个，已核对存在）；`tests/*.mjs` 头注释（32 个）；`docs/agent-notes/multiplayer.md`、`ui-misc.md`；`.github/workflows/ci.yml`；GitHub Releases alpha-build-20 ~ alpha-build-23（新增套件断言数）

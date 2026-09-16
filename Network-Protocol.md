@@ -5,7 +5,7 @@
 ## 传输与消息封装
 
 - 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
-- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 41 个常量）。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 45 个常量）。
 - 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
 - `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
 
@@ -26,7 +26,7 @@
 | `switch_dimension` | `dim, pos?`（`pos={x,z,portal}` 传送门落点，服务器不解释语义、原样回传本人） | 玩家穿过传送门请求换维度 |
 | `block_set` | `x, y, z, id`（`id=0` 表示清除；范围 0–65535，坐标经 `safeInt` 清洗） | 本地挖掘/放置/爆炸产物上报 |
 | `container_set` | `x, y, z, items`（27 槽整箱数组） | 关闭箱子界面时整箱落账本 |
-| `drop_spawn` | `x, y, z, name, count, data?`（`data` 为潜影盒内容，27 槽） | 方块掉落/玩家丢弃物品上报 |
+| `drop_spawn` | `x, y, z, name, count, data?`（`data` 为潜影盒内容，27 槽）+ `vx,vy,vz?` 可选初速（Q 丢弃沿视线抛出用，向后兼容） | 方块掉落/玩家丢弃物品上报 |
 | `drop_taken` | `id` | 拾取掉落物请求 |
 | `mob_spawn` | `type, x, y, z, tradeSeed?`（交易种子透传，服务器不解释） | host 端发现怪物生成时上报 |
 | `mob_attack` | `id, damage, x, y, z`（位置供校正） | 玩家近战/箭矢命中怪物 |
@@ -45,6 +45,8 @@
 | `chat` | `text`（截断 120 字符；以 `/` 开头转交服务器命令处理，不进房间广播） | 聊天或命令 |
 | `ping` | `seq, ts`（`ts=performance.now()`） | 客户端每 2s 的 RTT 直测 |
 | `pong` | `seq`（不带 `ts`，与 RTT 探测区分） | 回应服务器心跳，防止被判定掉线 |
+| `skin_set` | `data`（64×64 皮肤 PNG 的 dataURL，校验 `data:image/png;base64` 前缀 + 16KB 体积防线）、`model`（归一为 classic/slim） | 进房后（WELCOME 即发）；皮肤设置保存后实时重发 |
+| `aether_state` / `finale_state` | 复潮开关 / 献证（锁首献者坐标）/ 听潮 `startTs` 等终局状态 | 复潮仪式、三潮之证献证、听潮仪式触发时上报（服务器权威**只进不退**） |
 
 ### 服务器 → 客户端（S2C）
 
@@ -52,7 +54,7 @@
 |---|---|---|
 | `welcome` | `selfId, players: []`（`players` 恒为空，进房后由 `player_join` 回放） | `hello` 回执 |
 | `room_created` | `roomId` | 开房确认 |
-| `world_info` | `seed, mode, time, hostId, room, restart, biomeScale, settings:{pvp,mobs}`；`restart=true` 表示换房/重建，客户端保持连接重启本地世界 | 进房/换房/重建后下发 |
+| `world_info` | `seed, mode, time, hostId, room, restart, biomeScale, settings:{pvp,mobs}`，另含 `aetherDusk?` 与终局 `finale?` 状态快照（复潮/候潮/听潮）；`restart=true` 表示换房/重建，客户端保持连接重启本地世界 | 进房/换房/重建后下发 |
 | `player_join` | 回放版含 `id, name, mode, pos, dim, selected, held, hotbar?`；他人加入时的简版广播仅 `id, name, mode, pos` | 新玩家进入 / 进房回放 / 重建后重放 |
 | `player_leave` | `id, name` | 玩家离开/断线/被踢 |
 | `block_change` | `x, y, z, id, by, d`（`d`=维度） | 方块仲裁后的同维度广播（服务器唯一权威） |
@@ -80,6 +82,9 @@
 | `pong` | `seq, ts`（原样回显客户端探测的 `ts`） | RTT 探测回执 |
 | `chat` | `from, fromId, text`（`fromId=0` 为系统提示） | 聊天/系统提示广播 |
 | `kicked` | `reason` | 管理踢出/房间满员（客户端停止自动重连并返回主菜单） |
+| `skin_set` | `id, data, model` | 皮肤广播（不含发起者）；`joinRoom` 回放房内已有皮肤（除本人） |
+| `aether_state` / `finale_state` | 服务器权威的复潮 / 终局状态（听潮 `startTs` 经服务器时钟重排） | 状态变更广播；随房间快照落盘，重连/重启不回退 |
+| `colossus_slam` | `id?` + 落点坐标（不含发起者，各端本地结算伤害 + 击退 + 粒子） | 守誓巨像跳跃震地事件 |
 
 ## 账本与同步模型
 
@@ -110,9 +115,14 @@
 
 服务器不跑怪物 AI、不记录怪物位置，只做三件事：`mob_spawn` 分配唯一 `id` 并同维度广播（各端据此创建同一实体）；`mob_attack` / `mob_died` 纯转发（不含发起者，发起端已本地结算）。同一只怪在各端独立跑 AI，位置允许轻微漂移，受击消息带 `x,y,z` 供校正；伤害由攻击端权威结算。mobs 开关关闭时服务器拒绝分配 id 并给发起者系统提示。
 
-### 弹道：事件式同步（箭矢 / 凋灵之首）
+### 弹道：事件式同步（箭矢 / 凋灵之首 / 风弹）
 
-`arrow_shot` / `wither_skull` 只广播**初速**，各端本地确定性积分（重力、寿命一致即视觉对齐）；不进任何账本，钉墙/消失各端本地处理。远端箭命中怪不结算伤害（伤害由射端走 `mob_attack`），只本地 despawn。
+`arrow_shot` / `wither_skull` 只广播**初速**，各端本地确定性积分（重力、寿命一致即视觉对齐）；不进任何账本，钉墙/消失各端本地处理。远端箭命中怪不结算伤害（伤害由射端走 `mob_attack`），只本地 despawn。守誓巨像的风弹复用 `wither_skull` 通道（payload 带 `k:'gale'`，青色弹、命中 6 伤 + 击退），跳跃震地则是独立事件 `colossus_slam`（不含发起者，各端本地结算）。
+
+### 皮肤与终局状态（Build 14–21 新增）
+
+- **皮肤**：`skin_set` 双向——客户端 WELCOME 即上报（`dataURL + model`，服务器校验前缀 + 16KB + 模型归一），服务器存**内存账本**（退房即删、重连重发，不进快照），广播不含发起者；`joinRoom` 回放房内已有皮肤。远端玩家按 skin 模档自动重建双臂几何。正版皮肤拉取走服务器代理 `GET /api/skin/:用户名`（见 [Server-Internals](Server-Internals)）。
+- **复潮 / 终局**：`aether_state` / `finale_state` 服务器权威**只进不退**——献证锁首献者坐标、听潮 `startTs` 按服务器时钟重排（各端演出对齐）；状态随房间快照落盘，`WORLD_INFO` 在首次进房 / 换房 restart / 重连三处携带快照，客户端 `start` 落地（`WORLD_INFO` 先达时暂存）。
 
 ### 维度化账本隔离
 
@@ -165,4 +175,4 @@
 
 > 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
-> 素材来源：project-mc/server/protocol.js、project-mc/server/room.js、project-mc/server/index.mjs、project-mc/server/ratelimit.js、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js
+> 素材来源：project-mc/server/protocol.js（45 常量实测）、project-mc/server/room.js、project-mc/server/index.mjs、project-mc/server/ratelimit.js、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21（新消息）

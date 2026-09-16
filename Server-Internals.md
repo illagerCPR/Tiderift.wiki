@@ -6,16 +6,16 @@
 
 | 文件/目录 | 职责 |
 |---|---|
-| `index.mjs` | 入口：`node:http` 监听（默认 3001，`PORT` 环境变量可覆盖）+ WebSocket upgrade（路径 `/ws`）+ 多房间生命周期（`Map<房间名, Room>`）+ 白名单/聊天命令/换房 + `/api/*` 管理接口 + 心跳与各类 sweep 定时器 |
-| `room.js` | `Room` 类：玩家集合、维度化方块/容器账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物 |
+| `index.mjs` | 入口：`node:http` 监听（默认 3001，`PORT` 环境变量可覆盖）+ WebSocket upgrade（路径 `/ws`）+ 多房间生命周期（`Map<房间名, Room>`）+ 白名单/聊天命令/换房 + `/api/*` 管理接口 + `/api/skin/:用户名` Mojang 皮肤代理 + 心跳与各类 sweep 定时器 |
+| `room.js` | `Room` 类：玩家集合、维度化方块/容器账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物、皮肤账本（`playerSkins`）、复潮/终局状态 |
 | `store.js` | 世界落盘：`server/world/<房间名>.json` 读写、玩家档案、备份（快照/列表/修剪） |
 | `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json` |
 | `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶 |
-| `protocol.js` | 消息类型常量 `MSG`（客户端浏览器与服务器共用，41 个） |
+| `protocol.js` | 消息类型常量 `MSG`（客户端浏览器与服务器共用，45 个） |
 | `admin.html` | 自包含管理面板页面（房间/玩家/配置/世界/账号/备份管理） |
 | `client-sim.mjs` | 模拟第二玩家客户端（临时联机验证工具，配合浏览器 host） |
-| `test-*.mjs` | 12 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim） |
-| `run-all-tests.sh` | 一键回归入口（清状态 → 起服 → 跑套件 → 停服） |
+| `test-*.mjs` | 13 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/skinlog） |
+| `run-all-tests.sh` | 一键回归入口（清状态 → 起服 → 跑套件 → 停服 → 自动清除测试世界与鉴权账号，Build 23） |
 | `world/` | 落盘目录：`<房间名>.json` 世界快照、`players/` 玩家档案、`backups/` 世界备份 |
 
 ## index.mjs：入口与连接生命周期
@@ -33,6 +33,11 @@
 - 周期任务：`dropSweep`（10s 掉落物过期）、`profileSweep`（10s 档案脏刷盘）、`backupSweep`（60s 自动备份，`backupIntervalMinutes=0` 关闭）、`rateReportSweep`（10s 限速丢包聚合日志，WeakMap 增量快照防刷屏）。
 - 退出：SIGINT/SIGTERM 触发 `shutdown()` 全量保存房间与档案。
 
+### Mojang 皮肤代理（Build 21）
+
+- `GET /api/skin/:用户名`（**鉴权外**——玩家没有管理口令也可用；响应带 `Access-Control-Allow-Origin:*` 修跨端口 CORS）：三跳 `api.mojang.com` 用户名 → uuid → sessionserver textures → `textures.minecraft.net` PNG，返回 `{data, model, source:'mojang'}`；**5 分钟内存缓存**防限速；用户名 3-16 正则校验；每次拉取写入操作日志（`skin-fetch` 条目：IP + 用户名 + 结果）。
+- 浏览器直连 Mojang API 不可行（无 CORS 头），必须经服务器中转；客户端回退链：联机走连接中的服务器代理 → 单机本机 3001 → 第三方镜像 minotar（按 classic 渲染），均失败提示改用上传。
+
 ## room.js：Room 类
 
 ### 对象结构
@@ -45,6 +50,8 @@
 | `seed / biomeScale` | 世界种子与群系规模档位（`null`=未定） |
 | `time / hostId / nextDropId / nextMobId` | 权威时间、房主、id 计数器 |
 | `playerProfiles / _profilesDirty` | Idea-3C 玩家档案（内存 + 脏标记） |
+| `playerSkins: Map<id, {data, model}>` | 皮肤账本（内存态：退房即删、重连重发，不进快照存档） |
+| `aetherDusk / finale` | 复潮与终局状态（服务器权威**只进不退**，随房间快照落盘） |
 
 ### 房间级参数：首次创建即固定
 
@@ -146,4 +153,4 @@
 
 [Network-Protocol](Network-Protocol) · [Architecture-Overview](Architecture-Overview) · [Admin-Panel](Admin-Panel) · [Server-Hosting](Server-Hosting) · [Testing-Guide](Testing-Guide) · [Dev-Workflow](Dev-Workflow) · [Known-Pitfalls](Known-Pitfalls) · [Save-Formats](Save-Formats) · [Deterministic-Worldgen](Deterministic-Worldgen)
 
-> 素材来源：project-mc/server/index.mjs、project-mc/server/room.js、project-mc/server/store.js、project-mc/server/config.js、project-mc/server/ratelimit.js、project-mc/server/protocol.js、project-mc/server/run-all-tests.sh、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）
+> 素材来源：project-mc/server/index.mjs、project-mc/server/room.js、project-mc/server/store.js、project-mc/server/config.js、project-mc/server/ratelimit.js、project-mc/server/protocol.js、project-mc/server/run-all-tests.sh、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）

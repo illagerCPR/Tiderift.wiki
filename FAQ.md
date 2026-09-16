@@ -16,10 +16,16 @@ Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[
 ## 单机玩法
 
 **Q：怎么把界面换成其他语言？**
-主菜单或暂停菜单点**地球小按钮**打开语言列表（8 种，当前语言高亮，即选即存），或视频设置「音频与操作」组点「语言」行循环切换；方块 / 物品 / 怪物名称同样跟随。详见[界面与多语言](Interface-Language)。
+主菜单或暂停菜单点**地球小按钮**打开语言列表（11 种，当前语言高亮，即选即存），或视频设置「音频与操作」组点「语言」行循环切换；方块 / 物品 / 怪物名称同样跟随。详见[界面与多语言](Interface-Language)。
+
+**Q：怎么换玩家皮肤？**
+主菜单小按钮进入**皮肤设置**：上传 64×64 皮肤 PNG（legacy 64×32 自动归一）、classic / slim 双模型切换、按 Minecraft®: Java Edition 档案用户名拉取正版皮肤（联机走服务器代理）、恢复默认；保存后游戏内模型与第一人称手臂实时换肤，联机时其他玩家也能看到。
+
+**Q：在搜索框 / 聊天里打字，会误触游戏按键吗？**
+不会。文本输入处打字时游戏快捷键（C / E / Q / J / R / T）全部隔离，输入法合成期间按键也不会被打断（Alpha Build 12）。详见[操作与键位](Controls)。
 
 **Q：怎么飞行？**
-创造模式下**双击空格**切换飞行。模式差异见[游戏模式](Game-Modes)。
+创造模式下**双击空格**切换飞行；生存模式通关（终局「潮归其位」）后佩戴原初纹章也可飞行。模式差异见[游戏模式](Game-Modes)，终局线见[世界观](Worldview)。
 
 **Q：为什么挖了石头不掉落？**
 徒手或低等级工具挖高级方块时**能挖碎但不掉落**（原版式门控）：黑曜石需钻石镐（最高等级）。另外本作石头直接掉 `stone`，没有圆石掉落。详见[工具与耕种](Tools-Farming)。
@@ -74,6 +80,6 @@ Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[
 面板可手动下载房间备份；自动备份的间隔与保留数在配置中调整（`backupIntervalMinutes` / `backupKeep`）。恢复步骤见[服主运维](Server-Hosting)。
 
 **Q：怎么验证部署没问题？**
-运行 `./server/run-all-tests.sh` 一键回归（清状态 → 起服 → 12 个套件 → 停服）。详见[测试指南](Testing-Guide)。
+运行 `./server/run-all-tests.sh` 一键回归（清状态 → 起服 → 13 个套件 → 停服；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
 
 > 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide）提炼。

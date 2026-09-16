@@ -103,7 +103,7 @@
 
 内存环形缓冲保留**最近 200 条**管理操作，面板实时展示，覆盖：
 
-`config`（改配置）· `broadcast`（广播）· `kick`（踢人）· `clear-drops`（清掉落物）· `delete-room`（删房）· `auth-fail`（未授权访问）· `rate-limit`（限速丢包，按 10 秒聚合、只记有增量的玩家）· 自动备份记录
+`config`（改配置）· `broadcast`（广播）· `kick`（踢人）· `clear-drops`（清掉落物）· `delete-room`（删房）· `auth-fail`（未授权访问）· `rate-limit`（限速丢包，按 10 秒聚合、只记有增量的玩家）· `skin-fetch`（客户端皮肤拉取：IP + 用户名 + 结果，Alpha Build 22）· 自动备份记录
 
 ## 鉴权
 

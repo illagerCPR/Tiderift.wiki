@@ -32,6 +32,10 @@
   dimensionContainers: { <dim>: { ... } },          // 容器账本（只记动过的箱子等）
   dimensionFurnaces: { <dim>: { ... } },            // 熔炉状态
   dragonDefeated,                         // 末影龙击败标记
+  aetherDusk,                             // 天域复潮状态（Build 14；单机只信此字段，防跨存档泄漏）
+  finalePrimordial,                       // 三潮之证已献证（候潮）标记与坐标（Build 18）
+  finaleDone,                             // 听潮仪式完成（一次性；成就与纹章佩戴门控，Build 18/19）
+  emblemWorn,                             // 原初纹章佩戴状态（与 finaleDone 联合校验，Build 19）
   bedSpawn,                               // 床重生点（单机；含维度校验字段）
   redstone,                               // RedstoneSystem.serialize()
   sky: { time }                           // 昼夜时间 0-1
@@ -40,7 +44,7 @@
 
 - **方块增量**：`"x,y,z" -> id`，只记修改过的方块；自然地形由种子确定性重建，不进存档（见 [Deterministic-Worldgen](Deterministic-Worldgen)）。
 - **V1 → V2 迁移**：读档时旧平铺字段（`modifiedBlocks`/`containers`）在内存中归入主世界桶（`dimensionBlocks/dimensionContainers`），不回写；V1 无熔炉状态，迁入空表。
-- F5 手动保存 / `autoSave` 均走 `SaveSystem.save(game)`；**联机模式不写本地存档**（世界状态由服务器落盘，见下）。
+- `F6` 手动保存（Build 20 起，原 F5）/ `autoSave` 均走 `SaveSystem.save(game)`；**联机模式不写本地存档**（世界状态由服务器落盘，见下）。
 
 ### 背包序列化（serialize V2）
 
@@ -88,6 +92,10 @@ serialize() {
 | bedSpawn | 进存档（含维度校验） | 玩家档案字段清单未含 | 档案结构见上 |
 | 村民 | 不进存档（随村庄重载重生） | 同左 | 交易进度也不持久化（会话内），与村民生命周期一致 |
 | 视频设置/界面语言/JEI 偏好 | `cubeworld-settings` 等独立 key，全局不按存档 | 同左 | 不随存档切换；`language` 非法值回落 zh-CN |
+| 天域复潮/候潮/听潮状态 | 进存档（`aetherDusk` / `finalePrimordial` / `finaleDone`） | 房间权威**只进不退**，随房间快照落盘（`AETHER_STATE` / `FINALE_STATE`） | 换维透传携带；联机 `WORLD_INFO` 先达时暂存，`start` 落地（见 [Worldview](Worldview)） |
+| 纹章佩戴 | 进存档 `emblemWorn`（与 `finaleDone` 联合校验） | 同上 | 佩戴效果见 [Worldview](Worldview) |
+| 玩家皮肤 / 模型档 | localStorage `project-mc-skin-v1`（全局，不按存档） | `skin_set` 服务器内存账本（退房即删、重连重发，不进快照） | 上传 / 用户名拉取 / 默认三来源 |
+| LAN 主机 IP | localStorage `project-mc-lan-host`（全局） | — | 主界面 LAN 状态组件持久化（Build 23） |
 
 ## 改动注意
 
@@ -95,4 +103,4 @@ serialize() {
 - `localStorage` 是同步 JSON 全量写入，超长探索存档自动保存存在单帧尖峰（已知问题，见 [Known-Pitfalls](Known-Pitfalls)）。
 - 服务器侧校验器严禁 `Number(null)` 式强转（见玩家档案一节）。
 
-> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）源码核对；lan-multiplayer-design.md §2.1、§8；agent-notes/multiplayer.md（Idea-3C 玩家档案节）；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘）
+> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/core/Game.js（终局状态字段）源码核对；lan-multiplayer-design.md §2.1、§8；agent-notes/multiplayer.md（Idea-3C 玩家档案节）；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23
