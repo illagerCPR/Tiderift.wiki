@@ -43,6 +43,8 @@
 
 ⚠️ **three 0.160 陷阱**：`geo.setIndex(原始 TypedArray)` 会被原样存为 `geo.index`（不是 BufferAttribute），渲染期读 `attribute.array` → undefined → 崩溃 → rAF 链断裂、画面冻结且 loop 静默死亡。typed array 索引必须 `geo.setIndex(new THREE.BufferAttribute(g.index, 1))` 显式包装，solid/water/light 三组都要。
 
+**CW-1 区块边界水体直线分界（Build 24 根治，自初始 commit 前遗留）**：症状是相邻区块的水面交界处出现一条直线分界。三层根因逐层修复——① 未加载邻居被当空气，多画边界剖面；② 邻居就绪后两侧光照价差已不存在，网格永不重建；③ 邻居数据到位触发的重建请求被 worker 在途状态吞掉。修复后初载与远距传送均行为级验证逐顶点收敛（断言入 `build24-fixes.mjs`）。
+
 ## SVGTextures 程序化贴图
 
 所有材质必须程序化绘制，无外部图片资源：`src/render/SVGTextures.js` 走 SVG 字符串 → Canvas → THREE.Texture 管线，16×16 像素风。
@@ -68,7 +70,7 @@
 
 ## 主菜单全景
 
-`src/render/Panorama.js` 播放 `res/panorama/{px,nx,py,ny,pz,nz}.jpg`（512² 六面 90°，~280KB）：BoxGeometry(BackSide) 内壁天空盒自转 + 动态云层（`makeCloudTexture` 从 Sky.js 导出，offset 漂移）。烘焙工具 `src/render/PanoramaBake.js`（URL `?bake-panorama=1` 触发，复用机位评估产出 `window.bakedFaces` 手动落盘，换机位重烘即可）。**勿回退实时渲染小世界**：构建等待 2-4s、机位难控、无头验证困难。激活期画布 CSS `blur(4px)+brightness(0.9)`，进入游戏必须清除。
+`src/render/Panorama.js` 播放 `res/panorama/{px,nx,py,ny,pz,nz}.jpg`（512² 六面 90°，~280KB）：BoxGeometry(BackSide) 内壁天空盒自转 + 动态云层（`makeCloudTexture` 从 Sky.js 导出，offset 漂移）。烘焙工具 `src/render/PanoramaBake.js`（URL `?bake-panorama=1` 触发；Build 24/25 两度重写：机位从六面独立群系收敛为**单一机位**——`pickPanoramaSpot` 按群系多样性探针选址多群系交界带，六面共享中心连续拍摄消除 cubemap 接缝；逐面生命周期加载→拍→释放控内存峰值；烘焙世界经 `StructureManager.disabled` **禁用结构生成**，画面零建筑；完整光照增强档烘焙）。**勿回退实时渲染小世界**：构建等待 2-4s、机位难控、无头验证困难。激活期画布 CSS `blur(4px)+brightness(0.9)`，进入游戏必须清除。
 
 ## 天空系统（Sky.js）
 

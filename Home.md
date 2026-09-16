@@ -1,6 +1,6 @@
 # CubeWorld Wiki
 
-**CubeWorld**（原 Project-MC / Web-MC）是网页版 3D 体素沙盒游戏：基于 **Vite 5 + Three.js 0.160** 的纯前端体素游戏，支持**单机存档**与**局域网联机**（thin-host 架构，Node 房间服务器 + 各端同种子确定性生成）。当前版本 **Alpha Build 23**，版本历史见[版本历史](Changelog)。
+**CubeWorld**（原 Project-MC / Web-MC）是网页版 3D 体素沙盒游戏：基于 **Vite 5 + Three.js 0.160** 的纯前端体素游戏，支持**单机存档**与**局域网联机**（thin-host 架构，Node 房间服务器 + 各端同种子确定性生成）。当前版本 **Alpha Build 25**，版本历史见[版本历史](Changelog)。
 
 亮点一览：
 

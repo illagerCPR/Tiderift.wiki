@@ -7,7 +7,7 @@
 | 类别 | 位置 | 数量 | 依赖 | 进 CI |
 |---|---|---|---|---|
 | 服务器回归套件 | `server/test-*.mjs` | 13 | 真实 LAN 服务器（`test-store` 除外） | 是 |
-| 客户端确定性测试 | `tests/*.mjs` | 32 | 无（纯 node 直跑） | 是 |
+| 客户端确定性测试 | `tests/*.mjs` | 34 | 无（纯 node 直跑） | 33/34（`build25-fixes` 待注册） |
 | 浏览器手工 + eval 探针 | 无固定文件 | — | Vite dev server（5173）等真实页面环境 | 否 |
 
 三类测试分工：确定性测试锁**世界生成与内容表**的确定性（联机各端一致的地基）；服务器套件锁**联机协议与管理面板**行为；浏览器验证覆盖**渲染/音频/UI** 等只能在真实页面观察的部分。
@@ -34,9 +34,9 @@
 
 > 上表来自 README §回归测试，已逐一核对 `server/test-*.mjs` 文件实际存在。
 
-## 客户端确定性测试（32 个）
+## 客户端确定性测试（34 个）
 
-全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用）。断言方式统一：逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`。下表按 `run-all-tests.sh` 的执行顺序列出：
+全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用；`build25-fixes.mjs` 已交付但尚未注册进跑批，需 `node tests/build25-fixes.mjs` 单独运行）。断言方式统一：逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`。下表按 `run-all-tests.sh` 的执行顺序列出：
 
 | 文件 | 断言内容 |
 |---|---|
@@ -56,7 +56,7 @@
 | `aether-structures.mjs` | 天域三结构：维度作用域/选址漏斗/落地/箱子三向/loot/确定性 |
 | `aether-mobs.mjs` | 天域生物：类型注册/模型/生成表分布/悬浮被动标记 |
 
-**Alpha Build 14–23 新增（17 个）**：
+**Alpha Build 14–25 新增（19 个）**：
 
 | 文件 | 断言内容 |
 |---|---|
@@ -77,6 +77,8 @@
 | `build21-skins.mjs` | 皮肤：partRects/双层 overlay/`skin_set` 协议/Mojang 代理/回退链 391 断言 |
 | `build22-fixes.mjs` | Build 22 修复批次回归（overlay 对齐/体素光染色等） |
 | `build23-menu-lan.mjs` | 主界面 LAN 状态组件/皮肤输入框自适应/跑批自动清理 83 断言 |
+| `build24-fixes.mjs` | Build 24 回归 71 断言：LAN 默认服务器设置（UI 引脚/存储键兼容/编辑不落盘与设为默认绊线/联机页地址输入框移除）、积雪针叶林树修复（双 seed 行为级 + surfaceY 扫描绊线）、i18n +4 键 ×10 包 |
+| `build25-fixes.mjs` | Build 25 回归 36 断言：全景单机位（独立机位移除绊线）、树让位结构（`footprintsNear`/margin 3/守卫位于 rand 之后）、村庄农田原版化（行为级）、光照增强默认完整档 |
 
 ## 一键跑批
 
@@ -86,7 +88,7 @@
 
 CI 与本地共用的同一入口，**任何套件失败整体退出 1**。流程：
 
-1. 先跑全部 32 个确定性测试（纯 node，放最前避免占用 3001 端口检查）；
+1. 先跑已注册的 33 个确定性测试（纯 node，放最前避免占用 3001 端口检查；`build25-fixes.mjs` 未注册需单独跑）；
 2. 检查 3001 端口空闲（被占用则报错退出，需先 `./start.sh server-stop`）；
 3. 清空 `server/world/` 与 `server/config.json`，保证干净状态；
 4. `./start.sh server` 起真实服务器，等 3001 就绪（最多 10 秒，超时退出）；
@@ -127,4 +129,4 @@ CI 与本地共用的同一入口，**任何套件失败整体退出 1**。流�
 - [联机指南](Multiplayer-Guide) / [服务器搭建](Server-Hosting) —— 手动联机验证环境
 - [已知陷阱](Known-Pitfalls) —— 各批次踩坑速查
 
-> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`；`server/test-*.mjs`（13 个，已核对存在）；`tests/*.mjs` 头注释（32 个）；`docs/agent-notes/multiplayer.md`、`ui-misc.md`；`.github/workflows/ci.yml`；GitHub Releases alpha-build-20 ~ alpha-build-23（新增套件断言数）
+> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`；`server/test-*.mjs`（13 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（34 个）；`docs/agent-notes/multiplayer.md`、`ui-misc.md`；`.github/workflows/ci.yml`；GitHub Releases alpha-build-20 ~ alpha-build-25（新增套件断言数）

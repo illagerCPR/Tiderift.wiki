@@ -36,7 +36,7 @@ CubeWorld 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，
 
 ## 实现要点（给开发者）
 
-- **模块**：`src/i18n/index.js`（`t` / `initLocale` / `setLocale` / `onLocaleChange` / `LOCALES` / `localeLabel`）+ `src/i18n/locales/` 十个语言包（以 `en.js` 键集为基准，407 键）；语言选择持久化在 `Settings.language`（`loadSettings` 白名单校验，非法值回落 zh-CN），`main.js` 启动时最先 `initLocale()`。
+- **模块**：`src/i18n/index.js`（`t` / `initLocale` / `setLocale` / `onLocaleChange` / `LOCALES` / `localeLabel`）+ `src/i18n/locales/` 十个语言包（以 `en.js` 键集为基准，411 键；Build 24 LAN 默认服务器设置 +4）；语言选择持久化在 `Settings.language`（`loadSettings` 白名单校验，非法值回落 zh-CN），`main.js` 启动时最先 `initLocale()`。
 - **键约定**：`t()` 以**简体中文原文为键**（如 `t('单人游戏')`）——zh-CN 零字典直接返回原文，其余语言查包、缺项回落原文，支持 `{name}` 占位符插值。新加界面文本时各语言包要同步补键（正则扫 `t('…')` 字面量与 en.js 键集比对可做全量审计，`tests/i18n-parity.mjs` 兜底）。
 - **名称字典**：`src/i18n/names.js` 的 `NAME_I18N[注册名] = 十一列数组`（简 / 繁 / En / Fr / De / Ja / Ko / Ar / Ru / Es / Pt），共 **301 条**；`src/i18n/name.js` 的 `tName(name, fallback)` 按语言 id 映射列下标，缺项回落注册侧简体。注册侧数据（`BlockCN` / `ItemCN` / `MobTypes.displayName`）保持简体不动，出口处翻译；names.js 扩列用逐行变换脚本 + 前列深度比对断言，勿手抄。
 - **显示名统一出口**：`src/ui/itemName.js` 的 `getDisplayName(name)`——Hotbar / InventoryScreen / ChestScreen / FurnaceScreen / TradeScreen / RecipeViewer 六处共享，勿再建本地副本；怪物名出口 `tName(mob.type.name, mob.type.displayName)`（BossBar / CommandPanel / 准星三处，MobTypes 23 种全覆盖）。

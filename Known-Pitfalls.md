@@ -47,6 +47,10 @@
 - **水面"区块边界"两段色差/方形硬截断** → ① 两片分离水体 α 叠加过深（opacity 已降 0.48）；② 雾距大于加载边界（旧 fog far 160 > 6 区块加载圈 96 格）在雾起效前截断
   → 雾参数 `near=dist×0.5、far=dist×0.95` 必须经 `applyFogRange` 同源调用（applySettings 与出水恢复两处都要走它，写死数值改渲染距离即复发）。（worldgen-structures）
 - **cross 类方块之后整区块索引错位** → `addCross()` 画 2 面共 8 顶点且内部推进两次索引，调用处只 `idx+=4` → 新增特殊 renderType 一律"方法返回推进后索引、调用处接收返回值"。（worldgen-structures）
+- **全景烘焙四张水平面字节级相同（yaw 失效）** → 避水取景的水平面朝向把方向向量整体替换成 `[cos,0,sin]`——yaw=0 时四个水平面基准方向相同，替换后四张图完全一样
+  → 必须按**各自基准 dir** 绕 y 轴旋转（`dir[0]*cs + dir[2]*sn`）；同类坑：机位过高（脚下 ±10 max）会把远处山体算进取景，山顶机位只见雾中远景（收窄到 ±3）。（panorama-bake / Build 25）
+- **CW-1 水面在区块交界断成两截** → 三层叠加：未加载邻居当空气多画边界面 / 邻居就绪后无光照价差永不重建 / worker 在途重建请求被吞
+  → 三层分别修（边界面守卫 + 强制重建入队 + 在途请求不吞重建）；验证必须覆盖初载与远距传送两条路径。（rendering-lighting / Build 24）
 - **切渲染档位全场景重建 / 或反过来该重建的不重建** → gfx 后处理与着色器特效挂共享 uniform，切档只写 uniform、**零重建**（勿回退成 markAllDirty）
   → 但**平滑光照**（RenderQuality）切换例外，必须 `world.markAllDirty()`——两个场景勿混。（rendering-lighting / ui-misc）
 - **手持物像素挤出上下颠倒 / 白画被遮挡面** → `extrudeSpriteGeometry` 的行号翻转 `Y=(y)=>0.5-y/h` 方向写反会把物品上下颠倒；给每个像素无脑生成全部侧面会多画内部面 → 行号翻转勿反；alpha≥128 才算实体像素、**只输出暴露面**（前后恒暴露，±x/±y 相邻透明才生成侧面）；勿回退 PlaneGeometry 薄片。（rendering-lighting / ui-misc）
@@ -148,6 +152,10 @@
 - **睡莲沉到水下** → lily_pad 判定写成 `surfaceY+1`（水洼深 2 格时不在水面，曾真出）→ 必须判顶层水格 `chunk.get(x, SEA_LEVEL, z)===WATER`。（worldgen-structures）
 - **node 调试坐标和游戏内对不上** → 菜单 seed 是字符串，`seed+N` 在 JS 里是字符串拼接（`'42'+9='429'`）
   → node 侧复现必须用同类型**字符串** seed 构造生成器（数字 seed 是完全不同的噪声场）；联机两端 seed 类型经协议保持一致。（worldgen-structures）
+- **积雪针叶林一棵树都不长** → `generateStructures` 的 surfaceY 扫描没跳过 `snow_layer`——薄雪先于结构铺放，surfaceName 恒为 snow_layer，`surfaceBlock('snow_block')` 匹配失败、treeChance 形同虚设（实测多 seed spruce 恒 0）
+  → surfaceY 扫描跳过雪层；注意修复后雪原列 rand 序列变化，该群系内树/装饰分布整体微移（结构锚点带独立 salt 不受影响）。（Build 24）
+- **树让位结构误伤确定性** → 足迹守卫放在植被 `rand()` 判定**之前**，会把无足迹区块的植被 rand 流整体前移，与旧版逐字节不一致
+  → 守卫必须在 rand 判定之后（无足迹区块 rand 流不变）；`footprintsNear(margin=3)` 依据树冠半径 ≤2 + 树干让位；纯查询不写块、区块顺序无关。（Build 25）
 
 ## 8. 生存交互与物理
 

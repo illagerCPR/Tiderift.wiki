@@ -4,6 +4,8 @@
 
 | 版本 | 发布日期 | tag | 主题 |
 |---|---|---|---|
+| CubeWorld Alpha Build 25 | 2026-09-16 | `alpha-build-25` | 村庄与全景批次(农田原版化 / 树让位结构 / 全景单机位重烘) |
+| CubeWorld Alpha Build 24 | 2026-09-16 | `alpha-build-24` | 画面与联机修复(CW-1 水体分界根治 / LAN 默认服务器设置) |
 | CubeWorld Alpha Build 23 | 2026-09-16 | `alpha-build-23` | 体验与工程(LAN 状态组件 / 测试清理) |
 | CubeWorld Alpha Build 22 | 2026-09-16 | `alpha-build-22` | 修复批次(体素光染色 / 皮肤 overlay 对齐) |
 | CubeWorld Alpha Build 21 | 2026-09-16 | `alpha-build-21` | 玩家皮肤系统(双层贴图 / 正版拉取 / 联机同步) |
@@ -27,6 +29,23 @@
 | CubeWorld Alpha Build 3 | 2026-09-13 | `alpha-build-3` | 信标 + 玩家 buff 系统（Idea-2D-③） |
 | CubeWorld Alpha Build 2 | 2026-09-13 | `alpha-build-2` | 凋灵 Boss（Idea-2D-②） |
 | CubeWorld Alpha Build 1 | 2026-09-13 | `alpha-build-1` | 确立版本号规则，首次正式发布 |
+
+## CubeWorld Alpha Build 25 —— 村庄与全景批次
+
+- **村庄农田改原版式**：耕地（`farmland`）+ 小麦（`wheat_crop_0..7` 随机生长阶段，确定性抛签）+ 原木边框 + 中央水渠，替换旧泥垄南瓜/西瓜田（`melon` 方块不再由村庄生成）
+- **树让位结构**（原版 MC 同款机制）：建筑足迹外扩 3 格内的树/巨型蘑菇不再生成，树冠不再伸进屋顶与墙体（`StructureManager.footprintsNear`，纯查询确定性、联机两端一致）
+- **主菜单全景重烘焙**：机位回归单一地点拍摄多群系交界（蘑菇岛入景，同一地点六面无接缝分界）；烘焙世界禁用结构生成，画面零建筑；完整光照增强档烘焙
+- **光照增强默认完整档**：视频设置 `gfx` 默认 `off` → `full`（四子项默认全开，仍可调；旧存档显式设置不受影响）
+- 新增 `tests/build25-fixes.mjs` 36 断言
+
+## CubeWorld Alpha Build 24 —— 画面与联机修复批次
+
+- **CW-1 区块边界水体直线分界根治**（自初始 commit 前遗留）：三层根因逐层修复——未加载邻居被当空气多画边界面 / 邻居就绪后无光照价差永不重建 / worker 在途重建请求被吞；初载与远距传送行为级验证逐顶点收敛
+- **主菜单全景重烘焙**：机位迁至村庄（确定性结构求解，村庄正视/俯视双面入景），完整光照增强档烘焙
+- **LAN 默认服务器设置**：主界面 LAN 组件升级（「设置为默认」按钮显式保存，输入框只校验探测不落盘）；局域网联机页地址输入框移除，连接地址唯一来源为主界面默认服务器设置
+- **积雪针叶林无树修复**：结构 surfaceY 扫描跳过雪层（此前薄雪先于结构铺放导致雪原 spruce 生成恒 0）
+- i18n 10 语言包 +4 键;新增 `tests/build24-fixes.mjs` 71 断言
+- `bug.md` / `TODO.md` 移入 `docs/`
 
 ## CubeWorld Alpha Build 23 —— 体验与工程批次
 
@@ -184,4 +203,4 @@
 - `src/version.js` 作为版本常量唯一来源（BUILD / VERSION_LABEL），主界面与游戏内左下角常驻显示
 - 版本号与发布规则写入项目 AGENTS.md
 
-> 素材来源：GitHub Releases（illagerCPR/CubeWorld，tag alpha-build-1 ~ alpha-build-23 发布说明）、project-mc/src/version.js
+> 素材来源：GitHub Releases（illagerCPR/CubeWorld，tag alpha-build-1 ~ alpha-build-25 发布说明）、project-mc/src/version.js

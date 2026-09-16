@@ -71,7 +71,7 @@
 
 ## 光照视觉增强（L1–L4 批次交付）
 
-视频设置三档 `gfx: off | basic | full`（**默认 off，老玩家画面零变化**）+ 完整档子开关 `gfxBloom/gfxGodRays/gfxWaterReflection`；设置存 `cubeworld-settings`（全局不按存档）。各效果玩家可见表现：
+视频设置三档 `gfx: off | basic | full`（**Build 25 起默认 `full`**——此前默认 off；完整档四子项 `gfxBloom/gfxGodRays/gfxWaterReflection/gfxShadows` 随之默认全开，仍可逐项关闭；旧存档里显式改过的档位不受影响）+ 完整档子开关；设置存 `cubeworld-settings`（全局不按存档）。各效果玩家可见表现：
 
 | 效果 | 档位 | 玩家可见效果 | 实现锚点 |
 |---|---|---|---|
