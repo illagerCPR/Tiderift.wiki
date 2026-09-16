@@ -1,15 +1,16 @@
 # CubeWorld Wiki
 
-**CubeWorld**（原 Project-MC / Web-MC）是网页版 3D 体素沙盒游戏：基于 **Vite 5 + Three.js 0.160** 的纯前端体素游戏，支持**单机存档**与**局域网联机**（thin-host 架构，Node 房间服务器 + 各端同种子确定性生成）。当前版本 **Alpha Build 7**，版本历史见[版本历史](Changelog)。
+**CubeWorld**（原 Project-MC / Web-MC）是网页版 3D 体素沙盒游戏：基于 **Vite 5 + Three.js 0.160** 的纯前端体素游戏，支持**单机存档**与**局域网联机**（thin-host 架构，Node 房间服务器 + 各端同种子确定性生成）。当前版本 **Alpha Build 23**，版本历史见[版本历史](Changelog)。
 
 亮点一览：
 
 - 程序化生成无限世界：确定性种子，联机各端地形一致，地形/网格构建 Worker 多线程
 - 四大维度（主世界/下界/末地/天域）与传送门，创造/生存/旁观三模式
-- 130 种方块、127 种物品（全 SVG 原版像素风重绘），挖掘/合成/耕种/红石/盔甲/经验
-- 怪物与 Boss（凋零、末影龙、铁傀儡）、村庄村民与交易、要塞/下界要塞/末地城
+- **原创世界观「一潮三分」**：四个维度是裂潮之日的四块碎片，故事写在石碑碑文、遗物 lore 与遗迹里，终局仪式「潮归其位」，详见[世界观](Worldview)
+- 143 种方块、140 种物品（SVG 原版像素风重绘），挖掘/合成/耕种/红石/盔甲/经验
+- 怪物与 Boss（凋零、末影龙、铁傀儡、守誓巨像）、村庄村民与交易、要塞/下界要塞/末地城
 - 体素光照（天光/方块光 BFS + 平滑光照/AO）、粒子系统、程序化音频（无音频文件）
-- 8 种界面语言（简中/繁中/英/法/德/日/韩/阿）即选即存，手持物为像素挤出 3D 模型
+- 11 种界面语言（简中/繁中/英/法/德/日/韩/阿/俄/西/葡）即选即存，玩家皮肤系统，手持物为像素挤出 3D 模型
 - 局域网联机：方块/掉落物/怪物/箭矢/红石同步、多房间、世界落盘、管理面板、鉴权与限速
 
 ## 导航
@@ -17,7 +18,7 @@
 | 板块 | 页面 |
 |---|---|
 | **玩家手册** | [快速开始](Quick-Start) · [游戏模式](Game-Modes) · [操作与键位](Controls) · [界面与多语言](Interface-Language) · [背包与合成](Inventory-Crafting) · [生存机制](Survival-Mechanics) · [工具与耕种](Tools-Farming) · [红石](Redstone) · [方块图鉴](Blocks) · [物品图鉴](Items) · [命令面板](Commands-Panel) |
-| **世界与生物** | [世界生成](World-Generation) · [生物群系](Biomes) · [自然洞穴](Caves) · [结构总览](Structures) · [村庄与村民](Villages-Villagers) · [维度与传送门](Dimensions-Portals) · [下界](Nether) · [末地](The-End) · [生物图鉴](Mobs) |
+| **世界与生物** | [世界观](Worldview) · [世界生成](World-Generation) · [生物群系](Biomes) · [自然洞穴](Caves) · [结构总览](Structures) · [村庄与村民](Villages-Villagers) · [维度与传送门](Dimensions-Portals) · [下界](Nether) · [末地](The-End) · [生物图鉴](Mobs) |
 | **联机指南** | [局域网联机](Multiplayer-Guide) · [聊天命令](Chat-Commands) · [服务器管理面板](Admin-Panel) · [服主运维](Server-Hosting) · [联机已知限制](Multiplayer-Limitations) |
 | **开发者文档** | [架构总览](Architecture-Overview) · [确定性世界生成](Deterministic-Worldgen) · [光照引擎](Lighting-Engine) · [渲染管线](Rendering-Pipeline) · [实体与怪物 AI](Entity-AI) · [音频引擎](Audio-Engine) · [网络协议](Network-Protocol) · [服务器内部](Server-Internals) · [存档格式](Save-Formats) · [测试指南](Testing-Guide) · [开发工作流](Dev-Workflow) · [踩坑备忘集](Known-Pitfalls) |
 | **杂项** | [常见问题](FAQ) · [版本历史](Changelog) · [致谢](Credits) |

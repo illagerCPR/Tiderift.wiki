@@ -21,18 +21,19 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 
 | 素材 | 位置 | 主要滋养板块 |
 |---|---|---|
-| README（265 行） | `project-mc/README.md` | 全站骨架：特性总览、快速开始、联机教程、操作键位、项目结构、架构要点、已知限制 |
+| README（268 行） | `project-mc/README.md` | 全站骨架：特性总览、快速开始、联机教程、操作键位、项目结构、架构要点、已知限制 |
 | 局域网联机设计文档（648 行） | `docs/lan-multiplayer-design.md` | 联机指南（§4 运行形态）、网络协议、服务器内部、架构总览 |
-| 各子系统批次踩坑备忘（7 篇约 780 行） | `docs/agent-notes/`（ui-misc / survival-items / dimensions-portals / rendering-lighting / worldgen-structures / mobs-entities / multiplayer） | 对应特性页的实现细节 + Known-Pitfalls 踩坑集 |
+| 各子系统批次踩坑备忘（7 篇约 930 行） | `docs/agent-notes/`（ui-misc / survival-items / dimensions-portals / rendering-lighting / worldgen-structures / mobs-entities / multiplayer） | 对应特性页的实现细节 + Known-Pitfalls 踩坑集 |
 | AGENTS.md | `project-mc/AGENTS.md` | 开发工作流、提交与交付约定、版本发布纪律 |
-| 确定性测试（15 个） | `project-mc/tests/*.mjs` | 世界生成/结构/群系页面的行为佐证、Testing-Guide |
-| 服务器回归套件（12 个） | `server/test-*.mjs` + `run-all-tests.sh` | Testing-Guide、协议页消息清单 |
+| 确定性测试（32 个） | `project-mc/tests/*.mjs` | 世界生成/结构/群系页面的行为佐证、Testing-Guide |
+| 服务器回归套件（13 个） | `server/test-*.mjs` + `run-all-tests.sh` | Testing-Guide、协议页消息清单 |
+| 世界观定稿（叙事素材） | `docs/worldview.md`（一潮三分总纲，核对至 Build 23）、`docs/aether-storyline.md`（天域篇）、`docs/whale-barrow-design.md` | Worldview 页、Nether / The-End / Structures / Mobs 叙事段 |
 | 源码 | `src/`（player/world/core/render/entity/audio/workers/ui/net/blocks/items）与 `server/` | 参数核对、实现细节兜底 |
 | Release 历史 | GitHub Releases | Changelog |
 
 ## 3. 页面规划（信息架构）
 
-命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 40 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
+命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 41 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
 
 ### 板块 A · 首页与导航
 | 页面 | 内容要点 | 主要素材 |
@@ -59,10 +60,11 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 ### 板块 C · 世界与生物
 | 页面 | 内容要点 | 主要素材 |
 |---|---|---|
+| `Worldview` | **世界观**（通俗易懂）：一潮三分故事线、四界篇章各有什么可看、收集线速查（残页/三证/终局仪式）、留白纪律；实现要点（steles.js 章节表 / 石碑四格形制 / append-only） | docs/worldview.md、docs/aether-storyline.md、Release 14-19 |
 | `World-Generation` * | 确定性种子生成、地形/群系/结构"纯函数"概念（玩家视角） | README 架构要点 |
 | `Biomes` * | 群系清单与规模档位（小/中/大/巨大）、已实现与规划中 | worldgen-structures（群系扩展） |
 | `Caves` * | 自然洞穴：意面通道 + 奶酪空腔、岩浆湖、露头 | worldgen-structures（W 批次） |
-| `Structures` * | 总览页：村庄/要塞/下界要塞/末地城 生成与战利品箱子 | worldgen-structures（T0-T5）、tests |
+| `Structures` * | 总览页：村庄/要塞/下界要塞/末地城 + 石碑家族/潮火之炉/潮冢/拾遗者石环/鲸骨冢/原初祭坛 生成与战利品箱子 | worldgen-structures（T0-T5）、tests |
 | `Villages-Villagers` * | 村庄结构、村民 AI/交易表、僵尸猎杀村民、铁傀儡护村 | README、mobs-entities |
 | `Dimensions-Portals` * | 主世界/下界/末地/天域四维度、传送门搭建与通行 | dimensions-portals |
 | `Nether` * | 下界专属：灵魂沙峡谷、要塞、下界怪物、黑曜石生存闭环 | dimensions-portals、survival-items P0 |
@@ -85,12 +87,12 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | `Deterministic-Worldgen` * | 确定性约束：seed 纯函数、禁 Math.random、兼容面纪律、Worker 化 | lan-design、worldgen/mobs 笔记 |
 | `Lighting-Engine` * | 双通道 BFS 天光/方块光、增量更新、平滑光照+AO、纯客户端不进协议 | README、rendering-lighting |
 | `Rendering-Pipeline` * | ChunkMesh/Worker 网格构建、粒子、后处理、SVG 纹理、远端玩家渲染 | rendering-lighting、ui-misc |
-| `Entity-AI` * | Mob/MobManager、box-parts 建模、Boss AI（凋零/末影龙）、事件同步取舍 | mobs-entities |
+| `Entity-AI` * | Mob/MobManager、box-parts 建模、Boss AI（凋零/末影龙/守誓巨像）、事件同步取舍 | mobs-entities |
 | `Audio-Engine` * | WebAudio 程序化合成：九类分路、距离衰减、怪物语音、BGM | ui-misc（Idea-3A/B） |
 | `Network-Protocol` * | C2S/S2C 消息类型全表、账本模型（LWW/容器/掉落物/档案）、限速、RTT 插值 | lan-design §5/§7、protocol.js、multiplayer 笔记 |
 | `Server-Internals` * | room/store/config/ratelimit 职责、世界落盘与备份、玩家档案 | server/ 源码、lan-design §10 |
 | `Save-Formats` * | 本地 localStorage 槽位格式、服务器落盘快照、存什么/不存什么的边界 | README 架构要点、store.js |
-| `Testing-Guide` * | 12 服务器套件 + 15 确定性测试逐个说明、run-all-tests 用法、非幂等注意 | README §回归测试、tests/ |
+| `Testing-Guide` * | 13 服务器套件 + 32 确定性测试逐个说明、run-all-tests 用法、非幂等注意 | README §回归测试、tests/ |
 | `Dev-Workflow` * | node --check、构建、CI、提交/push 约定、版本发布 checklist（常量核对！） | AGENTS.md |
 | `Known-Pitfalls` * | 全部踩坑备忘按主题重组成检索式清单（本 wiki 独有价值） | agent-notes 全部 7 篇 |
 
@@ -114,6 +116,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | **批次 4 · 开发者文档** | 板块 E 全部 12 页（最重） | 协议表、踩坑集、测试指南齐备 | Network-Protocol 消息表与 protocol.js 对账；Known-Pitfalls 覆盖 7 篇笔记全部条目 |
 | **批次 5 · 打磨** | FAQ、Changelog、Credits、全站交叉链接、双端渲染检查 | 全站收口 | 无红链、无 TODO(核对源码) 残留、gollum 与 GitHub Wiki 渲染一致 |
 | **批次 6 · Build 5–7 增量更新**（已完成） | Alpha Build 5/6/7 发布后回查素材：新增界面与多语言页，Changelog 补 3 版，修订 Controls / Inventory-Crafting / Rendering-Pipeline / Save-Formats / Mobs / Commands-Panel / Credits / Redstone / Known-Pitfalls / FAQ / Home 与导航 | 1 新页 + 14 页修订 | Release 说明与源码（src/i18n/、HeldItemMesh.js、Settings.js）对账；版本引用无旧 Build 残留；无红链 |
+| **批次 7 · Build 8–23 增量更新**（已完成，素材截止 `alpha-build-23` / commit `e2378c3`） | 15 版增量：新增**世界观**页（一潮三分叙事，一页双段），Changelog 补 15 版，修订 Mobs / Structures / Nether / The-End / Dimensions-Portals / World-Generation / Villages-Villagers / Blocks / Items / Controls / Game-Modes / Inventory-Crafting / Commands-Panel / Interface-Language / Multiplayer-Guide / Network-Protocol / Server-Internals / Server-Hosting / Admin-Panel / Testing-Guide / Save-Formats / Rendering-Pipeline / Lighting-Engine / Entity-AI / FAQ / Known-Pitfalls / Home 与导航 | 1 新页 + 25 页修订 | Release 说明与源码对账（方块 143 / 物品 140 / 生物 23 / 语言 11 / en 407 键 / names 301 行）；碑文章节 9+4+3+2（另有候潮/归云 2 章）；三件套扫描零残留 |
 
 预估总工作量：6-7 个编撰日；批次 4 占一半，可再按 E 板块页拆成 4a（架构/协议/服务器）与 4b（引擎细节/测试/工作流）两批。
 

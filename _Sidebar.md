@@ -14,6 +14,7 @@
 - [命令面板](Commands-Panel)
 
 ### 世界与生物
+- [世界观](Worldview)
 - [世界生成](World-Generation)
 - [生物群系](Biomes)
 - [自然洞穴](Caves)
