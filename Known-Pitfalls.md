@@ -113,6 +113,7 @@
 - **房间设置开关语义漂移** → pvp/mobs 只认 boolean（缺省/非布尔=开，与"未配置即全开"一致）
   → 服务器权威过滤（`Room.onAttack`/`onMobSpawn`）+ 客户端 `sendMobSpawn` 发送口短路闸门（单一漏斗，本端与各端一致零漂移）→ 别在多个游戏分支各自判断。（multiplayer）
 - **联机客户端跑了 host 专属模拟** → 生长、怪物生成、村庄补员等 host 权威逻辑要在客户端短路（`spawnEnabled` / `networkMode && !isHost` 门控），host 的 setBlock/广播自动带回各端 → 客户端只消费广播，不写生长/生成逻辑。（survival-items / worldgen-structures）
+- **流体模拟客户端也跑 → 各端分叉** → 流体与生长同款 host 权威：客户端 **muted 不积累模拟队列**，靠 host 的 `block_set_batch` 广播收敛（250ms 窗口覆盖式合并）；限速**按消息计不按格数**——给批量通道按格限速会误杀正常流动。（Build 26）
 - **白名单/Op 名单位置放错** → `roomWhitelist`/`roomOps`/`roomSettings` 存 config.json 而**不进房间快照**（管理面板实时改 + 与房间存档生命周期解耦）
   → 入房拦截用 trimmed 房间名查名单；拒绝必须给系统聊天提示（勿静默忽略）。（multiplayer）
 
@@ -156,6 +157,11 @@
   → surfaceY 扫描跳过雪层；注意修复后雪原列 rand 序列变化，该群系内树/装饰分布整体微移（结构锚点带独立 salt 不受影响）。（Build 24）
 - **树让位结构误伤确定性** → 足迹守卫放在植被 `rand()` 判定**之前**，会把无足迹区块的植被 rand 流整体前移，与旧版逐字节不一致
   → 守卫必须在 rand 判定之后（无足迹区块 rand 流不变）；`footprintsNear(margin=3)` 依据树冠半径 ≤2 + 树干让位；纯查询不写块、区块顺序无关。（Build 25）
+- **流体判定按方块名写死，流动体全部漏判** → 流动体是 `water_flow_1..7` / `lava_flow_1..3` 独立 id，`def.name === 'water'` 全部落空（在水中窒息/浮力/岩浆烧人全失效）
+  → 判定一律走 BlockRegistry 白名单透传的 `fluidType` 字段（Game/EntityPhysics/MobManager/ChunkMesh/crops/PanoramaBake 十处调用点全改）；流动岩浆 light 15 随 id 自带。（Build 26）
+- **存档重载后瀑布断流** → 流体是**扰动触发**扩散，区块重载后流动格无人再扰动就永远静止在半空
+  → 区块加载/重载时扫描流动格**再入队**（FluidSim 计划队列收口）；同款思路：作物重载回填。（Build 26）
+- **不同高流体侧面被误剔成"透墙"** → 同型流体剔除不分高度 → 顶/底面恒剔，侧面仅**同高**剔（不同高必须画台阶侧壁）；`_mergeWaterTops` 贪心合并按 (y, 高度) 分层，只按 y 合并把不同水位焊成一张平面。（Build 26）
 
 ## 8. 生存交互与物理
 
@@ -165,6 +171,10 @@
   → `Physics.collide` 在 moveAxis 前**捕获冲击速度**（`impactVy` 等），Game 侧读它结算（本作摔落伤害按落地瞬时速度算，无 fallDistance 字段勿臆造）。（survival-items / dimensions-portals）
 - **鞘翅落地后 HUD 恒亮、滑翔反复抖动** → 站立时每帧重力 vy≈-0.533 恰低于展开阈值 -0.5，每帧"折叠↔展开"振荡
   → aero 展开前置条件**必须含 `!p.onGround`**；滑翔折叠与气动分两层（折叠在移动分支之前、气动不覆写水平速度），合并会让入水后 gliding 残留 true；滑翔禁用 auto-jump 的 `!entity.gliding` 门控勿删（否则俯冲撞山被逐级抬升"漂移爬山"）。（survival-items）
+- **门/活板门可以 auto-jump 踏越（坡顶"爬门穿门"）** → auto-jump 只看格子体素、不认格内 AABB，薄板门板被当成可踏上表面
+  → 门/活板门面板**禁 auto-jump 踏越**；碰撞统一收缩到**格内 AABB**（关门挡人/开门可过/床 9/16 半高可走上，`blockShape.js` 换算）。（Build 27）
+- **红石开门用"删除方块"实现** → 供电即 setBlock(0)，门被红石一点就凭空消失、无开合态可言
+  → Build 27 废除：红石 `toggleDoor` 改**整扇状态切换**（关↔开改写方块 id 家族），判定按 `def.part`（door_lower/door_upper/trapdoor）不按名字枚举。（Build 27）
 - **掷眼方位提示全错位 / 对空右键崩溃** → 方向数组必须从'北'起顺时针（`atan2(dx, -dz)`，北=-Z），曾从'东'起全错位
   → 扔出分支必须在 hit 守卫之外（对空掷出是原版手势），`if (sel && hit)` 守卫勿回退（曾对空右键必崩）。（survival-items）
 - **弓松手不发射 / 蓄力状态卡住** → 松手检测必须在 handleMouseInput **顶部**、UI 早退之前（否则 mouseup 漏检）

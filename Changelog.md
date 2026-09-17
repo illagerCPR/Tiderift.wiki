@@ -4,6 +4,8 @@
 
 | 版本 | 发布日期 | tag | 主题 |
 |---|---|---|---|
+| CubeWorld Alpha Build 27 | 2026-09-17 | `alpha-build-27` | 方块形制批次(门/活板门/床状态家族 / 睡眠体验) |
+| CubeWorld Alpha Build 26 | 2026-09-17 | `alpha-build-26` | 流体模拟两阶段(可流动水/岩浆 / 原版式部分水位) |
 | CubeWorld Alpha Build 25 | 2026-09-16 | `alpha-build-25` | 村庄与全景批次(农田原版化 / 树让位结构 / 全景单机位重烘) |
 | CubeWorld Alpha Build 24 | 2026-09-16 | `alpha-build-24` | 画面与联机修复(CW-1 水体分界根治 / LAN 默认服务器设置) |
 | CubeWorld Alpha Build 23 | 2026-09-16 | `alpha-build-23` | 体验与工程(LAN 状态组件 / 测试清理) |
@@ -29,6 +31,24 @@
 | CubeWorld Alpha Build 3 | 2026-09-13 | `alpha-build-3` | 信标 + 玩家 buff 系统（Idea-2D-③） |
 | CubeWorld Alpha Build 2 | 2026-09-13 | `alpha-build-2` | 凋灵 Boss（Idea-2D-②） |
 | CubeWorld Alpha Build 1 | 2026-09-13 | `alpha-build-1` | 确立版本号规则，首次正式发布 |
+
+## CubeWorld Alpha Build 27 —— 方块形制批次
+
+- **门与活板门真实形制**：3/16 薄板贴边、2 格高双格门、4 朝向 + 开合状态（状态 = 方块 id 家族，旧存档/联机零迁移）；右键开关木门/活板门，**铁门仅红石**（原版语义）
+- **红石供电切换整扇门**（废除旧"供电即删除方块"）；关门挡人、开门可过、门板不可 auto-jump 踏越（修复坡顶爬门穿门）
+- **床头尾双格半高形制**（9/16，枕头/毯子纹理），按朝向放置；**夜间入睡条件**：附近 8 格内无敌对怪；黑屏过渡跳日出（替代瞬跳）+ 床交互音效
+- **非主世界睡床爆炸**（原版语义，距离衰减伤害）；重生时床失效自动回世界出生点
+- 村庄房屋自动生成双格门（带朝向）；旧存档单格门加载自动补齐上半（幂等）
+- 通用 AABB 盒渲染器与格内碰撞盒（为楼梯/台阶留口）；i18n 10 语言包 +3 键；新增 `tests/build27-doors-beds.mjs` 113 断言
+
+## CubeWorld Alpha Build 26 —— 流体模拟两阶段
+
+- **第一阶段（可流动 + 打磨）**：水 7 级 / 岩浆 3 级流动（`water_flow_1..7` / `lava_flow_1..3`），放置/破坏/爆炸/活塞扰动触发，**静态海洋永不自发流动**；下落满强、水平逐级衰减、切断源头波状消退、供给恢复直接升级
+- **相遇固化（原版三条）**：水×岩浆源→黑曜石、水×流动岩浆→圆石、岩浆流向水→石头；桶**仅舀流体源**；流动岩浆保持发光
+- **第二阶段（原版式部分水位）**：水面高度按等级渲染（源 8/9、下落柱满高），水面贪心合并按高度分层，不同高画台阶侧壁；岩浆部分高度与 light mesh 对齐
+- 流动等级随方块 id 进存档/联机/光照**零迁移**；区块重载扫描流动格再入队（防瀑布断流）
+- **联机**：host/单机权威模拟 + `block_set_batch` / `block_change_batch` 批量通道（250ms 窗口覆盖式合并，限速按消息计）
+- 新增 `tests/build26-fluid.mjs` 88 断言；`build25-fixes` 补登记入跑批
 
 ## CubeWorld Alpha Build 25 —— 村庄与全景批次
 
@@ -203,4 +223,4 @@
 - `src/version.js` 作为版本常量唯一来源（BUILD / VERSION_LABEL），主界面与游戏内左下角常驻显示
 - 版本号与发布规则写入项目 AGENTS.md
 
-> 素材来源：GitHub Releases（illagerCPR/CubeWorld，tag alpha-build-1 ~ alpha-build-25 发布说明）、project-mc/src/version.js
+> 素材来源：GitHub Releases（illagerCPR/CubeWorld，tag alpha-build-1 ~ alpha-build-27 发布说明）、project-mc/src/version.js

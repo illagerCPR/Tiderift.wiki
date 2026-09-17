@@ -1,6 +1,6 @@
 # 方块图鉴
 
-CubeWorld 共注册 **143 种方块**（`BlockRegistry` 运行时计数；`wheat_crop_0..7` 八个生长阶段各计 1 种，含不可获取的 `air`；其中 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事方块」）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实际 148 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
+CubeWorld 共注册 **197 种方块**（`BlockRegistry` 运行时计数；含不可获取的 `air`）。其中一批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）；另有 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事方块」。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实际 148 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
 
 全部方块由程序化 16×16 SVG 像素画生成（`src/blocks/BlockDefs.js` 内联，无外部图片）。挖掘速度、掉落门控与合成用途详见 [Survival-Mechanics](Survival-Mechanics)、[Tools-Farming](Tools-Farming)、[Inventory-Crafting](Inventory-Crafting)；红石系方块的信号规则见 [Redstone](Redstone)。
 
@@ -19,8 +19,8 @@ CubeWorld 共注册 **143 种方块**（`BlockRegistry` 运行时计数；`wheat
 | 沙砾 | `gravel` | 世界生成；**挖掘 10% 掉燧石**（特殊掉落） |
 | 粘土块 | `clay` | 世界生成 |
 | 基岩 | `bedrock` | 世界底部屏障，不可破坏（hardness −1） |
-| 水 | `water` | 流体；空桶舀取得水桶 |
-| 岩浆 | `lava` | 流体，光照 15；空桶舀取得岩浆桶 |
+| 水 | `water` | 流体源方块（等级 0）；空桶舀取得水桶。**Build 26 起可流动**：扰动后扩散出 `water_flow_1..7` 流动体（见下方[流体](#流体流动等级与相遇规则alpha-build-26)） |
+| 岩浆 | `lava` | 流体源方块（等级 0），光照 15；空桶舀取得岩浆桶。Build 26 起可流动，扩散出 `lava_flow_1..3`，流动岩浆保持发光 |
 | 冰 | `ice` | 寒冷生物群系生成 |
 | 浮冰 | `packed_ice` | 寒冷生物群系生成 |
 | 蓝冰 | `blue_ice` | 寒冷生物群系生成 |
@@ -78,7 +78,7 @@ CubeWorld 共注册 **143 种方块**（`BlockRegistry` 运行时计数；`wheat
 | 熔炉 | `furnace` | 8 圆石合成（minTier 1）；燃料+熔炼 |
 | 箱子 | `chest` | 8 木板合成；27 格存储，内容确定性生成见战利品表 |
 | 潜影盒 | `shulker_box` | 潜影壳/箱子/潜影壳 竖排合成；27 格容器，**破坏时内容跟随盒体掉落** |
-| 白色床 | `white_bed` | 3 羊毛×3 木板合成；右键设重生点（单机）+ 夜间跳日出 |
+| 白色床 | `white_bed` | 3 羊毛×3 木板合成；**头尾双格半高形制（9/16，可走上）**，按朝向放置（Build 27）；右键设重生点（单机）+ 夜间入睡（见 [生存机制](Survival-Mechanics)）；下界/末地/天域睡床爆炸 |
 | TNT | `tnt` | 5 火药 + 4 沙合成 |
 | 火把 | `torch` | 煤 + 木棍合成 ×4；光照 14，cross 渲染 |
 | 海晶灯 | `sea_lantern` | 结构战利品（瞭望塔等）；光照 15 |
@@ -92,8 +92,8 @@ CubeWorld 共注册 **143 种方块**（`BlockRegistry` 运行时计数；`wheat
 | 粘性活塞 | `sticky_piston` | 粘液球 + 活塞合成；可拉回方块 |
 | 活塞头 | `piston_head` | 活塞伸出时的动态方块，不可正常获取 |
 | 音符盒 | `note_block` | 8 木板 + 红石合成 |
-| 橡木门 / 铁门 | `oak_door` / `iron_door` | 木板 / 铁锭合成 |
-| 橡木活板门 | `oak_trapdoor` | 6 木板合成 |
+| 橡木门 / 铁门 | `oak_door` / `iron_door` | 木板 / 铁锭合成；**2 格高双格门，4 朝向 + 开合状态**（Build 27 真实薄板形制 3/16 贴边）；右键开关木门，**铁门仅红石**；村庄房屋自动生成双格门 |
+| 橡木活板门 | `oak_trapdoor` | 6 木板合成；关=格底水平板，开=竖板贴边（4 朝向 + 开合状态，Build 27）；右键开关 |
 | 凋零骷髅头颅 | `wither_skeleton_skull` | 凋零骷髅掉落；与灵魂沙摆 T 型召唤凋灵（方块+物品双注册） |
 | 信标 | `beacon` | 3 玻璃 + 下界之星 + 5 黑曜石合成；金字塔基座激活给 buff，光照 15 |
 
@@ -154,6 +154,34 @@ CubeWorld 共注册 **143 种方块**（`BlockRegistry` 运行时计数；`wheat
 | 原初祭坛 | `primordial_altar` | 候潮后由潮心祭坛置换；右键可复读候潮章 |
 | 鲸骨块 | `whale_bone_block` | 鲸骨冢结构生成（月白肋纹建材，镐类可采集） |
 
+## 流体：流动等级与相遇规则（Alpha Build 26）
+
+水与岩浆会**真实流动**（`src/core/FluidSim.js`）。源方块（`water` / `lava`）等级恒 0 且永不衰减；流动体是独立方块 id——`water_flow_1..7`（1 最强，紧邻源）与 `lava_flow_1..3`，等级随方块 id 直接进存档与联机，零迁移。
+
+| 规则 | 行为 |
+|---|---|
+| 触发 | 只在流体或其邻居被**放置/破坏/爆炸/活塞扰动**时扩散——**静态海洋/岩浆海永不自发流动**（原版同款策略） |
+| 扩散节奏 | 水每 250ms 一步，岩浆每 500ms 一步（更粘滞）；下落**满强**（等级 1），水平扩散逐级 **+1 衰减** |
+| 消退与升级 | 切断源头后流动体逐级波状消退，超上限变空气；供给变强（如上游来水）则**直接升级** |
+| 相遇固化 | 水 × 岩浆**源** → **黑曜石**；水 × **流动**岩浆 → **圆石**；**流动岩浆**流向水 → **石头**（原版三条） |
+| 桶 | 空桶**只能舀流体源**，流动中的流体不可舀；倒出则生成源方块 |
+| 发光 | 流动岩浆保持光照 15 |
+| 观感 | 水面高度按等级渲染（源 8/9 高，下落柱满高），不同高的相邻流体画出台阶侧壁（原版式部分水位） |
+
+联机时流体由 **host/单机权威模拟**，客户端不跑模拟、靠 host 的批量方块广播收敛（见 [联机协议](Network-Protocol) 的 `block_set_batch`）。
+
+## 门、活板门与床的形制（Alpha Build 27）
+
+门/活板门/床从"一整块"升级为**真实形制**，状态（半格/朝向/开合）用独立方块 id 家族表达（`src/core/blockShape.js`；旧存档与联机协议零迁移，旧单格门加载时自动补齐上半）：
+
+| 形制 | 规格 | 行为 |
+|---|---|---|
+| 门 | 2 格高双格薄板，厚 **3/16** 贴边；4 朝向 + 开合 | 右键开关（**铁门仅红石**）；关门挡人、开门可过；开门朝向绕固定铰链转 90°；放置时朝向贴玩家所站边，**破坏任一半连动另一半**，掉落整个门的材料 |
+| 活板门 | 关 = 格底水平板；开 = 竖板贴边（4 朝向） | 右键开关；红石同样驱动 |
+| 床 | 头尾双格、高 **9/16** 半高（枕头/毯子纹理），可像台阶一样走上 | 按朝向放置；睡眠玩法见 [生存机制](Survival-Mechanics) |
+
+门与活板门面板**不可 auto-jump 踏越**（原版语义，杜绝坡顶"爬门穿门"）；红石供电切换**整扇门**状态（见 [Redstone](Redstone)）。
+
 ## 挖掘掉落等级门控（minTier）
 
 门控判定收口在 `Game._blockDropName`：方块 `def.minTier > 0` 时，需手持**类型匹配**的工具（`held.tool === def.tool`）且 `held.tier ≥ minTier` 才掉落。**徒手/低级工具仍能挖碎方块，只是不掉落**（单机不进背包、联机不发 `drop_spawn`）。挖掘速度不受门控影响（速度只看工具类型匹配，另见 [Tools-Farming](Tools-Farming)）。
@@ -175,4 +203,4 @@ CubeWorld 共注册 **143 种方块**（`BlockRegistry` 运行时计数；`wheat
 - **名称异构双注册**：方块 `redstone_torch` ↔ 物品 `redstone_torch_item`（红石火把）；物品 `bone_meal` 与 `bone_meal_item` 两个名字同为"骨粉"（历史遗留，使用交互两个名字都接受——注意 `bone_meal` 并非方块）。
 - 创造物品栏**方块优先、同名只显示一次**：`InventoryScreen.renderCreative` 先列方块（跳过 `air`），再用 `Set` 过滤同名物品（见 `src/ui/InventoryScreen.js`）。
 
-> 素材来源：src/blocks/BlockDefs.js、src/items/ItemDefs.js（源码枚举）、docs/agent-notes/survival-items.md、docs/worldview.md（叙事归属）、GitHub Releases alpha-build-14 ~ alpha-build-19
+> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js（源码枚举与实测计数）、docs/agent-notes/survival-items.md、fluid-sim.md、docs/worldview.md（叙事归属）、GitHub Releases alpha-build-14 ~ alpha-build-27

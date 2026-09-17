@@ -45,6 +45,8 @@
 
 **CW-1 区块边界水体直线分界（Build 24 根治，自初始 commit 前遗留）**：症状是相邻区块的水面交界处出现一条直线分界。三层根因逐层修复——① 未加载邻居被当空气，多画边界剖面；② 邻居就绪后两侧光照价差已不存在，网格永不重建；③ 邻居数据到位触发的重建请求被 worker 在途状态吞掉。修复后初载与远距传送均行为级验证逐顶点收敛（断言入 `build24-fixes.mjs`）。
 
+**流体部分水位与通用 AABB 盒（Build 26/27）**：流体顶点按**流动等级高度**渲染（源 8/9 高、下落柱满高），`_mergeWaterTops` 按 (y, 高度) 分层贪心合并，同型流体顶/底面恒剔内面、侧面仅同高剔（不同高画出台阶侧壁）；岩浆部分高度与 light mesh 对齐。`ChunkMesh.addBox` 是通用 AABB 盒渲染器（盒空间坐标即 UV 比例切条，贴边内缩防 z-fighting），门板 3/16 贴边与床面 9/16 都走它，为未来楼梯/台阶留口；worker 与主线程共用 `_collectData` 自动生效。
+
 ## SVGTextures 程序化贴图
 
 所有材质必须程序化绘制，无外部图片资源：`src/render/SVGTextures.js` 走 SVG 字符串 → Canvas → THREE.Texture 管线，16×16 像素风。
@@ -53,7 +55,7 @@
 |---|---|
 | 方块材质 | `src/blocks/BlockDefs.js`：`makeTex/setPx/fillRect/rgb/hash2` 像素画工具 + 三色噪声 `noiseTex`（基色为主 + 暗/亮碎点 + 抖动）+ 2×2 斑驳 `blotchTex`；结构化图案按原版配色校准（圆石错缝、石砖受光边、木板端缝、原木年轮等） |
 | 物品图标 | `src/items/ItemDefs.js`：`art()` 助手（对角柄/撒点等）+ `P` 调色板 [亮,基,暗] 三色纪律；撒点必须用确定性 `rng(seed)`，勿回退 Math.random（破坏确定性生成约定） |
-| 规模 | 143 种方块 / 140 种物品注册（纹理键 148，多面方块按 top/side/bottom 拆分） |
+| 规模 | 197 种方块 / 140 种物品注册（纹理键 148，多面方块按 top/side/bottom 拆分；状态家族共用纹理） |
 | 兼容面 | 注册名 / textures key / SVG 管线是存档与合成兼容面，不得改动（`redstone_block` 双注册已清理） |
 | 平铺约束 | 水体波纹用 `sin(x*π/8 + y*π/4)`（16 的整数分频周期）保证 RepeatWrapping 无缝，勿改非周期函数 |
 

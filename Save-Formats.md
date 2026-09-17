@@ -96,6 +96,7 @@ serialize() {
 | 纹章佩戴 | 进存档 `emblemWorn`（与 `finaleDone` 联合校验） | 同上 | 佩戴效果见 [Worldview](Worldview) |
 | 玩家皮肤 / 模型档 | localStorage `project-mc-skin-v1`（全局，不按存档） | `skin_set` 服务器内存账本（退房即删、重连重发，不进快照） | 上传 / 用户名拉取 / 默认三来源 |
 | LAN 主机 IP | localStorage `project-mc-lan-host`（全局） | — | 主界面 LAN 状态组件持久化（Build 23） |
+| 流体流动等级 / 门床开合朝向 | 随方块修改增量自然进存档（状态 = 独立方块 id，零迁移） | 同左（联机账本同格式） | Build 26/27 状态家族；旧存档单格门加载时自动补齐上半（幂等迁移） |
 
 ## 改动注意
 

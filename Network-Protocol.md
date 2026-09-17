@@ -5,7 +5,7 @@
 ## 传输与消息封装
 
 - 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
-- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 45 个常量）。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 47 个常量）。
 - 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
 - `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
 
@@ -25,6 +25,8 @@
 | `world_reset` | 无 | 重建当前房间世界（仅 host/op 采纳，`/rebuild`） |
 | `switch_dimension` | `dim, pos?`（`pos={x,z,portal}` 传送门落点，服务器不解释语义、原样回传本人） | 玩家穿过传送门请求换维度 |
 | `block_set` | `x, y, z, id`（`id=0` 表示清除；范围 0–65535，坐标经 `safeInt` 清洗） | 本地挖掘/放置/爆炸产物上报 |
+| `block_set_batch` | `changes`（方块改动数组，250ms 窗口内覆盖式合并） | Build 26 流体批量通道：host 权威流体模拟的连续改动批量上报，限速**按消息计不按格数** |
+| `block_change_batch` | 同 `block_set_batch` 载荷（服务器合并后转发） | `block_set_batch` 的 S2C 广播，各端应用后与 host 收敛 |
 | `container_set` | `x, y, z, items`（27 槽整箱数组） | 关闭箱子界面时整箱落账本 |
 | `drop_spawn` | `x, y, z, name, count, data?`（`data` 为潜影盒内容，27 槽）+ `vx,vy,vz?` 可选初速（Q 丢弃沿视线抛出用，向后兼容） | 方块掉落/玩家丢弃物品上报 |
 | `drop_taken` | `id` | 拾取掉落物请求 |
@@ -175,4 +177,4 @@
 
 > 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
-> 素材来源：project-mc/server/protocol.js（45 常量实测）、project-mc/server/room.js、project-mc/server/index.mjs、project-mc/server/ratelimit.js、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21（新消息）
+> 素材来源：project-mc/server/protocol.js（47 常量实测）、project-mc/server/room.js、project-mc/server/index.mjs、project-mc/server/ratelimit.js、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26（新消息）
