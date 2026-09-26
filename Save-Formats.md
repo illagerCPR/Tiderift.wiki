@@ -15,7 +15,7 @@
 ## 单机存档（`src/core/SaveSystem.js`）
 
 - localStorage 多槽位，key 前缀 `project-mc-save-`，`MAX_SAVE_SLOTS = 6`，`SAVE_VERSION = 2`。
-- **改名不改前缀（兼容面纪律）**：仓库已改名 CubeWorld（原 Web-MC），但 localStorage 存档前缀 `project-mc-save-` **特意不改**——改名会孤立所有浏览器现有存档。
+- **改名不改前缀（兼容面纪律）**：项目历经 Web-MC → CubeWorld → **Tiderift**（Beta Build 29 起）数次改名，但 localStorage 存档前缀 `project-mc-save-` **特意不改**——改名会孤立所有浏览器现有存档；同理 `cubeworld-settings`（设置）、`project-mc-skin-v1`（皮肤）、`project-mc-lan-host`（LAN 主机）等键一律保留旧名，属**兼容面**，勿"顺手"重命名。
 - 旧版单存档 key `project-mc-save`（无槽位）在 `listSaves()` 时自动迁移到槽位 1。
 
 ### 存档 data 字段（V2）
@@ -96,7 +96,7 @@ serialize() {
 | 纹章佩戴 | 进存档 `emblemWorn`（与 `finaleDone` 联合校验） | 同上 | 佩戴效果见 [Worldview](Worldview) |
 | 玩家皮肤 / 模型档 | localStorage `project-mc-skin-v1`（全局，不按存档） | `skin_set` 服务器内存账本（退房即删、重连重发，不进快照） | 上传 / 用户名拉取 / 默认三来源 |
 | LAN 主机 IP | localStorage `project-mc-lan-host`（全局） | — | 主界面 LAN 状态组件持久化（Build 23） |
-| 流体流动等级 / 门床开合朝向 | 随方块修改增量自然进存档（状态 = 独立方块 id，零迁移） | 同左（联机账本同格式） | Build 26/27 状态家族；旧存档单格门加载时自动补齐上半（幂等迁移） |
+| 流体流动等级 / 方块状态家族 | 随方块修改增量自然进存档（状态 = 独立方块 id，零迁移） | 同左（联机账本同格式） | Build 26–28 状态家族：流体等级、门/床/活板门朝向开合、箱子/熔炉/头颅朝向与炉火态、红石灯亮灭；旧存档单格门加载时自动补齐上半（幂等迁移）。注意 `poweredBlocks` 不持久化——重载后红石灯保持落盘时的态，直到附近红石有更新 |
 
 ## 改动注意
 

@@ -1,7 +1,7 @@
-# CubeWorld Wiki 编撰计划
+# Tiderift Wiki 编撰计划
 
 > 本计划由项目现状调研拟定，随编撰进展滚动更新。
-> 仓库：`illagerCPR/CubeWorld`（本地工作副本 `~/projects/project-mc/`）· 本 Wiki 仓库：`CubeWorld.wiki`
+> 仓库：`illagerCPR/Tiderift`（本地工作副本 `~/projects/project-mc/`）· 本 Wiki 仓库：`Tiderift.wiki`
 
 ## 1. 定位与读者
 
@@ -119,6 +119,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | **批次 7 · Build 8–23 增量更新**（已完成，素材截止 `alpha-build-23` / commit `e2378c3`） | 15 版增量：新增**世界观**页（一潮三分叙事，一页双段），Changelog 补 15 版，修订 Mobs / Structures / Nether / The-End / Dimensions-Portals / World-Generation / Villages-Villagers / Blocks / Items / Controls / Game-Modes / Inventory-Crafting / Commands-Panel / Interface-Language / Multiplayer-Guide / Network-Protocol / Server-Internals / Server-Hosting / Admin-Panel / Testing-Guide / Save-Formats / Rendering-Pipeline / Lighting-Engine / Entity-AI / FAQ / Known-Pitfalls / Home 与导航 | 1 新页 + 25 页修订 | Release 说明与源码对账（方块 143 / 物品 140 / 生物 23 / 语言 11 / en 407 键 / names 301 行）；碑文章节 9+4+3+2（另有候潮/归云 2 章）；三件套扫描零残留 |
 | **批次 8 · Build 24–25 增量更新**（已完成，素材截止 `alpha-build-25` / commit `75b2c42`） | 2 版增量：Changelog 补 2 版；**Multiplayer-Guide 详写皮肤获取与网络过程**（候选回退链 / `/api/skin/` 代理三跳 / 5 分钟缓存 / skin-fetch 日志 / `skin_set` 上报-校验-账本-广播-回放）+ Build 24 LAN 默认服务器设置（联机页地址输入框移除）；修订 Testing-Guide（32→34 套件）/ Interface-Language（407→411 键）/ Lighting-Engine（默认完整档）/ Villages-Villagers / Structures / Blocks（西瓜不再世界生成）/ Rendering-Pipeline（CW-1 根治 + 全景单机位）/ Known-Pitfalls（+4 条）/ FAQ / Home | 10 页修订 | Release 说明与源码对账（en 411 键 / 协议 45 常量不变 / 方块 143 / 物品 140 / build25-fixes 36 断言实跑绿）；旧版本号与旧行为表述零残留；无红链 |
 | **批次 9 · Build 26–27 增量更新**（已完成，素材截止 `alpha-build-27` / commit `60f58e6`） | 2 版增量：Changelog 补 2 版；Blocks 新增**流体**与**门床形制**两节（143→197 种：流体等级 10 + 门 32/活板门 8/床 8 状态家族）；修订 Tools-Farming（桶仅舀源/删"静态水体"旧行）/ Items / Redstone（铁门仅红石/整扇切换）/ Survival-Mechanics（入睡条件/黑屏/异维度爆炸）/ Multiplayer-Guide + Network-Protocol（`block_set_batch` 双消息 45→47）/ Testing-Guide（34→36 全注册）/ Save-Formats / Rendering-Pipeline（部分水位/addBox）/ Known-Pitfalls（+5 条）/ FAQ（+2 问答）/ Interface-Language（411→414 键）/ Villages-Villagers / Home | 15 页修订 | Release 说明与源码对账（方块 197 / en 414 键 / 协议 47 常量 / 物品 140 / build26-fluid 88 + build27-doors-beds 113 断言实跑绿）；"水体静态/供电删门"等旧行为表述零残留；无红链 |
+| **批次 10 · 更名 Tiderift + Build 28–29 增量更新**（已完成，素材截止 `beta-build-29` / commit `5294f20`） | **全站更名**（CubeWorld → Tiderift / 裂潮，仓库与 CI 命令路径改 `illagerCPR/Tiderift`，Changelog 保留 Build 1–28 历史版本名并加改名说明，本地 wiki 目录与远端同步改名）；Changelog 补 2 版；Blocks 新增**定向面纹理与功能方块状态家族**节（197→211：箱子 4/熔炉 8/头颅 4/红石灯 2）+ 耕地/箱子/熔炉/头颅/红石灯行；Inventory-Crafting（创造栏过滤技术方块 85 项、口径 262 项、等轴图标）；Rendering-Pipeline（faceTex 定向面 + BlockIcon 等轴三面节）；Redstone（灯两态）/ Mobs（头颅四朝向召唤）/ Save-Formats（家族零迁移 + 改名不改前缀）/ Testing-Guide（36→38 套件）/ Known-Pitfalls（+8 条）/ FAQ（改名问答）/ Dev-Workflow（Beta 版号规则与发布命令）/ Credits / Home | 16 页修订 | Release 说明与源码对账（方块 211 / en 414 键 / 协议 47 常量 / 物品 140 / build28 251 + build29 405 断言实跑绿 / 创造栏 262 项·等轴 108）；全站无旧项目名残留（仅保留源文档历史小节引用）；无红链 |
 
 预估总工作量：6-7 个编撰日；批次 4 占一半，可再按 E 板块页拆成 4a（架构/协议/服务器）与 4b（引擎细节/测试/工作流）两批。
 
@@ -141,11 +142,11 @@ gollum 6.1.0 已安装（用户级 gem），用仓库根目录的 `preview.sh` �
 ./preview.sh stop      # pidfile 精确停止（不用 pkill）
 ./preview.sh status    # 查看状态
 # 或手动启动（gollum 不在系统 PATH 时先 export PATH="$HOME/.local/share/gem/ruby/3.3.0/bin:$PATH"）
-# gollum --port 4567 /path/to/CubeWorld.wiki
+# gollum --port 4567 /path/to/Tiderift.wiki
 ```
 
 - gollum 从 **git HEAD** 读取页面：文件系统上新增/修改的草稿需 commit 后才会出现在预览（gollum 网页端编辑则自动 commit）。
-- 推送到 GitHub 后访问 https://github.com/illagerCPR/CubeWorld/wiki 对比双端渲染。
+- 推送到 GitHub 后访问 https://github.com/illagerCPR/Tiderift/wiki 对比双端渲染。
 
 ## 7. 风险与注意事项
 

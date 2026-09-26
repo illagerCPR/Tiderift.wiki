@@ -1,9 +1,11 @@
 # 版本历史
 
-版本号采用 **Alpha Build X** 规则：每次功能交付完成（批次 push + CI 绿）BUILD 递增 1，`src/version.js` 是版本常量唯一来源，主界面与游戏内左下角常驻显示。发布纪律详见[开发工作流](Dev-Workflow)。
+版本号连续递增，**Build 数不因改名重置**：Build 1–28 以旧名发布为 **CubeWorld Alpha Build X**（tag `alpha-build-X`），**Build 29 起项目定名 Tiderift（中文名「裂潮」）并转入 Beta**，版本标签为 **Tiderift Beta Build X**（tag `beta-build-X`）。每次功能交付完成（批次 push + CI 绿）BUILD 递增 1，`src/version.js` 是版本常量唯一来源，主界面与游戏内左下角常驻显示。发布纪律详见[开发工作流](Dev-Workflow)。
 
 | 版本 | 发布日期 | tag | 主题 |
 |---|---|---|---|
+| Tiderift Beta Build 29 | 2026-09-25 | `beta-build-29` | 更名 Tiderift（裂潮）+ 创造栏技术方块过滤 + 方块图标等轴三面化 |
+| CubeWorld Alpha Build 28 | 2026-09-25 | `alpha-build-28` | 方块材质批次(定向面纹理 / 功能方块状态家族 / 多面纠偏) |
 | CubeWorld Alpha Build 27 | 2026-09-17 | `alpha-build-27` | 方块形制批次(门/活板门/床状态家族 / 睡眠体验) |
 | CubeWorld Alpha Build 26 | 2026-09-17 | `alpha-build-26` | 流体模拟两阶段(可流动水/岩浆 / 原版式部分水位) |
 | CubeWorld Alpha Build 25 | 2026-09-16 | `alpha-build-25` | 村庄与全景批次(农田原版化 / 树让位结构 / 全景单机位重烘) |
@@ -31,6 +33,21 @@
 | CubeWorld Alpha Build 3 | 2026-09-13 | `alpha-build-3` | 信标 + 玩家 buff 系统（Idea-2D-③） |
 | CubeWorld Alpha Build 2 | 2026-09-13 | `alpha-build-2` | 凋灵 Boss（Idea-2D-②） |
 | CubeWorld Alpha Build 1 | 2026-09-13 | `alpha-build-1` | 确立版本号规则，首次正式发布 |
+
+## Tiderift Beta Build 29 —— 更名与图标批次
+
+- **更名落地**：游戏内显示名与版本标签改为 `Tiderift Beta Build X`（Build 数跨前缀连续）、主菜单新 logo、页面标题/favicon、README 徽章与仓库 URL、服务器管理面板标题；GitHub 仓库同步更名为 `illagerCPR/Tiderift`（旧链接自动重定向）——**localStorage 存档前缀与本地目录名不动**（兼容面纪律）
+- **创造模式物品栏移除技术性方块**：流体与流动等级、状态家族变体（门/床/活板门/箱子/熔炉/头颅/红石灯朝向与点燃态）、活塞头、传送门与嵌眼框架、天域气流、小麦生长阶段不再出现在创造栏（水/岩浆仍可经桶获取）；类 JEI 配方面板保持全量可查
+- **方块物品栏图标类原版化**：方块图标从单面贴图升级为 top/front/side **三面等轴立体渲染**（面亮度 1.0/0.8/0.6，`src/render/BlockIcon.js` 统一入口），箱子锁扣、熔炉炉口等正面在图标上可见；cross/传送门/门/床等非立方方块保持原版式平铺 sprite；创造栏、快捷栏、容器界面、JEI、远端头顶快捷栏全部同步
+- 新增 `tests/build29-rename-icons.mjs` 405 断言；`build28` 图标链绊线更新至 251 断言
+
+## CubeWorld Alpha Build 28 —— 方块材质批次
+
+- **定向面纹理系统**：`textures.front` + `facing → faceTex`（四水平面各取纹理键），`ChunkMesh` 逐面取纹（cube + `addBox` 双路径）——箱子正面锁扣、熔炉炉口、凋零头颅五官**只出现在朝向面**，放置时正面朝玩家
+- **功能方块状态家族**（尾部追加，既有方块 ID 零漂移）：箱子 4 朝向 / 熔炉 4 朝向 × 未点燃·点燃（点燃态 `light 13` 走亮块管线）/ 凋零头颅 4 朝向 / 红石灯 未充能（此前恒亮）·充能（`light 15`）
+- **多面纠偏**：耕地（顶犁沟/侧泥土）、仙人掌、西瓜、音符盒、信标（顶四芒星/侧玻璃带）、潜影盒、活塞头、砂岩、红砂岩、石英 顶面与侧面分离；物品栏/快捷栏图标统一取最具辨识度的面
+- **修复**：凋灵 T 型召唤在非朝北头颅下静默失效（`placed === SKULL` 判层漏判）；熔炉空手可整块挖走（工具门控顺序）
+- 新增 `tests/build28-block-textures.mjs` 251 断言（ID 零漂移钉值 / 逐面纹理解析 / 六面 UV 实测 / SVG 可渲染性）
 
 ## CubeWorld Alpha Build 27 —— 方块形制批次
 
@@ -223,4 +240,4 @@
 - `src/version.js` 作为版本常量唯一来源（BUILD / VERSION_LABEL），主界面与游戏内左下角常驻显示
 - 版本号与发布规则写入项目 AGENTS.md
 
-> 素材来源：GitHub Releases（illagerCPR/CubeWorld，tag alpha-build-1 ~ alpha-build-27 发布说明）、project-mc/src/version.js
+> 素材来源：GitHub Releases（illagerCPR/Tiderift，tag alpha-build-1 ~ 28 与 beta-build-29 发布说明）、project-mc/src/version.js

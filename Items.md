@@ -1,6 +1,6 @@
 # 物品图鉴
 
-CubeWorld 共注册 **140 种物品**（`ItemRegistry` 运行时计数，含 `lever`、`stone_button`、`wither_skeleton_skull` 三种与方块同名的双注册物品；其中 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事物品」）。README 中"85 个物品图标"为旧口径——源码内联 SVG 图标实际 140 个（每个注册物品 1 张），两者冲突时以源码注册数为准。
+Tiderift 共注册 **140 种物品**（`ItemRegistry` 运行时计数，含 `lever`、`stone_button`、`wither_skeleton_skull` 三种与方块同名的双注册物品；其中 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事物品」）。README 中"85 个物品图标"为旧口径——源码内联 SVG 图标实际 140 个（每个注册物品 1 张），两者冲突时以源码注册数为准。
 
 物品定义在 `src/items/ItemDefs.js`（`reg(name, def, svg)` 白名单注册，关键字段 `stack`/`food`/`tool`/`tier`/`damage`/`armorSlot`/`armorPoints`）。物品获取途径汇总：合成（[Inventory-Crafting](Inventory-Crafting)）、熔炼、挖掘/击杀掉落、结构战利品箱（确定性生成，见 [World-Generation](World-Generation)）、村民交易（绿宝石体系，见 [Villages-Villagers](Villages-Villagers)）。
 

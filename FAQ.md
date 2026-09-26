@@ -4,6 +4,9 @@
 
 ## 安装与启动
 
+**Q：CubeWorld / Project-MC 和 Tiderift 是什么关系？**
+同一个项目。它先后叫过 Project-MC / Web-MC / CubeWorld，**Beta Build 29 起定名 Tiderift（中文名「裂潮」）**并转入 Beta——Build 号从 1 连续递增、不因改名重置（Build 1–28 的版本名仍写作 `CubeWorld Alpha Build X`）。GitHub 仓库也已更名 `illagerCPR/Tiderift`，旧链接自动重定向；**存档与设置不受影响**（localStorage 键名特意保留旧前缀，见[存档格式](Save-Formats)）。版号规则详见[开发工作流](Dev-Workflow)。
+
 **Q：需要什么环境？**
 Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[快速开始](Quick-Start)。
 

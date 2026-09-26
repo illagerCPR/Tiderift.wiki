@@ -1,6 +1,6 @@
 # 界面与多语言
 
-CubeWorld 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，Build 6 / 7 / 9 陆续扩展）：全部界面文本与方块 / 物品 / 怪物名称均已本地化，语言选择**即选即存**，重启游戏后保持。
+Tiderift 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，Build 6 / 7 / 9 陆续扩展）：全部界面文本与方块 / 物品 / 怪物名称均已本地化，语言选择**即选即存**，重启游戏后保持。
 
 ## 切换语言
 
@@ -49,4 +49,4 @@ CubeWorld 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，
 - [方块图鉴](Blocks) / [物品图鉴](Items) / [生物图鉴](Mobs) —— 名称已按语言切换
 - [踩坑备忘集](Known-Pitfalls) —— i18n 批次踩坑
 
-> 素材来源：GitHub Releases（illagerCPR/CubeWorld，alpha-build-5 / 6 / 7 / 9 / 13 发布说明）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 / 9 / 13 批次备忘）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）
+> 素材来源：GitHub Releases（illagerCPR/Tiderift，alpha-build-5 / 6 / 7 / 9 / 13 发布说明）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 / 9 / 13 批次备忘）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）

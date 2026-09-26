@@ -1,6 +1,6 @@
 # 音频引擎
 
-CubeWorld 没有任何音频文件：全部音效、怪物语音、风声与 BGM 由 `src/audio/AudioEngine.js` 用 WebAudio 实时合成（零资产，延续 [渲染管线](Rendering-Pipeline) 的"SVG 程序化纹理"思路）。模块级单例 `audio`（`export const audio = new AudioEngine()`），`main.js` 与各系统直接 import 使用；挖矿的敲击、脚步的材质变化、夜晚怪物的低吼都由这一处驱动。
+Tiderift 没有任何音频文件：全部音效、怪物语音、风声与 BGM 由 `src/audio/AudioEngine.js` 用 WebAudio 实时合成（零资产，延续 [渲染管线](Rendering-Pipeline) 的"SVG 程序化纹理"思路）。模块级单例 `audio`（`export const audio = new AudioEngine()`），`main.js` 与各系统直接 import 使用；挖矿的敲击、脚步的材质变化、夜晚怪物的低吼都由这一处驱动。
 
 ## 架构总览
 

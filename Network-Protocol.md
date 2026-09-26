@@ -1,6 +1,6 @@
 # 网络协议
 
-本文面向贡献开发者，描述 CubeWorld 局域网联机的通信协议：传输方式、全部消息类型、账本同步模型与限速/心跳机制。玩家侧的联机使用说明见 [Multiplayer-Guide](Multiplayer-Guide)，架设服务器的步骤见 [Server-Hosting](Server-Hosting)，服务器内部实现见 [Server-Internals](Server-Internals)。
+本文面向贡献开发者，描述 Tiderift 局域网联机的通信协议：传输方式、全部消息类型、账本同步模型与限速/心跳机制。玩家侧的联机使用说明见 [Multiplayer-Guide](Multiplayer-Guide)，架设服务器的步骤见 [Server-Hosting](Server-Hosting)，服务器内部实现见 [Server-Internals](Server-Internals)。
 
 ## 传输与消息封装
 

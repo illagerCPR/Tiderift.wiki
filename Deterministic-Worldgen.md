@@ -1,6 +1,6 @@
 # 确定性世界生成
 
-确定性是 CubeWorld 联机模型的根基：各客户端只凭 `seed` 本地生成完全一致的世界，地形零协议传输，存档只记修改增量。本页描述确定性的铁律、种子派生全景、兼容面纪律与验证方式。玩法层面见 [World-Generation](World-Generation)、[Structures](Structures)、[Caves](Caves)。
+确定性是 Tiderift 联机模型的根基：各客户端只凭 `seed` 本地生成完全一致的世界，地形零协议传输，存档只记修改增量。本页描述确定性的铁律、种子派生全景、兼容面纪律与验证方式。玩法层面见 [World-Generation](World-Generation)、[Structures](Structures)、[Caves](Caves)。
 
 ## 确定性铁律
 

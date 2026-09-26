@@ -54,10 +54,26 @@
 | 项 | 说明 |
 |---|---|
 | 方块材质 | `src/blocks/BlockDefs.js`：`makeTex/setPx/fillRect/rgb/hash2` 像素画工具 + 三色噪声 `noiseTex`（基色为主 + 暗/亮碎点 + 抖动）+ 2×2 斑驳 `blotchTex`；结构化图案按原版配色校准（圆石错缝、石砖受光边、木板端缝、原木年轮等） |
+| 定向面 | 方块可声明 `textures.front` + `facing` → **`faceTex = {n,s,e,w}`**（正面 = front，其余 = side）；`ChunkMesh` 的 `faceTexName(def, face)` 统一取纹理键（cube 主路径与 `addBox` 形制路径共用）。箱子锁扣、熔炉炉口、头颅五官只出现在朝向面（Build 28） |
 | 物品图标 | `src/items/ItemDefs.js`：`art()` 助手（对角柄/撒点等）+ `P` 调色板 [亮,基,暗] 三色纪律；撒点必须用确定性 `rng(seed)`，勿回退 Math.random（破坏确定性生成约定） |
-| 规模 | 197 种方块 / 140 种物品注册（纹理键 148，多面方块按 top/side/bottom 拆分；状态家族共用纹理） |
-| 兼容面 | 注册名 / textures key / SVG 管线是存档与合成兼容面，不得改动（`redstone_block` 双注册已清理） |
+| 规模 | 211 种方块 / 140 种物品注册（纹理键 148，多面方块按 top/side/bottom 拆分；状态家族共用纹理） |
+| 兼容面 | 注册名 / textures key / SVG 管线是存档与合成兼容面，不得改动（`redstone_block` 双注册已清理）；**方块数字 id = 注册顺序**，新变体一律追加到 `BlockDefs.js` 文件末尾（见 [踩坑备忘集](Known-Pitfalls)） |
 | 平铺约束 | 水体波纹用 `sin(x*π/8 + y*π/4)`（16 的整数分频周期）保证 RepeatWrapping 无缝，勿改非周期函数 |
+
+## 方块图标：等轴三面渲染（Beta Build 29）
+
+`src/render/BlockIcon.js` 是**方块图标统一入口**：`drawIconInto(ctx, size, name, resolveItemSvg, isStale)` 三级解析——物品 SVG 平铺 → 满格立方方块等轴三面（`getBlockIcon`）→ 其余方块单面平铺兜底（`getFlatBlockSvg`）。**新 UI 一律调用它，禁止自绘方块图标链**。
+
+| 项 | 说明 |
+|---|---|
+| 等轴几何 | 32px 设计基准：菱形上顶点 (16,2) / 左 (2,10) / 右 (30,10) / 前 (16,18)，侧棱高 14；三组矩阵按 16px 源图归一（0.875 = 14/16），`setTransform` 后直接 `drawImage`，**用完必须复位** `setTransform(1,0,0,1,0,0)` |
+| 面亮度 | 原版同款 top **1.0** / 左面 front **0.8** / 右面 side **0.6**——箱子锁扣、熔炉炉口出现在左面且比顶面暗一档 |
+| 压暗两步 | `multiply` + `destination-in` 缺一不可：只 multiply 会把透明像素填成灰块（火把/玻璃类贴图糊成方片），`destination-in` 用原图抠回 alpha |
+| 形制判定 | `isIsoBlock(def)`（`ItemCategories.js` 纯函数）：`renderType === 'cube'` 且无 `shape` 且非流体才等轴；cross/portal/flat、门/床/活板门（带 shape）→ 平铺 sprite |
+| 缓存 | 图标 canvas 按 `` `${name}@${size}` `` 存 **Promise**（并发首绘只建一次）；变暗贴图 `WeakMap<Image, Map<level, canvas>>`，二次绘制全同步 |
+| 调用站 | Hotbar / InventoryScreen / ChestScreen / FurnaceScreen / TradeScreen / RecipeViewer / RemoteHotbarSprite **7 站统一委托**；`isStale` 守卫延续防闪烁语义 |
+
+当前口径：创造栏 125 个方块中 **108 个等轴、17 个平铺**（流体被过滤，平铺的是 cross/portal/门床类形制方块）。
 
 ## ParticleSystem 粒子
 

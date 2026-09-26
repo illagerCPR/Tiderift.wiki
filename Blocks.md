@@ -1,6 +1,6 @@
 # 方块图鉴
 
-CubeWorld 共注册 **197 种方块**（`BlockRegistry` 运行时计数；含不可获取的 `air`）。其中一批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）；另有 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事方块」。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实际 148 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
+Tiderift 共注册 **211 种方块**（`BlockRegistry` 运行时计数；含不可获取的 `air`）。其中一大批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）、箱子 4 / 熔炉 8（4 朝向 × 点燃态）/ 凋零头颅 4 / 红石灯 2（未充能·充能）（Build 28）；另有 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事方块」。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实际 148 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
 
 全部方块由程序化 16×16 SVG 像素画生成（`src/blocks/BlockDefs.js` 内联，无外部图片）。挖掘速度、掉落门控与合成用途详见 [Survival-Mechanics](Survival-Mechanics)、[Tools-Farming](Tools-Farming)、[Inventory-Crafting](Inventory-Crafting)；红石系方块的信号规则见 [Redstone](Redstone)。
 
@@ -75,14 +75,14 @@ CubeWorld 共注册 **197 种方块**（`BlockRegistry` 运行时计数；含不
 | 方块 | name | 获取 / 来源与用途 |
 | --- | --- | --- |
 | 工作台 | `crafting_table` | 3×3 合成入口（背包仅 2×2），见 [Inventory-Crafting](Inventory-Crafting) |
-| 熔炉 | `furnace` | 8 圆石合成（minTier 1）；燃料+熔炼 |
-| 箱子 | `chest` | 8 木板合成；27 格存储，内容确定性生成见战利品表 |
+| 熔炉 | `furnace` | 8 圆石合成（minTier 1）；燃料+熔炼。**4 朝向 × 未点燃/点燃**状态家族（Build 28）：点燃时炉口出火光并真正发光（`light 13`），朝向不变 |
+| 箱子 | `chest` | 8 木板合成；27 格存储，内容确定性生成见战利品表。**4 朝向**状态家族（Build 28）：锁扣只出现在正面，放置时正面朝玩家 |
 | 潜影盒 | `shulker_box` | 潜影壳/箱子/潜影壳 竖排合成；27 格容器，**破坏时内容跟随盒体掉落** |
 | 白色床 | `white_bed` | 3 羊毛×3 木板合成；**头尾双格半高形制（9/16，可走上）**，按朝向放置（Build 27）；右键设重生点（单机）+ 夜间入睡（见 [生存机制](Survival-Mechanics)）；下界/末地/天域睡床爆炸 |
 | TNT | `tnt` | 5 火药 + 4 沙合成 |
 | 火把 | `torch` | 煤 + 木棍合成 ×4；光照 14，cross 渲染 |
 | 海晶灯 | `sea_lantern` | 结构战利品（瞭望塔等）；光照 15 |
-| 红石灯 | `redstone_lamp` | 信号点亮发光（光照 15） |
+| 红石灯 | `redstone_lamp` | **未充能不亮**（`light 0`，Build 28 修复此前恒亮）、充能点亮（`light 15`）两态；信号驱动 |
 | 红石火把 | `redstone_torch` | 红石 + 木棍合成；恒供信号源，光照 14 |
 | 红石粉 | `redstone_wire` | 信号传导线，cross 渲染 |
 | 红石块 | `redstone_block` | 9 红石合成；常开信号源 |
@@ -94,14 +94,14 @@ CubeWorld 共注册 **197 种方块**（`BlockRegistry` 运行时计数；含不
 | 音符盒 | `note_block` | 8 木板 + 红石合成 |
 | 橡木门 / 铁门 | `oak_door` / `iron_door` | 木板 / 铁锭合成；**2 格高双格门，4 朝向 + 开合状态**（Build 27 真实薄板形制 3/16 贴边）；右键开关木门，**铁门仅红石**；村庄房屋自动生成双格门 |
 | 橡木活板门 | `oak_trapdoor` | 6 木板合成；关=格底水平板，开=竖板贴边（4 朝向 + 开合状态，Build 27）；右键开关 |
-| 凋零骷髅头颅 | `wither_skeleton_skull` | 凋零骷髅掉落；与灵魂沙摆 T 型召唤凋灵（方块+物品双注册） |
+| 凋零骷髅头颅 | `wither_skeleton_skull` | 凋零骷髅掉落；与灵魂沙摆 T 型召唤凋灵（方块+物品双注册）。**4 朝向**状态家族（Build 28）：五官只出现在正面 |
 | 信标 | `beacon` | 3 玻璃 + 下界之星 + 5 黑曜石合成；金字塔基座激活给 buff，光照 15 |
 
 ## 作物与植物（20 种）
 
 | 方块 | name | 说明 |
 | --- | --- | --- |
-| 耕地 | `farmland` | 锄地对草方块/泥土使用获得；靠近水分层时作物生长更快 |
+| 耕地 | `farmland` | 锄地对草方块/泥土使用获得；靠近水分层时作物生长更快。**顶面犁沟、侧面回到泥土**（Build 28 多面纠偏，图标也显式取犁沟面） |
 | 小麦（8 阶段） | `wheat_crop_0` … `wheat_crop_7` | **8 个生长阶段各为独立方块 id**（阶段不依赖 id 连续，`src/core/crops.js` 惰性查表）；每 8s 一拍随机推进 1 段，湿润耕地概率 0.3→0.6；成熟收获 = 小麦×1 + 种子 1–3，未熟仅种子×1 |
 | 草丛 | `tall_grass` | 草原装饰，cross 渲染；**破坏 40% 掉小麦种子**（种子主来源） |
 | 睡莲 | `lily_pad` | 水面 flat 渲染装饰 |
@@ -182,6 +182,21 @@ CubeWorld 共注册 **197 种方块**（`BlockRegistry` 运行时计数；含不
 
 门与活板门面板**不可 auto-jump 踏越**（原版语义，杜绝坡顶"爬门穿门"）；红石供电切换**整扇门**状态（见 [Redstone](Redstone)）。
 
+## 定向面纹理与功能方块状态家族（Alpha Build 28）
+
+**定向面**：方块除了 `top/side/bottom`，还可以声明 `front`（正面纹理）。箱子锁扣、熔炉炉口、凋零头颅五官因此**只出现在朝向面**，四个侧面不再一模一样；放置时正面自动朝向玩家。物品栏与快捷栏图标取该方块**最具辨识度的面**（箱子看得见锁扣、耕地不是一块土）。等轴三面图标见 [渲染管线](Rendering-Pipeline)。
+
+**状态家族**（沿用门/床的模式，状态 = 独立方块 id，旧存档与联机账本零迁移）：
+
+| 方块 | 状态数 | 说明 |
+|---|---|---|
+| 箱子 | 4 | 四个朝向（朝北为 `chest` 本名） |
+| 熔炉 | 8 | 四个朝向 × 未点燃/点燃——点燃态 `furnace_lit*` 炉口出火光、`light 13` |
+| 凋零骷髅头颅 | 4 | 四个朝向；T 型召唤对任意朝向都识别 |
+| 红石灯 | 2 | 未充能 `redstone_lamp`（不亮）/ 充能 `redstone_lamp_lit`（`light 15`） |
+
+**多面纠偏**（顶面与侧面分离，六面不再同图）：耕地（顶犁沟/侧泥土）、仙人掌（顶放射棱/侧竖棱刺）、西瓜（顶瓜蒂同心纹/侧条纹）、音符盒（顶圆盘/侧木框）、信标（顶下界之星/侧黑曜石+玻璃带/底金角基座）、潜影盒（顶同心壳板/侧壳壁+扣饰/底素壳）、活塞头（顶木芯推板/侧活塞臂/底接缝）、砂岩 / 红砂岩 / 石英（顶平滑面/侧沉积层）。
+
 ## 挖掘掉落等级门控（minTier）
 
 门控判定收口在 `Game._blockDropName`：方块 `def.minTier > 0` 时，需手持**类型匹配**的工具（`held.tool === def.tool`）且 `held.tier ≥ minTier` 才掉落。**徒手/低级工具仍能挖碎方块，只是不掉落**（单机不进背包、联机不发 `drop_spawn`）。挖掘速度不受门控影响（速度只看工具类型匹配，另见 [Tools-Farming](Tools-Farming)）。
@@ -203,4 +218,4 @@ CubeWorld 共注册 **197 种方块**（`BlockRegistry` 运行时计数；含不
 - **名称异构双注册**：方块 `redstone_torch` ↔ 物品 `redstone_torch_item`（红石火把）；物品 `bone_meal` 与 `bone_meal_item` 两个名字同为"骨粉"（历史遗留，使用交互两个名字都接受——注意 `bone_meal` 并非方块）。
 - 创造物品栏**方块优先、同名只显示一次**：`InventoryScreen.renderCreative` 先列方块（跳过 `air`），再用 `Set` 过滤同名物品（见 `src/ui/InventoryScreen.js`）。
 
-> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js（源码枚举与实测计数）、docs/agent-notes/survival-items.md、fluid-sim.md、docs/worldview.md（叙事归属）、GitHub Releases alpha-build-14 ~ alpha-build-27
+> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js、src/core/ItemCategories.js（源码枚举与实测计数）、docs/agent-notes/survival-items.md、fluid-sim.md、rendering-lighting.md（B28 定向面备忘）、docs/worldview.md（叙事归属）、GitHub Releases alpha-build-14 ~ 28 / beta-build-29

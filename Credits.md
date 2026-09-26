@@ -2,9 +2,9 @@
 
 ## 项目
 
-**CubeWorld**（原 Project-MC / Web-MC）是开源的网页版 3D 体素沙盒游戏：基于 Vite 5 + Three.js 0.160 的纯前端体素游戏，支持单机存档与局域网联机（thin-host 架构）。
+**Tiderift**（中文名**裂潮**；原 Project-MC / Web-MC / CubeWorld）是开源的网页版 3D 体素沙盒游戏：基于 Vite 5 + Three.js 0.160 的纯前端体素游戏，支持单机存档与局域网联机（thin-host 架构）。
 
-- 仓库：<https://github.com/illagerCPR/CubeWorld>
+- 仓库：<https://github.com/illagerCPR/Tiderift>
 - 版本历史见[版本历史](Changelog)
 
 ## 技术栈
@@ -15,7 +15,7 @@
 | Three.js 0.160 | WebGL 渲染（体素网格 / 天空 / 粒子 / 后处理） |
 | Node + ws | 局域网房间服务器（thin-host 权威账本） |
 | Web Audio API | 程序化合成音效 / BGM / 怪物语音（零音频资产） |
-| 程序化 SVG 纹理 | 197 种方块与 140 种物品的贴图按原版像素风代码重绘（零贴图资产） |
+| 程序化 SVG 纹理 | 211 种方块与 140 种物品的贴图按原版像素风代码重绘（零贴图资产）；方块物品栏图标由 `BlockIcon.js` 等轴三面合成 |
 | Web Worker | 地形生成与网格构建多线程化 |
 
 ## 素材声明
@@ -29,4 +29,4 @@
 - 所有页面均标注素材来源（项目 README、设计文档、批次笔记与源码），如发现与最新代码不符，欢迎提 Issue 或 PR。
 - 本地预览：`./preview.sh` 后访问 <http://127.0.0.1:4567>（gollum）。
 
-> 素材来源：project-mc/README.md（开头与技术栈）、res/ 目录、CubeWorld.wiki/_Plan.md
+> 素材来源：project-mc/README.md（开头与技术栈）、res/ 目录、Tiderift.wiki/_Plan.md

@@ -18,7 +18,13 @@
 - **战利品表引用"幽灵物品"（箱子渲染空图标）** → 表条目引用了从未注册的物品（flint 曾如此）→ 物品先注册再进战利品表；排查箱子空图标先查注册表。（survival-items）
 - **创造物品栏出现两个相同槽位** → `lever` / `stone_button` 等既是方块又是物品，合并展示列表不去重 → 方块优先、同名物品跳过；新加"既是方块又是物品"的项目先查双注册。（ui-misc）
 - **作物阶段方块对不上号** → `wheat_crop_0..7` 每阶段是独立方块 id 且**不依赖 id 连续**，`src/core/crops.js` 惰性查表 `CROP_STAGE_IDS` → 增删作物 id 必须同步该表。（survival-items）
-- **旧存档读档炸掉** → 背包序列化已升 V2 对象形 `{slots, armor}`，deserialize 双形兼容 → 旧数组形分支**不能删**（全部旧存档靠它）。同理，BlockDefs 追加新方块一律加在文件**末尾**（追加位置防方块 ID 错位）。（survival-items / mobs-entities）
+- **旧存档读档炸掉 / 方块"变成别的东西"** → 背包序列化已升 V2 对象形 `{slots, armor}`，deserialize 双形兼容 → 旧数组形分支**不能删**（全部旧存档靠它）。同理，BlockDefs 追加新方块一律加在文件**末尾**（追加位置防方块 ID 错位）。（survival-items / mobs-entities）
+- **状态家族在文件中部展开 → 全表方块 ID 整体推移**（B27 门家族实锤：`note_block` 从 121 被推到 158，之后所有方块的数字 ID 变号，旧存档/联机账本里的方块全变别的东西）
+  → **B28 起的铁律：本名留原位、变体只追加到 `BlockDefs.js` 文件末尾**；`build28-block-textures.mjs` 有 ID 零漂移钉值断言（改注册顺序必炸）。（rendering-lighting）
+- **同一族纹理"变体 = 基础图 + 叠加"写崩启动** → `pixelSvg(px)` 返回的是 **SVG 字符串**，对字符串调 `setPx/fillRect` 抛 `Cannot assign to read only property`（B28 踩到 3 次）
+  → 必须拆两层：`xxxPx(seed) → 像素数组` + `xxxTex(seed) = pixelSvg(xxxPx(seed))`；漏了会让 `img.onerror` → 图集构建 reject → **游戏启动失败**（测试有全量 SVG 可渲染性断言）。（rendering-lighting）
+- **node 套件里 `ItemRegistry.getByName` 全空** → 套件只 `import ItemRegistry` 而没有副作用导入 `ItemDefs.js`（注册在模块顶层执行，与 worker 模块图同款陷阱，B29 再踩一次）
+  → 测试里必须补 `import '../src/items/ItemDefs.js'`（方块侧同理补 `BlockDefs.js`）。（rendering-lighting / ui-misc）
 - **worker 泄漏 / worker 挂了全卡死** → 新建型 worker 资源必须 `_disposeWorld()` 时 terminate/dispose（跨存档泄漏）；worker `.catch` 要置 `broken=true` 熔断并回退同步路径（headless 无 Worker 环境自动回退）
   → `World.ensureChunk` 保持同步语义，worker 化只新增 `requestChunk()` 供调用方显式回退；`_finalizeChunk` 的 applyModifications → initChunkLight → 作物扫描**顺序勿变**（LightEngine 邻居导入语义耦合）。（ui-misc / rendering-lighting）
 - **注册名与 def 字段是兼容面** → `stack/food/tool/tier/durability/damage` 与注册名本身进存档/合成/协议 → 不得改动；localStorage 存档前缀 `project-mc-save-` 在仓库改名时也**特意不改**（改名会孤立浏览器现有存档）。（ui-misc）
@@ -37,6 +43,8 @@
   → 三件套：uniform **引用式**同步（`uShadowMatrix.value = [sh.matrix]`）+ `PCFSoftShadowMap` + `normalBias 0.15`；shadow pass 保持每帧更新（节流会造成"冻结数帧+跳格"的阶梯闪动，已否决）。（rendering-lighting）
 - **shader 编译错误、声明顺序错乱** → onBeforeCompile replace 链对同一锚点 `#include <common>` 执行了两次（第二次插在第一次结果之前）→ 同一锚点只拼接一次。（rendering-lighting）
 - **水面倒影"频繁闪动"** → 半分辨率反射 RT 没开 mipmap，掠射区逐像素高频噪点 → RT 必须 `generateMipmaps + LinearMipmapLinearFilter`（render 到 RT 后自动生成）。（rendering-lighting）
+- **等轴图标把火把/玻璃糊成灰方块** → 面压暗只做了 `multiply`——透明像素被填成灰色实块
+  → 必须 **`multiply` + `destination-in` 两步**（`destination-in` 用原图抠回 alpha 再落笔）；另两处易漏：`ctx.setTransform` 用完**必须复位** `setTransform(1,0,0,1,0,0)`（否则污染后续绘制）、图标缓存按 `` `${name}@${size}` `` 存 **Promise**（并发首绘只建一次）+ `isStale` 守卫防闪烁。（rendering-lighting / Build 29）
 - **泛光开不出来 / 整屏白化** → 泛光 RT 是线性亮度（无 sRGB）：阈值 0.8 高到只有太阳过阈；强度低于视觉差分阈（约 6/255）形同未开；天空 mesh color 是 raw 值直进 RT（正午 0.66）整片过阈洗白
   → 按实测定标（threshold 1.05 / strength 0.9 / radius 0.5），替换高亮提取掩除蓝天（属性名是 `materialHighPassFilter` 不是 `material`）；新增加法混合天体/粒子先同查一遍——泛光/体积光会放大加法 sprite（日晕白化曾真出，完整档直接隐藏 sunGlow）。（rendering-lighting）
 - **手持物/透明贴图黑底** → SVG 纹理的透明像素按 RGB(0,0,0) 渲染 → 材质必须 `alphaTest: 0.5`（不用 transparent：保持深度写入、双面薄片无排序伪影）。（dimensions-portals）
@@ -175,6 +183,11 @@
   → 门/活板门面板**禁 auto-jump 踏越**；碰撞统一收缩到**格内 AABB**（关门挡人/开门可过/床 9/16 半高可走上，`blockShape.js` 换算）。（Build 27）
 - **红石开门用"删除方块"实现** → 供电即 setBlock(0)，门被红石一点就凭空消失、无开合态可言
   → Build 27 废除：红石 `toggleDoor` 改**整扇状态切换**（关↔开改写方块 id 家族），判定按 `def.part`（door_lower/door_upper/trapdoor）不按名字枚举。（Build 27）
+- **家族判定写 `def.name === X` → 非朝北态静默失效**（真出：朝南的箱子被远端挖掉后容器缓存不清理；非朝北头颅 T 型召唤无反应）
+  → 全部改 `def.baseBlock === X`（`Game` 破坏/右键开界面、`NetworkManager.applyRemoteBlock` 的 `wasChest` 清缓存、`RedstoneSystem` 红石灯分支、凋灵召唤 `isSkull()`）；**家族基名自身也要带 `baseBlock`**，否则"朝北态"（最常见）漏出家族判定；基名另带 `facingBase` 供放置换态。（Build 28）
+- **掉落工具门控被 baseBlock 短路 → 空手抱走熔炉** → `_blockDrops` 里 `if (def.baseBlock) return [...]` 排在 `minTier` 判定之前
+  → 正确顺序：潜影盒特判 → **`minTier` 工具门控** → baseBlock 基础物品；中键取物同样要 `def.baseBlock || name` 映射（否则快捷栏拿到 `chest_e` 这类不存在的物品）。（Build 28）
+- **耕地图标变成一块土** → 图标链默认取 `side`，而多面纠偏后耕地侧面回到泥土 → 需要显式 `icon: 'farmland'` 回指顶面；此类"最好看的面不是 side"的方块一律显式声明 icon。（Build 28）
 - **掷眼方位提示全错位 / 对空右键崩溃** → 方向数组必须从'北'起顺时针（`atan2(dx, -dz)`，北=-Z），曾从'东'起全错位
   → 扔出分支必须在 hit 守卫之外（对空掷出是原版手势），`if (sel && hit)` 守卫勿回退（曾对空右键必崩）。（survival-items）
 - **弓松手不发射 / 蓄力状态卡住** → 松手检测必须在 handleMouseInput **顶部**、UI 早退之前（否则 mouseup 漏检）

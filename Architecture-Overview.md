@@ -1,10 +1,10 @@
 # 架构总览
 
-本页面向贡献开发者，描述 CubeWorld 的总体架构：客户端如何组织、联机服务器承担什么、哪些横向约定必须遵守。玩法层面见 [Home](Home)，联机使用见 [Multiplayer-Guide](Multiplayer-Guide)，服务器内部细节见 [Server-Internals](Server-Internals)。
+本页面向贡献开发者，描述 Tiderift 的总体架构：客户端如何组织、联机服务器承担什么、哪些横向约定必须遵守。玩法层面见 [Home](Home)，联机使用见 [Multiplayer-Guide](Multiplayer-Guide)，服务器内部细节见 [Server-Internals](Server-Internals)。
 
 ## 总体模型：thin-host + 各端自跑
 
-CubeWorld 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机共用同一套客户端代码。联机采用**轻量主机（thin-host）+ 各端自跑**模型：
+Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机共用同一套客户端代码。联机采用**轻量主机（thin-host）+ 各端自跑**模型：
 
 - **服务器不是游戏权威，只是"账本 + 广播总线"**。Node 服务器（`server/`）只做：房间/玩家管理（多房间隔离）、seed 与 biomeScale 的唯一来源（host 决定）、方块/容器（箱子）/掉落物账本的 last-write-wins 仲裁、昼夜时间权威、消息广播与转发、世界落盘与玩家档案存储。
 - **每个客户端本地确定性自模拟**：拿到相同 seed 后自行生成世界、自跑物理/AI/红石，对本地世界完全自洽（能单机运行）。网络只同步"本地产生的外部可见状态"增量，并接收"别人产生的状态"。

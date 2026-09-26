@@ -48,20 +48,20 @@
 ## 交付纪律
 
 - **每完成一个阶段性批次（实现 + 验证 + 提交后）立即 `git push origin master`**，不积压未推送的本地提交；
-- 推送后用 `gh run watch <runId> --repo illagerCPR/CubeWorld --exit-status` 等 CI 变绿，再收尾汇报；
+- 推送后用 `gh run watch <runId> --repo illagerCPR/Tiderift --exit-status` 等 CI 变绿，再收尾汇报；
 - 一个批次 = 一次 push + CI 绿 = 一个 Release（版本规则见下）。
 
 ## 版本发布 checklist
 
-- 版本格式 **Alpha Build X**，X 从 1 起，每次功能批次交付（push + CI 绿）递增 1；
+- 版本格式 **`Tiderift Beta Build X`**（Build 1–28 以旧名发布为 `CubeWorld Alpha Build X`；**Build 29 起定名 Tiderift / 裂潮并转入 Beta**，X 连续不重置），每次功能批次交付（push + CI 绿）递增 1；
 - 版本常量唯一来源 **`src/version.js`**（`BUILD` 数字 + `VERSION_LABEL` 模板）——递增版本只改这一个数字，其他地方一律引用常量，禁止硬编码版本文本；
 - `BUILD` 递增必须**与 GitHub Release 同批次提交**：主界面（`MenuScreen.versionEl`）与游戏内 HUD 左下角（`Hud.versionTag`）引用 `VERSION_LABEL` 自动跟随，改常量即改界面；
 - 发布前**核对 `src/version.js` 的 `BUILD` 数值 = 目标 Build 号**。历史教训：曾连续 3 个 Release 忘改常量，界面一直显示 Build 1，显示版本与实际版本脱节；
-- 发布命令（tag 指向已绿的 master 提交）：
+- 发布命令（tag 指向已绿的 master 提交；Build 29 起 tag 前缀 `beta-build-`，仓库已更名 `illagerCPR/Tiderift`、旧 URL 自动重定向）：
 
 ```bash
-gh release create alpha-build-<X> --repo illagerCPR/CubeWorld \
-  --title "CubeWorld Alpha Build <X>" --notes "<本批内容简述>"
+gh release create beta-build-<X> --repo illagerCPR/Tiderift \
+  --title "Tiderift Beta Build <X>" --notes "<本批内容简述>"
 ```
 
 ### 修正已发布 tag 的正确姿势
