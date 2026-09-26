@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CubeWorld Wiki 本地预览（gollum）
+# Tiderift Wiki 本地预览（gollum）
 # 用法: ./preview.sh [start|stop|status] [端口]   端口默认 4567
 set -u
 WIKI_DIR="$(cd "$(dirname "$0")" && pwd)"
