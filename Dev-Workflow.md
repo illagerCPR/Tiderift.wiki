@@ -9,8 +9,9 @@
 | Node.js | 18+（开发用 24 验证，CI 亦为 Node 24） |
 | 前端依赖 | `npm install`（three / vite） |
 | 服务器依赖 | `npm install --prefix server ws`；`./start.sh server` 缺依赖时会自动在 `server/` 下 npm install |
-| 技术栈 | Vite 5 + Three.js 0.160，纯 vanilla JS（ESM 原生导入）；无 TypeScript、无 lint、无 typecheck、无测试框架 |
+| 技术栈 | Vite 5 + Three.js 0.160，纯 vanilla JS（ESM 原生导入）；无 TypeScript、无 lint、无 typecheck、无测试框架（server 包名 `tiderift-server`） |
 | 平台 | 双平台对标：Windows（PowerShell 5.1，`start.cmd`）与 Linux/macOS（bash，`start.sh`） |
+| 文档分工 | README 只留用户向内容（Build 31 批次四出仓，268→184 行）；开发者四节（含开发命令与回归明细）在 `docs/development.md` |
 
 ## 开发命令
 
@@ -21,7 +22,7 @@
 | `node --check <file>` | 语法检查——**唯一可自动化验证手段**，每个改动文件都要跑 |
 | `npm run build` | 生产构建（产物输出 `dist/`） |
 | `npm run preview` | 预览构建产物 |
-| `./server/run-all-tests.sh` | 服务器全套回归测试（CI 同款入口，明细见 [测试指南](Testing-Guide)） |
+| `npm test` / `./server/run-all-tests.sh` | 全套回归测试（Build 31 起 `npm test` 即前者封装，CI 同款入口，明细见 [测试指南](Testing-Guide)） |
 
 注意：**不走 `npm run dev`**——`start.cmd` / `start.sh` 直接后台拉起 `node node_modules/vite/bin/vite.js`（Linux 下 `nohup` 常驻，pid 兜底在 `.run/`，日志 `dev-out.log`/`dev-err.log`）。端口 5173 无响应时先 `status`，必要时 `restart`。
 
@@ -41,7 +42,7 @@
 | 触发 | push 到 `master`、所有 PR、手动 `workflow_dispatch` |
 | 并发 | 同 ref 新跑自动取消旧跑（`cancel-in-progress`） |
 | 环境 | ubuntu-latest，Node 24（缓存前端与 server 两份 package-lock），超时 10 分钟 |
-| 步骤 | `npm ci`（前端）→ `npm ci`（server/）→ `npm run build` → `./server/run-all-tests.sh`（152 项断言） |
+| 步骤 | Install frontend deps（`npm ci`）→ Install server deps（`npm ci --prefix server`）→ Syntax check all JS sources（`node --check` 全量）→ Build frontend（`npm run build`）→ Run full regression suites（`./server/run-all-tests.sh`，步骤名不写数量，防漂移——Build 31 批次三纪律） |
 
 `node --check` 级语法由 build 与套件加载覆盖；agent 驱动的浏览器冒烟**不进 CI**。
 
@@ -54,7 +55,7 @@
 ## 版本发布 checklist
 
 - 版本格式 **`Tiderift Beta Build X`**（Build 1–28 以旧名发布为 `CubeWorld Alpha Build X`；**Build 29 起定名 Tiderift / 裂潮并转入 Beta**，X 连续不重置），每次功能批次交付（push + CI 绿）递增 1；
-- 版本常量唯一来源 **`src/version.js`**（`BUILD` 数字 + `VERSION_LABEL` 模板）——递增版本只改这一个数字，其他地方一律引用常量，禁止硬编码版本文本；
+- 版本常量唯一来源 **`src/version.js`**（`BUILD` 数字 + `VERSION_LABEL` 模板）——递增版本只改这一个数字，其他地方一律引用常量，禁止硬编码版本文本；测试侧的版本钉值唯一来源是 **`tests/version-pin.mjs`**（Build 31 批次三，含「全仓无第二处钉值」元断言，其他套件一律 import 常量）；
 - `BUILD` 递增必须**与 GitHub Release 同批次提交**：主界面（`MenuScreen.versionEl`）与游戏内 HUD 左下角（`Hud.versionTag`）引用 `VERSION_LABEL` 自动跟随，改常量即改界面；
 - 发布前**核对 `src/version.js` 的 `BUILD` 数值 = 目标 Build 号**。历史教训：曾连续 3 个 Release 忘改常量，界面一直显示 Build 1，显示版本与实际版本脱节；
 - 发布命令（tag 指向已绿的 master 提交；Build 29 起 tag 前缀 `beta-build-`，仓库已更名 `illagerCPR/Tiderift`、旧 URL 自动重定向）：

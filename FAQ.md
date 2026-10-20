@@ -89,6 +89,6 @@ Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[
 面板可手动下载房间备份；自动备份的间隔与保留数在配置中调整（`backupIntervalMinutes` / `backupKeep`）。恢复步骤见[服主运维](Server-Hosting)。
 
 **Q：怎么验证部署没问题？**
-运行 `./server/run-all-tests.sh` 一键回归（清状态 → 起服 → 13 个套件 → 停服；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
+运行 `./server/run-all-tests.sh` 一键回归（清状态 → 起服 → 17 个套件 → 停服；另有 52 个纯 node 确定性套件先跑；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
 
 > 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide）提炼。

@@ -66,7 +66,9 @@ serialize() {
 ### 世界落盘（`server/store.js`）
 
 - 世界状态由服务器落盘到 `server/world/<房间名>.json`，模型为**服务器内存账本 + 磁盘快照**；重启服务器后按相同房间名进房自动恢复。
-- 落盘内容：**方块账本 / 掉落物 / 时间**（各端本地地形仍由种子确定性重建）。
+- 落盘内容：**方块账本 / 掉落物 / 时间**（各端本地地形仍由种子确定性重建）。账本中**空气（`id=0`）显式保留**（Build 33 起）——确定性地形上的空气修改与「无账本项」不同义，否则区块重载/晚加入/快照恢复时被挖方块会复活。
+- **原子落盘**（Build 31，S3）：统一先写同目录临时文件再 `rename` 替换，写入中途崩溃/掉电不留截断档。
+- **坏档归档**（Build 31，S2）：解析失败或形状非法（内层 entries/containers/drops 非数组）的快照移入 `server/world/corrupt/<原名>-<毫秒ts>.json` 保留现场并告警；`Room.restore` 对内层账本逐项校验、坏项跳过，畸形快照不再崩服。
 - 支持世界自动备份（面板配置 `backupIntervalMinutes` / `backupKeep`）与备份下载。
 - 新加入者不回读任何本地增量：`joinRoom` 时服务器回放账本现状（`block_change` 历史 + 只回放动过的箱子），加入即见现状。
 
@@ -89,7 +91,7 @@ serialize() {
 | 光照 | **不进存档** | **不进协议** | 光照纯客户端视觉，setBlock 时本地增量重算 |
 | 昼夜时间 | 进存档 `sky.time` | 服务器权威 + 落盘 | 单机本地走，联机服务器为准 |
 | 红石 | 进存档 `redstone` | 各端独立收敛 + lever/button 状态低频广播；服务器落盘清单为方块/掉落物/时间 | 高频红石可能有轻微 tick 漂移 |
-| bedSpawn | 进存档（含维度校验） | 玩家档案字段清单未含 | 档案结构见上 |
+| bedSpawn | 进存档（含维度校验）；Build 33 起跨维度切换与存档加载保留，缺 `bedSpawn` 的旧存档按 `null` 加载 | 玩家档案字段清单未含 | 档案结构见上 |
 | 村民 | 不进存档（随村庄重载重生） | 同左 | 交易进度也不持久化（会话内），与村民生命周期一致 |
 | 视频设置/界面语言/JEI 偏好 | `cubeworld-settings` 等独立 key，全局不按存档 | 同左 | 不随存档切换；`language` 非法值回落 zh-CN |
 | 天域复潮/候潮/听潮状态 | 进存档（`aetherDusk` / `finalePrimordial` / `finaleDone`） | 房间权威**只进不退**，随房间快照落盘（`AETHER_STATE` / `FINALE_STATE`） | 换维透传携带；联机 `WORLD_INFO` 先达时暂存，`start` 落地（见 [Worldview](Worldview)） |
@@ -104,4 +106,4 @@ serialize() {
 - `localStorage` 是同步 JSON 全量写入，超长探索存档自动保存存在单帧尖峰（已知问题，见 [Known-Pitfalls](Known-Pitfalls)）。
 - 服务器侧校验器严禁 `Number(null)` 式强转（见玩家档案一节）。
 
-> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/core/Game.js（终局状态字段）源码核对；lan-multiplayer-design.md §2.1、§8；agent-notes/multiplayer.md（Idea-3C 玩家档案节）；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23
+> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/core/Game.js（终局状态字段）源码核对；server/store.js（S2 坏档归档 / S3 原子落盘）、server/room.js（空气显式入账）源码核对；lan-multiplayer-design.md §2.1、§8；agent-notes/multiplayer.md（Idea-3C 玩家档案节）；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23、beta-build-31 / 33

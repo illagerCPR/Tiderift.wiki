@@ -31,7 +31,7 @@
 | 聊天 | 按 **T** 打开聊天，玩家名着色，支持命令（见 [聊天命令](Chat-Commands)） |
 | 掉落物与拾取 | 掉落物全房间可见，拾取实时入包 |
 | 玩家档案 | 背包/位置/生命等由服务器按「房间 + 昵称」持久化，换台电脑用同昵称重进同一房间也不丢 |
-| 断线自动重连 | 掉线自动重连并恢复位置/物品/快捷栏；心跳保活；被踢则停止重连 |
+| 断线自动重连 | 掉线自动重连并恢复位置/物品/快捷栏；Build 33 起重连**先恢复你所在维度的权威世界状态**（`world_ready`/`world_resumed` 握手确认后才继续收发，恢复期间不会被过期消息干扰）；心跳保活；被踢则停止重连 |
 | 3D 手持物 | 本地第一人称与远端玩家的手持物均为 3D 模型，随手臂摆动 |
 | 玩家皮肤 | 远端玩家按其皮肤渲染（双层贴图、classic/slim 双模型）；进房自动上报、重连回放、保存实时广播（`skin_set`）——获取方式与网络过程详见本页下方「玩家皮肤」一节 |
 | 终局状态同步 | 三潮之证的献证与听潮仪式由服务器权威记录（**只进不退**），随房间快照落盘，重连/重启不回退（见[世界观](Worldview)） |
@@ -154,4 +154,4 @@
 - [架构概览](Architecture-Overview)、[联机协议](Network-Protocol)：thin-host 架构与消息协议（面向开发者）
 - [存档格式](Save-Formats)：世界落盘与玩家档案的数据格式
 
-> 素材来源：README §局域网联机（§1–4）；docs/agent-notes/multiplayer.md（阶段 5/6/10/11、Idea-3C/4A/4B 批次备忘）；`src/ui/SkinScreen.js`（拉取候选回退链）、`src/entity/PlayerSkin.js`（来源与持久化）、`src/net/NetworkManager.js`（上报/应用）、`src/net/lanStatus.js`（默认服务器设置）、`server/index.mjs`（`/api/skin/` 代理三跳）、`server/room.js`（`skin_set` 账本）；GitHub Releases alpha-build-18（FINALE_STATE）/ 21（skin_set）/ 23（LAN 状态组件）/ 24（默认服务器设置交互）
+> 素材来源：README §局域网联机（§1–4）；docs/agent-notes/multiplayer.md（阶段 5/6/10/11、Idea-3C/4A/4B 批次备忘）；`src/ui/SkinScreen.js`（拉取候选回退链）、`src/entity/PlayerSkin.js`（来源与持久化）、`src/net/NetworkManager.js`（上报/应用/重连握手）、`src/net/lanStatus.js`（默认服务器设置）、`server/index.mjs`（`/api/skin/` 代理三跳）、`server/room.js`（`skin_set` 账本）；GitHub Releases alpha-build-18（FINALE_STATE）/ 21（skin_set）/ 23（LAN 状态组件）/ 24（默认服务器设置交互）/ beta-build-33（重连握手与同步修复）

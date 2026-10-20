@@ -96,13 +96,15 @@
 - **新容器界面打开后 JEI 伴随面板不跟随** → RecipeViewer 的 `containerVisible` 检测与 `_visiblePanel()` 是两处同源判断
   → 新增容器类 UI 两处都要加；也不要给 RecipeViewer 接管 controls/ESC（它随容器界面显隐，容器界面自身已处理指针与按键）。（ui-misc）
 - **命令面板打开瞬间弹出暂停菜单** → 指针锁 unlock 路径的 `_setupPauseOnUnlock` 不知道面板可见 → 该防护点要加 `commandPanel.visible` 判断；C 键本身有三重门（cheatsEnabled / running / deathScreen.visible）。（ui-misc）
+- **背包界面开关几次后监听器成堆/内存只涨不降** → `InventoryScreen` 曾无 `dispose()`：3 个 document 监听器 + tooltip/cursorEl/el 全部悬挂 → 新建型 UI 一律补 `dispose()` 并在 `_disposeWorld()` 单点收口；`World.unloadChunk` 要同时释放 lightMesh geometry（曾漏，区块反复加载即泄漏）；`returnToMenu` 后共享 scene 残留投射物与光柱同理收口。（Build 31 批次二，`tests/leak-guards.mjs` 钉住）
+- **退出/换维后旧世界图集残留（异步启动完成又挂回）** → 世界图集与网格材质必须在退出、换维及**异步启动取消**时释放；`start` 中途失败也要回收 worker 与 mob manager；异步图集加载完成时世界已销毁则不得再挂回（重复清理幂等：builder 材质与世界图集只释放一次，水纹理缓存可复用）。（Build 33，`game-behavior` B32-8 断言钉住）
 
 ### i18n 批次（Build 5–7）
 
 - **游戏启动即炸（创建/进入存档报错）** → 局部变量 `t`（如 sky.time）遮蔽 i18n 翻译函数 `t()`，翻译调用命中数字 → 含局部 `t` 的作用域要用翻译就重命名局部变量（实例：InfoBar 改名 `timeVal`），接线前全量排查同类遮蔽。（ui-misc）
 - **游戏中切语言后静态文本残留旧语言** → CommandPanel / RecipeViewer / VideoSettings 是构造期一次性 DOM 且未注册 `onLocaleChange` → 常驻 UI 必须注册监听或提供重绘：整体重建（`_rebuild`）与骨架 `_applyLang` 刷新两条路都行；dispose 时解绑监听。（ui-misc）
 - **_mkBtn 双重翻译** → 约定 label 传简体中文原文、内部统一 `t(label)` → 调用点不要再包一层 t（当前无害但语义错，勿扩散）。（ui-misc）
-- **命令面板怪物名始终简体** → mobEntries 走界面翻译 `t()` 查语言包（无怪物名键，缺项回落原文） → 名字类翻译一律走 `tName(注册名, fallback)` 查 names.js 八语字典——`t`（界面文本）与 `tName`（名称）是两条路由，勿混。（ui-misc）
+- **命令面板怪物名始终简体** → mobEntries 走界面翻译 `t()` 查语言包（无怪物名键，缺项回落原文） → 名字类翻译一律走 `tName(注册名, fallback)` 查 names.js 11 语字典——`t`（界面文本）与 `tName`（名称）是两条路由，勿混。（ui-misc）
 - **新增语言漏改一处** → LOCALES+PACKS（i18n/index.js）/ LANG_IDX（i18n/name.js）/ names.js 扩列 / locales 新文件**四处同步**；Settings.language 白名单走 `LOCALES.some` 自动放行无需改。（ui-misc）
 
 ## 5. 联机协议与同步
@@ -124,6 +126,9 @@
 - **流体模拟客户端也跑 → 各端分叉** → 流体与生长同款 host 权威：客户端 **muted 不积累模拟队列**，靠 host 的 `block_set_batch` 广播收敛（250ms 窗口覆盖式合并）；限速**按消息计不按格数**——给批量通道按格限速会误杀正常流动。（Build 26）
 - **白名单/Op 名单位置放错** → `roomWhitelist`/`roomOps`/`roomSettings` 存 config.json 而**不进房间快照**（管理面板实时改 + 与房间存档生命周期解耦）
   → 入房拦截用 trimmed 房间名查名单；拒绝必须给系统聊天提示（勿静默忽略）。（multiplayer）
+- **被挖方块"复活"（区块重载/晚加入/重启恢复后又在）** → 空气（`id=0`）修改曾被当「无账本项」从服务端账本**删除**——确定性地形上的空气是显式修改，不是没改过 → 0 值必须照常写账本、随回放与落盘同步；远端落地也要写入**本地** `modifiedBlocks`（`applyRemoteBlock` 不再传跳过标志），否则本端区块卸载重载后远端修改丢失；`_applyingRemote` 防回环标志用 try/finally 兜底（回调抛错会卡死在"应用远端"态）。（Build 33）
+- **重连后联机状态错乱（维度不对/过期回放污染新世界）** → 重连不能"连上就收发" → 先应用目标维度权威快照 → 发 `world_ready{recoveryId,dim}` → 等 `world_resumed` 确认才开放收发；恢复途中换房/换维/再断线/世界重建要**取消旧恢复序列**（recoveryId 对不上的迟到回执丢弃）；恢复期间仅白名单消息（hello/join_room/world_ready/ping/pong/switch_room/leave_room/chat）放行。（Build 33）
+- **潜影盒掉落在联机路径丢内容** → 广播/重放/归属锁拒绝补发三条路径都要带完整 27 槽 `data`（补发曾只给裸条目）→ 改任何 drop 路径先核对 `data` 透传；归属锁 deny 补发是最容易漏的一条。（Build 33）
 
 ## 6. 服务器与测试
 
@@ -134,13 +139,18 @@
   → 跑批前清空 `server/world/` 与 `server/config.json`（`run-all-tests.sh` 已自动处理）；断言鉴权的用例必须带 Bearer 头（从 config.json 读未过期账号），否则 401 假阴性；收尾必须 POST /config 还原默认。（multiplayer）
 - **管理面板改限速不生效** → RateLimiter 构造期缓存了容量 → getLimit 闭包必须**每次 allow() 现取** `config.rateLimits`（tokens 超新容量自动收敛），勿缓存容量值。（multiplayer）
 - **下载中文房间名备份报 invalid character** → Content-Disposition 头只放 ASCII → 房间名先过 `[^\w-] → _` 清洗再进 header（`roomFileName` 中文保留只用于磁盘文件名）。（multiplayer）
-- **心跳/普通消息被限速误杀，或丢包日志刷爆** → `tierOf` 只认 chat/block/state 三档，未列出的消息与 PING/PONG/HELLO **天然豁免**（心跳绝不丢）
-  → 新增高频消息先确认豁免语义；超限丢包日志走 10s sweep + WeakMap 增量快照聚合，勿逐包写（200 条环形缓冲瞬间刷爆）。（multiplayer）
+- **心跳/普通消息被限速误杀，或丢包日志刷爆** → `tierOf` 现认六档（chat/block/state/join/skin/profile，Build 32 扩档），**未列出的消息**与 PING/PONG/HELLO **天然豁免**（心跳绝不丢）
+  → 新增高频消息先确认豁免语义（豁免靠「不在档位表」，勿把高频消息加进档位表）；超限丢包日志走 10s sweep + WeakMap 增量快照聚合，勿逐包写（200 条环形缓冲瞬间刷爆）。（multiplayer）
 - **测试/冒烟硬编码方块 id** → 方块 id 数字会随注册顺序变化 → 一律 `BlockRegistry.getByName(name).id`（曾因硬编码 54/80 误判"门未生成"）。（dimensions-portals）
 - **快照与落盘内容对不上 / 容器幻影物品** → `roomSnapshot` 与 `saveRoom` 分叉了两套序列化；容器数量校验钳位不当
   → 快照结构与落盘**逐字段一致**勿分叉；`sanitizeStack` 将 count<1 清为 null 空槽（曾钳到 1 出幻影物品，勿改回 `Math.max(1,...)`）。（multiplayer / worldgen-structures）
 - **备份拿到旧档** → 备份 API 在内存有世界时用 `roomSnapshot` 直出（比磁盘新），不在内存时才回读磁盘；自动备份 sweep 只处理内存中已建世界的房间（磁盘存档本身是备份源）。（multiplayer）
 - **复潮/终局状态被客户端"修回去"** → `aetherDusk`/`finale` 是房间权威**只进不退**（献证锁首献者坐标、听潮 startTs 经服务器时钟重排），随快照落盘 → 客户端只消费 `AETHER_STATE`/`FINALE_STATE` 与 WORLD_INFO 快照，勿加本地回退；联机 `WORLD_INFO` 先于 start() 到达（先写 game 字段），start 里 loadData 无字段时保留现值、单机才只信存档字段（Build 20 泄漏修复的分野）。（multiplayer / dimensions-portals）
+- **一个畸形请求带走整个服务器** → URL 解析曾在 try 外：畸形 Host 一抛就是 unhandledRejection → 进程终止 → URL 解析入 try（回 400）、handler 顶层兜底回 500、进程级 `uncaughtException`/`unhandledRejection` 只记日志不终止；同理畸形世界快照逐项校验 + 坏档归档 `corrupt/`（勿让畸形档流进 restore 抛 TypeError）；落盘 tmp+rename 原子替换（截断档 = 静默丢档）。（Build 31 批次一 S1–S3）
+- **同名房间重建后"复活"旧玩家档案/旧备份** → 删房只删了世界存档 → 删房必须连带删玩家档案文件、该房全部备份与自动备份节流时间戳（内存残留）。（Build 32 轮 5 S10）
+- **CREATE/JOIN 后同一玩家在两个房间同时登记（幽灵成员）/ 重复建房被夺 host** → 登记前先 `leaveCurrentRoom`（与 switchRoom 同语义）；房间名统一 trim + 截断 40 字符（内存 key 与落盘文件名同口径）。（Build 31 批次一 S4/S5）
+- **版本号 bump 漏改测试钉值/全仓 sed 扫改** → 版本钉值只能写在 `tests/version-pin.mjs`（含「tests/ 无第二处 BUILD 钉值」元断言），其他套件一律 `import { BUILD }`；同理 CI 步骤名/开发者文档不写会漂移的计数。（Build 31 批次三）
+- **复制粘贴第二份测试 runner（断言样板漂移）** → tests/ 与 server/ 各自只有一份框架（`tests/harness.mjs` / `server/test-lib.mjs`），`framework-guard` 元断言把守：无第二处本地 runner、无复制粘贴失败样板、每个套件都 import 本侧框架、套件数量下限防目录被清空的假绿。（Build 32 轮 7）
 
 ## 7. 世界生成参数
 
@@ -204,6 +214,10 @@
 - **AI 状态字段漏 init = NaN 污染** → `colossusPhase` 未在 init 块赋值，`undefined += dt` → NaN 扩散到位置/距离，齐射静默失效（曾真出） → 新 AI 的全部状态字段必须在 init 块赋初值。（mobs-entities）
 - **Boss 被静态清除半径抹掉** → despawn 的 80 格清除不看 boss 标记，走远的龙/凋灵/巨像直接消失 → 清除条件加 `!mob.type.boss`，Boss 只经死亡链移除。（dimensions-portals）
 - **摔落/伤害类冒烟在创造模式恒 false** → 创造 hurt 恒 false → 冒烟前切生存（命令面板生存按钮）；且面板开着 update 暂停、物理不走。（ui-misc）
+- **水中上岸"瞬抬一格"手感假/被当 bug 修** → 旧实现是自动瞬抬上一格台阶（水下也能蹿上岸沿）→ Build 30 改类原版**上浮助推**：贴岸碰撞给 `WATER_EXIT_BOOST`（与 Space 上浮同级），沿岸壁逐帧上爬、翻沿后由水平移速带上岸；助推依赖 `bodyInWater`（脚/躯干浸水）而非眼位 `inWater`——用错判定会让半没入水的贴岸不触发；`stepH>1.0` 高墙不助推、潜游下潜与坠水掠墙不打断；陆上 auto-step 是独立路径勿合并。（Build 30）
+- **氧气/溺水结算随帧率漂移** → 按帧扣气的旧实现高帧率氧气消耗翻倍 → `src/core/AirSupply.js` 纯函数按 dt 折算：满氧 300 tick=15 秒、耗尽每秒扣 2 血（`DROWN_INTERVAL=1.0` 计时器，不持久化）、出水 600 tick/s 回氧约半秒回满；60/30fps 行为一致。（Build 30）
+- **空桶舀不到水/岩浆（舀取恒落空）** → 射线拾取把流体源当"不可选"跳过，舀取分支永远拿不到目标 → 流体**源**方块要对桶类物品可选中（Build 32 修复）；流动流体仍不可舀（Build 26 语义）。同类排查先看"选块是否命中"，别先怀疑交互分支。（Build 32）
+- **手持弓/末影之眼右键被静默吞掉** → 放置重叠守卫（防方块放进自己身体）曾站在 `if (blockDef)` 外面，非方块物品的右键分支被一并拦死 → 守卫只在**手持方块**时生效（移入 `if (blockDef)`）；弓蓄力、掷末影之眼等行为回归已钉进 `mob-ray-select`/`game-behavior` 链路。（Build 32 轮 9 步 1，H1）
 
 ## 9. 音频
 
@@ -220,4 +234,4 @@
 - **设置口令过期时间后立刻过期/偏差 8 小时** → PowerShell `Get-Date -UFormat %s` 的 epoch 受时区影响偏约 8 小时 → 用 `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`。（multiplayer）
 - **Windows 首次启动联机服务器被拦截** → 防火墙授权 → 首次监听需放行 TCP 3001（README 运维提示）。（README）
 
-> 素材来源：project-mc `docs/agent-notes/` 全部 7 篇批次备忘（ui-misc、survival-items、dimensions-portals、rendering-lighting、worldgen-structures、mobs-entities、multiplayer），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘（ui-misc / rendering-lighting / mobs-entities / dimensions-portals / multiplayer）
+> 素材来源：project-mc `docs/agent-notes/` 全部 7 篇批次备忘（ui-misc、survival-items、dimensions-portals、rendering-lighting、worldgen-structures、mobs-entities、multiplayer），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘（ui-misc / rendering-lighting / mobs-entities / dimensions-portals / multiplayer）；Build 30–33 增补条目出自 `docs/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`docs/improvement-audit-b32.md` 与各套件头注释（build30-water-exit-air / leak-guards / net-block-ledger / net-reconnect / game-behavior 实跑核对）

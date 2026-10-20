@@ -6,13 +6,13 @@
 
 | 类别 | 位置 | 数量 | 依赖 | 进 CI |
 |---|---|---|---|---|
-| 服务器回归套件 | `server/test-*.mjs` | 13 | 真实 LAN 服务器（`test-store` 除外） | 是 |
-| 客户端确定性测试 | `tests/*.mjs` | 38 | 无（纯 node 直跑） | 是 |
+| 服务器回归套件 | `server/test-*.mjs` | 17 | 真实 LAN 服务器（`test-store` 除外） | 是 |
+| 客户端确定性测试 | `tests/*.mjs` | 52 | 无（纯 node 直跑） | 是 |
 | 浏览器手工 + eval 探针 | 无固定文件 | — | Vite dev server（5173）等真实页面环境 | 否 |
 
 三类测试分工：确定性测试锁**世界生成与内容表**的确定性（联机各端一致的地基）；服务器套件锁**联机协议与管理面板**行为；浏览器验证覆盖**渲染/音频/UI** 等只能在真实页面观察的部分。
 
-## 服务器回归套件（13 个）
+## 服务器回归套件（17 个）
 
 逐套件运行前先启动服务器（`node server/index.mjs` 或 `./start.sh server`），**`test-store` 除外**（无需服务器，可直接跑）：
 
@@ -31,12 +31,16 @@
 | `node server/test-profile.mjs` | 玩家档案（上报收录/落盘/恢复）22 项 | 是 |
 | `node server/test-idea4.mjs` | 房间设置开关/限速/备份 42 项 | 是 |
 | `node server/test-skinlog.mjs` | 客户端皮肤拉取日志（IP + 用户名 + 结果写入 `/api/logs` 的 `skin-fetch` 条目） | 是 |
+| `node server/test-reconnect.mjs` | 重连维度恢复握手与恢复前消息门控（Build 33：`world_ready`/`world_resumed` 顺序、档案位置维度优先、失效回放取消） | 是 |
+| `node server/test-hardening-net.mjs` | Build 32 轮 5 网络层加固：S6 限速扩档 / S7 皮肤端点加固 / S10 删房清理 / S11 协议版本校验 / S12 心跳热生效 | 是 |
+| `node server/test-hardening-edge.mjs` | Build 31 批次一边界加固 22 项：畸形 Host/URL 不崩服（400/500 兜底）、重复建房不夺 host、CREATE/JOIN 无跨房间幽灵成员、房间名 40 字符口径 | 是 |
+| `node server/test-hardening-store.mjs` | Build 31 批次一落盘加固 25 项：tmp+rename 原子替换、畸形快照不崩服、坏档归档 `corrupt/`、restore 内层逐项校验 | 是 |
 
 > 上表来自 README §回归测试，已逐一核对 `server/test-*.mjs` 文件实际存在。
 
-## 客户端确定性测试（38 个）
+## 客户端确定性测试（52 个）
 
-全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用，38 个全部注册）。断言方式统一：逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`。下表按 `run-all-tests.sh` 的执行顺序列出：
+全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用，52 个全部注册进 `PURE_NODE_SUITES` 数组——**清单以脚本内数组为准，新增套件只加一行**）。断言方式统一：经 `tests/harness.mjs`（Build 32 起唯一框架，`framework-guard` 元断言保证无第二份 runner 样板）逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`；Game.js 级套件另配 `tests/lib/game-env.mjs` 假环境（见下表）。下表按 `run-all-tests.sh` 的执行顺序列出：
 
 | 文件 | 断言内容 |
 |---|---|
@@ -84,19 +88,38 @@
 | `build28-block-textures.mjs` | Build 28 方块材质 251 断言：方块 ID 零漂移钉值 / 状态家族规模 / 白名单逐字段透传 / `faceTex` 四向解析 / `ChunkMesh` 六面 UV 实测 / 多面纠偏清单 / 全局 SVG 引用完整性与可渲染性 / 红石灯真机行为 / 图标链绊线 |
 | `build29-rename-icons.mjs` | Beta Build 29 更名与图标 405 断言：更名落地（版本标签/标题/徽章/面板）× 创造栏技术方块过滤 × 等轴判定正反清单 / 三面贴图齐备 / 矩阵·亮度·multiply·缓存·`isStale` 绊线 / 7 站委托 / 旧图标链仅剩一处 |
 
+**Beta Build 30 – 33 新增（14 个）**：
+
+| 文件 | 断言内容 |
+|---|---|
+| `build30-water-exit-air.mjs` | Build 30 体验批次 42 断言：水中上岸助推（贴岸逐帧上爬/翻沿上岸/两格高墙不助推/潜游与坠水掠墙不干扰）/ `bodyInWater` 浸水判定 / 陆上 auto-step 保持 / 氧气原版口径（满氧 15 秒·溺水 2 血每秒·帧率无关）/ 接线绊线 |
+| `leak-guards.mjs` | 资源释放回归守卫 51 断言（Build 31 批次二 + 轮 6 F5）：`unloadChunk` 三 mesh 释放 / `InventoryScreen.dispose()` 接线 / 光标层组合件契约 / `_disposeWorld` 单点收口 |
+| `version-pin.mjs` | 版本钉值唯一来源 7 断言（Build 31 批次三）：`BUILD`/`VERSION_LABEL` 断言 + tests/ 无第二处字面量版本钉值的元断言（其余套件一律引用常量） |
+| `framework-guard.mjs` | 测试框架元断言 8 断言（Build 32 轮 7）：`tests/harness.mjs` 与 `server/test-lib.mjs` 各一份存在 / 无第二处本地 runner / 无复制粘贴失败样板 / 每个套件都 import 本侧框架 / 套件数量下限防假绿 |
+| `room-persist-replay.mjs` | 落盘节流 + 账本回放打包 45 断言（Build 32 轮 5）：`Room` 直接实例化不依赖服务器进程 |
+| `net-message-guard.mjs` | 客户端消息入口防御 18 断言（Build 32 轮 5 S13）：`parseServerMessage` 脏输入 + `_handle` 空值不抛 |
+| `ray-sphere.mjs` | 共享球体射线纯函数 740 断言（Build 32 轮 6）：命中/未命中/背向/相切/非单位方向口径 + 帧射线缓存与 UI 阻断清单唯一性 |
+| `world-mod-index.mjs` | 修改方块账本分桶索引与热路径坐标键 359 断言（Build 32 轮 6）：索引一致性 + 与旧全量扫描实现等价性对照 |
+| `mob-ray-select.mjs` | 怪物球体射线选择 + dispose 复用 + Boss 列表 2310 断言（Build 32 轮 6）：与改前逐字实现随机对拍 + 源码唯一性断言 |
+| `cw1-mesh-stability.mjs` | CW-1 区块边界稳定态收敛 34 断言（Build 32 补网）：缺邻居构建 → 反向标脏 → 重建与参照构建逐顶点一致 |
+| `ui-audio-smoke.mjs` | `src/ui` + `src/audio` import 冒烟 91 断言（Build 32 轮 7）：最小 DOM 壳下全量 import + 跨模块具名导出核对 |
+| `game-behavior.mjs` | Game.js node 级行为回归 218 断言（Build 32 轮 8 起）：boot/帧循环/射线链/生存挖掘/重开生命周期/地形确定性/床重生点保留（B32-7/8）/无人守契约；假环境见 `tests/lib/game-env.mjs` |
+| `net-block-ledger.mjs` | Build 33 空气方块入账 9 断言：远端方块修改写本地账本 + 区块卸载重载后保留且不回环 |
+| `net-reconnect.mjs` | Build 33 重连恢复 13 断言：握手顺序、档案位置优先级与世界门控 |
+
 ## 一键跑批
 
 ```bash
-./server/run-all-tests.sh
+./server/run-all-tests.sh   # 或 npm test（Build 31 起，两者同一入口）
 ```
 
-CI 与本地共用的同一入口，**任何套件失败整体退出 1**。流程：
+CI 与本地共用的同一入口，**任何套件失败整体退出 1**。套件清单不写死数量——纯 node 套件即脚本顶部 `PURE_NODE_SUITES` 数组（新增只加一行），服务器套件即下方循环列表。流程：
 
-1. 先跑全部 38 个确定性测试（纯 node，放最前避免占用 3001 端口检查；Build 26 起全部注册）；
+1. 先跑全部 **52** 个确定性测试（纯 node，放最前避免占用 3001 端口检查）；
 2. 检查 3001 端口空闲（被占用则报错退出，需先 `./start.sh server-stop`）；
 3. 清空 `server/world/` 与 `server/config.json`，保证干净状态；
 4. `./start.sh server` 起真实服务器，等 3001 就绪（最多 10 秒，超时退出）；
-5. 依次跑 13 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim → test-skinlog）；
+5. 依次跑 **17** 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim → test-reconnect → test-skinlog → test-hardening-net → test-hardening-edge → test-hardening-store）；
 6. `./start.sh server-stop` 停服；全部通过输出 `RESULT: ALL PASS`；
 7. 收尾**自动清除**鉴权账号与测试世界（API 级 + 文件级 `rm server/config.json` + `rm -rf server/world/`，恢复默认无鉴权；Alpha Build 23）。
 
@@ -133,4 +156,4 @@ CI 与本地共用的同一入口，**任何套件失败整体退出 1**。流�
 - [联机指南](Multiplayer-Guide) / [服务器搭建](Server-Hosting) —— 手动联机验证环境
 - [已知陷阱](Known-Pitfalls) —— 各批次踩坑速查
 
-> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`；`server/test-*.mjs`（13 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（38 个）；`docs/agent-notes/multiplayer.md`、`ui-misc.md`；`.github/workflows/ci.yml`；GitHub Releases alpha-build-20 ~ 28 / beta-build-29（新增套件断言数）
+> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`（`PURE_NODE_SUITES` 数组 + 服务器套件循环）；`server/test-*.mjs`（17 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（52 个全部本地实跑 PASS：build30 42 / leak-guards 51 / version-pin 7 / framework-guard 8 / room-persist-replay 45 / net-message-guard 18 / ray-sphere 740 / world-mod-index 359 / mob-ray-select 2310 / cw1-mesh-stability 34 / ui-audio-smoke 91 / game-behavior 218 / net-block-ledger 9 / net-reconnect 13）；`tests/harness.mjs` / `server/test-lib.mjs` / `tests/lib/game-env.mjs`；`docs/agent-notes/multiplayer.md`、`ui-misc.md`；`.github/workflows/ci.yml`；GitHub Releases alpha-build-20 ~ 28 / beta-build-29 ~ 33（新增套件断言数）

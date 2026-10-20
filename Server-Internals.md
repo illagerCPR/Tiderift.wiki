@@ -11,10 +11,10 @@
 | `store.js` | 世界落盘：`server/world/<房间名>.json` 读写、玩家档案、备份（快照/列表/修剪） |
 | `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json` |
 | `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶 |
-| `protocol.js` | 消息类型常量 `MSG`（客户端浏览器与服务器共用，45 个） |
+| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG 49 个） |
 | `admin.html` | 自包含管理面板页面（房间/玩家/配置/世界/账号/备份管理） |
 | `client-sim.mjs` | 模拟第二玩家客户端（临时联机验证工具，配合浏览器 host） |
-| `test-*.mjs` | 13 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/skinlog） |
+| `test-*.mjs` | 17 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store） |
 | `run-all-tests.sh` | 一键回归入口（清状态 → 起服 → 跑套件 → 停服 → 自动清除测试世界与鉴权账号，Build 23） |
 | `world/` | 落盘目录：`<房间名>.json` 世界快照、`players/` 玩家档案、`backups/` 世界备份 |
 
@@ -32,10 +32,17 @@
   8. 其余交给 `room.handle(player, msg)` 路由。
 - 周期任务：`dropSweep`（10s 掉落物过期）、`profileSweep`（10s 档案脏刷盘）、`backupSweep`（60s 自动备份，`backupIntervalMinutes=0` 关闭）、`rateReportSweep`（10s 限速丢包聚合日志，WeakMap 增量快照防刷屏）。
 - 退出：SIGINT/SIGTERM 触发 `shutdown()` 全量保存房间与档案。
+- **入口加固**（Build 31 批次一 S1/S4/S5 + Build 32 轮 5 S11/S12）：
+  - **S1 永不崩服**：URL 解析移入 try（畸形 Host 请求回 400，此前在 try 外抛出 → unhandledRejection → 进程终止）；handler 顶层兜底任何未捕获异常回 500；进程级 `uncaughtException` / `unhandledRejection` 只记日志、不再走 Node 默认终止（单个畸形请求带不走全部房间与连接）；
+  - **S4 房间名口径**：trim 后截断 40 字符，内存 key 与 `store.roomFileName` 落盘口径一致；
+  - **S5 幽灵成员防线**：`createRoom`/`joinRoom` 登记前先 `leaveCurrentRoom`（与 switchRoom 同语义），同一玩家不会在两个房间同时登记；重复建房不再被夺 host；
+  - **S11 协议版本校验**：`hello.version` 缺省按旧客户端放行（`welcome` 回 `legacy` 标记），版本不符回 `kicked` 并断开（见 [Network-Protocol](Network-Protocol)）；
+  - **S12 心跳热生效**：自管理 setTimeout 链 + 200ms 轮询步长，每轮现读 `serverConfig.heartbeatMs`；连接关闭清理心跳定时器。
 
 ### Mojang 皮肤代理（Build 21）
 
 - `GET /api/skin/:用户名`（**鉴权外**——玩家没有管理口令也可用；响应带 `Access-Control-Allow-Origin:*` 修跨端口 CORS）：三跳 `api.mojang.com` 用户名 → uuid → sessionserver textures → `textures.minecraft.net` PNG，返回 `{data, model, source:'mojang'}`；**5 分钟内存缓存**防限速；用户名 3-16 正则校验；每次拉取写入操作日志（`skin-fetch` 条目：IP + 用户名 + 结果）。
+- **代理加固**（Build 32 轮 5 S7）：按**来源 IP** 限频（`rateLimits.skinFetch`，默认 30 次/分钟，超限回 429 + `Retry-After`）；拉取日志改 **10s 窗口按 IP 聚合**（同窗口只更新同一条目，汇总请求数/缓存命中/失败数与最近用户名，不再逐次新增行）——既保住「谁在拉皮肤」的审计能力，又防日志被刷爆。
 - 浏览器直连 Mojang API 不可行（无 CORS 头），必须经服务器中转；客户端回退链：联机走连接中的服务器代理 → 单机本机 3001 → 第三方镜像 minotar（按 classic 渲染），均失败提示改用上传。
 
 ## room.js：Room 类
@@ -76,6 +83,8 @@
 ## store.js：世界落盘
 
 - 落盘布局：内存账本 + 磁盘快照 `server/world/<房间名>.json`（方块/容器/掉落物变更即 `save()`，SIGINT 全量保存；重启后 `Room.restore` 恢复）。方块/掉落物/时间会持久化，各端本地地形由种子确定性生成，落盘**不含**玩家背包/位置（玩家档案单独保存）。
+- **原子落盘**（Build 31 批次一 S3）：先写同目录临时文件再 `rename` 替换——写入中途崩溃/掉电不会留下截断档（截断档 = 静默丢档）。
+- **坏档归档**（Build 31 批次一 S2）：解析失败或形状非法（内层 entries/containers/drops 非数组）的快照移入 `server/world/corrupt/<原名>-<毫秒ts>.json` 保留现场并告警——既不让畸形档流进 `restore` 崩服，也不静默丢档；`Room.restore` 对内层账本逐项校验，坏项告警跳过。
 - 快照结构（V2）：`{ name, seed, biomeScale, time, nextDropId, nextMobId, dimensionBlocks: {dim: [entries]}, dimensionContainers: {dim: [entries]}, drops: [...], savedAt }`；`roomSnapshot` 为 saveRoom 与备份导出共用，序列化**逐字段一致，勿分叉两套**。
 - 文件名清洗：`roomFileName` 保留中文/字母/数字/连字符、其余替换 `_`、截断 40 字符。
 - 玩家档案独立目录 `server/world/players/<房间名>.players.json`（高频写与房间快照分离，避免写放大）。
@@ -92,7 +101,7 @@
 | `roomWhitelist` / `roomOps` | `{}` | 房间白名单 / op 名单（≤32 房 × 16 名）；存 config 而非房间快照（与房间存档生命周期解耦） |
 | `roomSettings` | `{}` | `{<房间名>: {pvp, mobs}}`，仅认 boolean，缺省 = 开 |
 | `backupIntervalMinutes` / `backupKeep` | 0 / 10 | 自动备份间隔（0=关闭）/ 每房间保留份数 |
-| `rateLimits` | `chat:30, block:900, state:1800` | 限速三档（次/分钟，0=不限制） |
+| `rateLimits` | `chat:30, block:900, state:1800, join:30, skin:30, profile:60, skinFetch:30` | 限速档位（次/分钟，0=不限制；Build 32 由三档扩为六档 + 皮肤代理按 IP 限频，详见 [Network-Protocol](Network-Protocol)） |
 
 - 读取：`loadConfig()` 缺失/非法字段回退默认值；旧配置（仅 `adminToken`）自动迁移为 `default` 账号。写入：`applyConfig()` 校验合并（非法字段忽略），`saveConfig()` 落盘 `server/config.json`。
 - **热改与重启持久**：管理面板 `POST /api/config` → `applyConfig` → 替换内存 config 对象 → 各模块活读（限速/掉落 TTL/心跳/房间开关即时生效），同时落盘，重启保留。
@@ -102,12 +111,12 @@
 
 - `RateLimiter(getLimit)`：lazy-refill 令牌桶——首次 `allow()` 才按当前限额灌满，此后按流逝时间补充（`limit/60000` 每毫秒），封顶为新容量；`limit<=0` 视为不限制。
 - **热改上限的关键模式**：`getLimit` 是闭包，每次 `allow()` **现取** `config.rateLimits`——面板改配置即时生效，`tokens` 超过新容量会自动收敛，无需重建限速器。⚠️ 若在构造时把容量缓存成数值，热改会**静默失效**（不报错），这是防回退红线。
-- `tierOf(msgType, MSG)` 只认三档：`chat`（`CHAT` 消息，含 `/` 命令同走此档）/ `block`（`BLOCK_SET`）/ `state`（`PLAYER_STATE`）；未列出消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢。
-- `createConnectionLimiters(config)` 按连接创建三档限速器组，挂在 `player.rate` 上。
+- `tierOf(msgType, MSG)` 认六档：`chat`（`CHAT`，含 `/` 命令）/ `block`（`BLOCK_SET` 与 `BLOCK_SET_BATCH`，批量按 1 条计）/ `state`（`PLAYER_STATE`）/ `join`（`CREATE_ROOM`/`JOIN_ROOM`/`SWITCH_ROOM`，Build 32）/ `skin`（`SKIN_SET`，Build 32）/ `profile`（`PROFILE_SAVE`，Build 32）；未列出消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢。皮肤代理的 `skinFetch` 档不走 `tierOf`，在 http 层按来源 IP 单独限频。
+- `createConnectionLimiters(config)` 按连接创建六档限速器组，挂在 `player.rate` 上。
 
 ## admin 面板与 /api 接口
 
-- `http://<host>:3001/` 返回自包含 `admin.html`（3s 轮询 `/api/status` 刷新房间卡）。
+- `http://<host>:3001/` 返回自包含 `admin.html`（3s 轮询 `/api/status` 刷新房间卡）。房间名/玩家名渲染经转义（Build 31 批次一修复面板 XSS）。
 - 鉴权中间件（`authState(req)`，返回 `{state, role}`，勿退化为字符串）：
   - 无账号配置 = 不鉴权（局域网信任）；有账号时校验 `Authorization: Bearer <token>`，未授权 **401**；
   - 口令过期 → `expired`：**仅放行 `POST /api/config`** 供续期/关闭（避免永久锁死），其余 401 且错误注明「过期」；
@@ -124,7 +133,7 @@
 | `/api/logs` | GET | 管理操作日志（内存环形缓冲 200 条，`logAdmin` 记录 config/broadcast/kick/clear-drops/delete-room/auth-fail 等） |
 | `/api/tokens` `/api/tokens/rotate` `/api/tokens/revoke` | POST | 生成/轮换/撤销管理账号（明文仅创建/轮换响应返回一次；`id` = token 的 SHA-256 前 8 位，轮换后 id 变化） |
 | `/api/broadcast` `/api/kick` | POST | 全房间系统广播 / 按玩家 id 踢出 |
-| `/api/room/<名>/clear-drops` `/delete` | POST | 清掉落物 / 删房间（踢人 + 删磁盘存档 + 内存移除） |
+| `/api/room/<名>/clear-drops` `/delete` | POST | 清掉落物 / 删房间（踢人 + 删磁盘存档 + 内存移除；Build 32 起连带删除玩家档案文件、全部备份与自动备份节流时间戳，同名重建不会「复活」旧档案） |
 | `/api/room/<名>/players` | GET/DELETE | 玩家档案列表 / 清除指定昵称档案（防伪造覆盖） |
 | `/api/room/<名>/settings` | POST | 改房间开关（只认 boolean 否则 400），落盘 + 向该房间热广播 `room_settings` |
 | `/api/room/<名>/backup` | GET | 导出世界快照（op 专属；`Content-Disposition` 头只放 ASCII） |
@@ -146,11 +155,11 @@
   2. 确认 3001 空闲（被占用直接报错退出）；
   3. **清状态**：`rm -rf server/world` + `rm -f server/config.json`（测试非幂等：遗留快照/账号会污染跑批）；
   4. `./start.sh server` 后台起服，轮询等待 3001 就绪（最多 10 秒）；
-  5. 依次跑 12 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim`），任一失败累计；
+  5. 依次跑 17 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store`），任一失败累计；
   6. `./start.sh server-stop` 停服，汇总 `ALL PASS` / `FAILED`（退出码 1）。
 
 ## 相关页面
 
 [Network-Protocol](Network-Protocol) · [Architecture-Overview](Architecture-Overview) · [Admin-Panel](Admin-Panel) · [Server-Hosting](Server-Hosting) · [Testing-Guide](Testing-Guide) · [Dev-Workflow](Dev-Workflow) · [Known-Pitfalls](Known-Pitfalls) · [Save-Formats](Save-Formats) · [Deterministic-Worldgen](Deterministic-Worldgen)
 
-> 素材来源：project-mc/server/index.mjs、project-mc/server/room.js、project-mc/server/store.js、project-mc/server/config.js、project-mc/server/ratelimit.js、project-mc/server/protocol.js、project-mc/server/run-all-tests.sh、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）
+> 素材来源：project-mc/server/index.mjs、project-mc/server/room.js、project-mc/server/store.js、project-mc/server/config.js、project-mc/server/ratelimit.js、project-mc/server/protocol.js、project-mc/server/run-all-tests.sh、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）

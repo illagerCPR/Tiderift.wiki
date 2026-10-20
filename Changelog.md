@@ -4,6 +4,10 @@
 
 | 版本 | 发布日期 | tag | 主题 |
 |---|---|---|---|
+| Tiderift Beta Build 33 | 2026-10-19 | `beta-build-33` | 联机状态同步修复（空气方块入账 / 跨维度重连握手 / 潜影盒掉落保全 / 床重生点保留 / 世界资源释放） |
+| Tiderift Beta Build 32 | 2026-10-19 | `beta-build-32` | 空桶舀取流体源修复 + 交互守卫修正 + 服务端打磨与前端归一（协议版本协商 / 限速扩档 / 测试框架唯一化 / Game.js 域门面委托） |
+| Tiderift Beta Build 31 | 2026-10-17 | `beta-build-31` | B30 全项目改进审查四批次（服务器安全加固 / 前端资源释放 / 工程卫生 / README 出仓） |
+| Tiderift Beta Build 30 | 2026-10-02 | `beta-build-30` | 体验优化（水中上岸类原版化 / 氧气原版口径 15 秒·溺水 2 血每秒） |
 | Tiderift Beta Build 29 | 2026-09-25 | `beta-build-29` | 更名 Tiderift（裂潮）+ 创造栏技术方块过滤 + 方块图标等轴三面化 |
 | CubeWorld Alpha Build 28 | 2026-09-25 | `alpha-build-28` | 方块材质批次(定向面纹理 / 功能方块状态家族 / 多面纠偏) |
 | CubeWorld Alpha Build 27 | 2026-09-17 | `alpha-build-27` | 方块形制批次(门/活板门/床状态家族 / 睡眠体验) |
@@ -33,6 +37,39 @@
 | CubeWorld Alpha Build 3 | 2026-09-13 | `alpha-build-3` | 信标 + 玩家 buff 系统（Idea-2D-③） |
 | CubeWorld Alpha Build 2 | 2026-09-13 | `alpha-build-2` | 凋灵 Boss（Idea-2D-②） |
 | CubeWorld Alpha Build 1 | 2026-09-13 | `alpha-build-1` | 确立版本号规则，首次正式发布 |
+
+## Tiderift Beta Build 33 —— 联机状态同步与资源生命周期修复
+
+- **空气方块修改入账**：把方块挖成空气（`id=0`）的修改现在在服务端账本**显式保留 0 值**（此前按「无账本项」删除，导致区块重载/晚加入/快照恢复时被挖掉的方块复活）；远端方块修改也写入各端本地账本（`applyRemoteBlock` 的 `setBlock` 不再跳过落账），区块卸载重载后保留且 `_applyingRemote` 防回环标志改 try/finally 兜底
+- **跨维度重连握手**：重连先恢复目标维度的权威状态再开放联机——新增 `world_ready`（C2S，客户端已应用快照）/ `world_resumed`（S2C，服务端确认恢复）两条消息（协议版本随之升至 **v2**），恢复期间其余消息门控；换房/换维/断线/世界重建会取消失效回放
+- **潜影盒掉落内容保全**：广播、重放、归属锁拒绝补发三条路径都保留完整 27 槽内容；联机终局状态（复潮/听潮）不再污染单机新建或加载的存档
+- **床重生点跨维度保留**：换维度与存档加载后重生点仍在；拆床仍按规则清除
+- **世界资源生命周期**：退出、换维及异步启动取消时释放世界图集与网格材质（`start` 中途失败也回收 worker 与 mob manager），杜绝旧资源残留串档
+- 新增 `tests/net-block-ledger.mjs`（9）/ `tests/net-reconnect.mjs`（13）/ `server/test-reconnect.mjs`；`game-behavior` 补 B32-7/8 床重生与清理断言至 218
+
+## Tiderift Beta Build 32 —— 空桶舀取修复与工程打磨批次
+
+- **修复空桶舀取**（审查轮 9 步 2）：空桶现在可正常舀取水/岩浆**源**方块（射线拾取此前会跳过流体源，舀取恒落空）；流动流体仍不可舀（Build 26 语义不变）
+- **交互守卫修正**（审查轮 9 步 1，H1）：放置重叠守卫移入方块分支——手持弓/末影之眼等**非方块物品**右键不再被静默吞掉，弓蓄力与掷末影之眼恢复正常；补充水下选块与挖掘、弓蓄力、末影之眼掷出的行为回归
+- **联机服务端打磨**（审查轮 5，S6–S13）：限速三档扩为**六档**（新增 `join`/`skin`/`profile`）；皮肤代理按来源 IP 限频 + 拉取日志 10s 窗口聚合；世界落盘节流；回放打包；删房连带清理档案/备份/节流时间戳；**协议版本协商**（`PROTOCOL_VERSION=1`，`hello.version` 校验、`welcome` 回 `protocol` 与 `legacy` 标记）；心跳周期热生效；客户端消息入口防御（`parseServerMessage` 脏输入不抛）
+- **前端归一**（审查轮 6）：光标层组合件 `CursorOverlay`、球体射线统一 `raySphereHit`、修改方块账本**分桶索引**（热路径坐标键）、移动常量集中 `src/player/constants.js`、Boss 列表收口
+- **测试工程**（审查轮 7–8）：测试框架唯一化（`tests/harness.mjs` / `server/test-lib.mjs` 各一份 + `framework-guard` 元断言）；`tests/lib/game-env.mjs` 假环境支撑 **Game.js node 级行为回归**（218 断言）；Game.js 行为回归网铺路后做**域门面委托迁移**（Summoning/GlideWind/Endgame/Projectiles/Beacon/PortalSystem/Placement/AetherFinale/InteractionController，Game.js 3785→2321 行）
+- 新增套件：`ray-sphere`（740）/ `world-mod-index`（359）/ `mob-ray-select`（2310）/ `cw1-mesh-stability`（34）/ `ui-audio-smoke`（91）/ `room-persist-replay`（45）/ `net-message-guard`（18）/ `framework-guard`（8）/ `game-behavior` 与 `server/test-hardening-net`
+
+## Tiderift Beta Build 31 —— B30 全项目改进审查修复批次
+
+依据 `docs/improvement-audit-b30.md` 的四个修复批次交付：
+
+- **批次一 · 服务器安全加固（S1–S5）**：畸形 Host 请求不再打崩服务器（URL 解析入 try + handler 顶层 500 兜底 + 进程级未捕获异常只记日志不终止）；畸形世界快照不再崩服（内层逐项校验 + 坏档归档 `server/world/corrupt/` 保留现场）；落盘统一 **tmp+rename 原子替换**；管理面板房间名/玩家名 **XSS 修复** + 房间名 40 字符口径统一；重复建房不再被夺 host、CREATE/JOIN 先退旧房不再产生跨房间幽灵成员。新增 `server/test-hardening-edge.mjs`（22）/ `server/test-hardening-store.mjs`（25）
+- **批次二 · 前端资源释放（F1/F2/F4）**：`InventoryScreen` 补 `dispose()`（3 个 document 监听器 + tooltip/cursorEl/el）；`World.unloadChunk` 释放 lightMesh geometry；存档切换清理收口 `_disposeWorld()`（returnToMenu 后共享 scene 不再残留投射物与光柱）。新增 `tests/leak-guards.mjs`
+- **批次三 · 工程卫生（E1/E2/E7/E10）**：CI 步骤名与开发者文档去除会漂移的计数；14 处版本钉值收敛到唯一来源 `tests/version-pin.mjs`（含「全仓无第二处钉值」元断言）；新增 **`npm test`** 入口；server 包名改 `tiderift-server`
+- **批次四 · README 出仓（E3）**：README 只保留用户向内容（268→184 行），开发者四节迁入 `docs/development.md` 并修正漂移
+
+## Tiderift Beta Build 30 —— 体验优化批次
+
+- **水中上岸改类原版效果**：不再自动瞬抬上一格台阶，改为**贴岸上浮助推**——贴着岸壁逐帧上爬、翻过岸沿后由水平移速自然带上岸；潜游下潜与坠水掠墙不受干扰，水面以上高墙无法攀爬（原版语义）；陆上自动台阶保持不变
+- **氧气改原版口径**：满氧 **15 秒**（旧版 5 秒），耗尽后**每秒扣 2 血**（旧版每 1/3 秒扣 1），出水约半秒回满；结算抽为纯函数 `src/core/AirSupply.js`，按 dt 折算**帧率无关**
+- 新增 `tests/build30-water-exit-air.mjs`（物理场景仿真/助推门限/陆上台阶保持/氧气口径/接线绊线）
 
 ## Tiderift Beta Build 29 —— 更名与图标批次
 

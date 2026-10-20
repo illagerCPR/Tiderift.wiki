@@ -54,11 +54,11 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 |---|---|
 | `src/main.js` | 入口：创建单个 `Game` 实例 + `MenuScreen` + `NetworkManager`，`window.game` 全局暴露 |
 | `src/version.js` | 版本常量（`BUILD` / `VERSION_LABEL`，主界面与 HUD 左下角引用） |
-| `src/i18n/` | 本地化核心（`t` / `setLocale` / `onLocaleChange`）、8 语言包 `locales/`、方块/物品/怪物名称八语字典 `names.js`（Alpha Build 5 起） |
-| `src/player/` | `Game`（中枢与主循环，每帧驱动物理/怪物/红石/方块/UI）、`Player`、`Controls`、`Physics`、`Inventory`、`Raycast` |
+| `src/i18n/` | 本地化核心（`t` / `setLocale` / `onLocaleChange`）、10 语言包 `locales/`（简中为零字典原文）、方块/物品/怪物名称 11 语字典 `names.js`（Alpha Build 5 起） |
+| `src/player/` | `Game`（中枢与主循环，每帧驱动物理/怪物/红石/方块/UI）、`Player`、`Controls`、`Physics`（含水中上岸助推）、`Inventory`、`Raycast`（含共享球体射线 `raySphereHit`）、`constants.js`（移动常量集中）；**域门面**（Build 32 轮 8 起）：`Summoning`（召唤）、`GlideWind`（滑翔/风）、`Endgame`（终局）、`Projectiles`（弹射物）、`Beacon`（信标）、`PortalSystem`（传送门）、`Placement`（放置/容器）、`AetherFinale`（天域终局/复潮）、`InteractionController`（点击消费协议） |
 | `src/world/` | 地形生成（SimplexNoise、`TerrainGenerator`）、生物群系 |
 | `src/blocks/` `src/items/` | 方块/物品定义 + SVG 程序化纹理（模块顶层执行注册，属副作用导入，见下文 Worker 一节） |
-| `src/core/` | `World`、`Chunk`、`RedstoneSystem`、`Crafting`、`SaveSystem`、`LightEngine`、`Settings`、`Registry` |
+| `src/core/` | `World`、`Chunk`、`RedstoneSystem`、`Crafting`、`SaveSystem`、`LightEngine`、`Settings`、`BlockRegistry`/`ItemRegistry`、`FluidSim`（流体模拟）、`AirSupply`（氧气/溺水纯函数，Build 30）、`ModifiedBlocks`（账本与分桶索引）、`Portals`、`ItemCategories` |
 | `src/render/` | `Renderer`、`ChunkMesh`、`Sky`、`SVGTextures`、粒子/后处理/手持物/主菜单全景/远端快捷栏 |
 | `src/entity/` | `Mob`、`MobManager`、`RemotePlayer`（远端玩家）、`WitherAI`/`DragonAI`（Boss AI） |
 | `src/audio/` | `AudioEngine`（WebAudio 程序化合成音效/BGM/怪物语音，模块级单例，零音频资产） |
@@ -74,11 +74,11 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 | `server/room.js` | 房间：玩家集合、方块/容器/掉落物账本、消息路由、世界恢复、踢人/清掉落物、玩家档案校验 |
 | `server/store.js` | 世界落盘 + 快照备份（`server/world/<房间名>.json`）、玩家档案读写（详见 [Save-Formats](Save-Formats)） |
 | `server/config.js` | 服务器配置（默认值 + 读写 `server/config.json`，面板改配置即生效并持久化） |
-| `server/ratelimit.js` | 令牌桶限速（聊天/方块/状态三档，热生效） |
-| `server/protocol.js` | 消息类型常量（浏览器与服务器共用，见 [Network-Protocol](Network-Protocol)） |
+| `server/ratelimit.js` | 令牌桶限速（六档 + 皮肤代理按 IP 限频，热生效） |
+| `server/protocol.js` | 消息类型常量与 `PROTOCOL_VERSION`（浏览器与服务器共用，见 [Network-Protocol](Network-Protocol)） |
 | `server/admin.html` | 服务器管理面板页面（房间/玩家/配置/世界/白名单/账号管理） |
 | `server/client-sim.mjs` | 双端验证模拟客户端 |
-| `server/test-*.mjs` + `run-all-tests.sh` | 12 个回归测试套件与 CI 同款一键跑批入口（见 [Testing-Guide](Testing-Guide)） |
+| `server/test-*.mjs` + `run-all-tests.sh` | 17 个回归测试套件与 CI 同款一键跑批入口（另有 `tests/` 52 个纯 node 套件，见 [Testing-Guide](Testing-Guide)） |
 
 ## 关键横向约定
 
@@ -94,6 +94,11 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 - `Game.start()`（新建/读档/换维/联机重启都走它）会**重建所有"新建型"子系统**：`TerrainWorker`、粒子系统、`CommandPanel`、`ChestScreen` 等 UI 均在 `start()` 中创建。
 - 对应的 `_disposeWorld()` 负责统一销毁：`TerrainWorker` 在首行 `dispose()` terminate，粒子系统 dispose GPU 资源，新建型 UI `el.remove()` 并移除挂在 `document` 上的监听器。
 - **跨存档残留 = 内存泄漏或事件串档**（如监听器引用未移除）。新增子系统一律照此惯例：`start()` 里创建、`_disposeWorld()` 里销毁，不依赖构造/析构时序。
+
+### 3. Game.js 域门面委托（Build 32 轮 8 起）
+
+- `Game` 不再直接实现各玩法的分支逻辑，而是按域拆为**门面对象**（构造时注入 `game` 引用）：召唤 `Summoning`、滑翔/风 `GlideWind`、终局 `Endgame`、弹射物 `Projectiles`、信标 `Beacon`、传送门 `PortalSystem`、放置/容器 `Placement`、天域终局/复潮 `AetherFinale`，鼠标输入统一经 `InteractionController`（点击消费协议显式化）。Game.js 由 3785 行收敛到 2321 行。
+- 迁移以**行为回归网**为前提：`tests/game-behavior.mjs`（node 级，假环境 `tests/lib/game-env.mjs`）先用行为钉子锁住可观察行为，再逐域搬迁；新增 Game 级行为应补对应的行为钉子而非直接堆进 `Game`。
 
 ## 相关页面
 

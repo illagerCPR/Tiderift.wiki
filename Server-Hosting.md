@@ -26,6 +26,10 @@
 | `rateLimits.chat` | 聊天/命令每分钟令牌桶容量（0 = 不限制） | `30` | 0 ~ 100000 |
 | `rateLimits.block` | `block_set` 每分钟容量（0 = 不限制） | `900` | 0 ~ 100000 |
 | `rateLimits.state` | `player_state` 每分钟容量（0 = 不限制） | `1800` | 0 ~ 100000 |
+| `rateLimits.join` | `create_room`/`join_room`/`switch_room` 每分钟容量（Build 32） | `30` | 0 ~ 100000 |
+| `rateLimits.skin` | `skin_set` 每分钟容量（Build 32） | `30` | 0 ~ 100000 |
+| `rateLimits.profile` | `profile_save` 每分钟容量（Build 32） | `60` | 0 ~ 100000 |
+| `rateLimits.skinFetch` | 皮肤代理按来源 IP 限频（Build 32） | `30` | 0 ~ 100000 |
 | `backupIntervalMinutes` | 自动备份间隔分钟（0 = 关闭） | `0` | 0 ~ 14400（最多 10 天） |
 | `backupKeep` | 每房间保留备份份数 | `10` | 1 ~ 50 |
 | `adminToken` | 管理口令（空 = 关闭鉴权） | `""`（空） | 字符串 ≤64 |
@@ -49,17 +53,22 @@
 
 - 备份文件：`server/world/backups/<房间名>-<毫秒时间戳>.json`，与房间存档为**同一序列化格式**，列表按时间降序。
 - **恢复**：停服 → 将备份 JSON 覆盖为 `server/world/<房间名>.json` → 重启服务器后同名进房即恢复。
-- 「删除房间」只移除世界存档本身，`backups/` 与 `players/` 目录不受影响；换/新建世界只需换一个房间名。
+- 「删除房间」会连带删除世界存档、玩家档案文件、该房全部备份与自动备份节流时间戳（Build 32 起，同名重建不会「复活」旧档案）；换/新建世界只需换一个房间名。
 
 ## 限速说明
 
-聊天/方块/状态三档**令牌桶**限速（`server/ratelimit.js`），限额 = **每分钟消息数**，`0` = 不限制：
+六档**令牌桶**限速（`server/ratelimit.js`，Build 32 由三档扩为六档），限额 = **每分钟消息数**，`0` = 不限制：
 
 | 档位 | 覆盖消息 | 默认容量 | 阈值依据 |
 |---|---|---|---|
 | `chat` | 聊天与聊天命令（`/` 开头同档） | `30` | 人工节奏 |
-| `block` | `block_set`（挖/放方块） | `900` | 挖放峰值约 15 次/秒 |
+| `block` | `block_set`（挖/放方块）；`block_set_batch` 按 1 条计 | `900` | 挖放峰值约 15 次/秒 |
 | `state` | `player_state`（20Hz 位置状态） | `1800` | 客户端 20Hz = 1200/分钟，留余量 |
+| `join` | `create_room` / `join_room` / `switch_room`（重操作，每条触发整账本回放） | `30` | Build 32 |
+| `skin` | `skin_set`（16KB 皮肤数据向全房广播） | `30` | Build 32 |
+| `profile` | `profile_save`（整档字段校验） | `60` | Build 32 |
+
+另有 `skinFetch` 档（默认 30 次/分钟）按**来源 IP** 限制皮肤代理 `GET /api/skin/`，超限回 429。
 
 - **热生效**：面板改容量立即生效；容量调小时桶内已有令牌自动收敛。
 - 超速消息被**直接丢弃**并按玩家分档计数，面板「限速丢包」列可见；**正常游玩不会触发**默认阈值。

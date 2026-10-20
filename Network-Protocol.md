@@ -5,8 +5,9 @@
 ## 传输与消息封装
 
 - 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
-- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 47 个常量）。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **49** 个常量）。
 - 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
+- **协议版本协商**（Build 32）：`hello` 携带数字协议版本 `version`（`PROTOCOL_VERSION`，当前 **2**）。服务器校验：`version` 缺省按旧客户端放行并在 `welcome` 回 `legacy: true` 标记；版本号不一致则回 `kicked`（提示刷新页面）并断开，客户端停止自动重连。`welcome` 同时回 `protocol` 字段。Build 33 因新增重连握手消息把版本从 1 升至 2。
 - `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
 
 ## 消息类型全表（与 `server/protocol.js` 对账）
@@ -17,7 +18,7 @@
 
 | 消息名（`t`） | 载荷要点 | 触发场景 |
 |---|---|---|
-| `hello` | `name, version`（`version='0.1'`，服务器只读 `name`，昵称截断 16 字符） | 连接建立后首条 |
+| `hello` | `name, version`（Build 32 起 `version` = 数字协议版本 `PROTOCOL_VERSION`，用于版本协商，见上文；昵称截断 16 字符） | 连接建立后首条 |
 | `create_room` | `seed, mode, room?, biomeScale?, restart?`；`seed` 是世界种子的唯一来源 | 主菜单开房；换房到不存在房间时客户端自动走此分支 |
 | `join_room` | `room?`（缺省 `default`；同名房间共享同一世界） | 加入指定房间 |
 | `leave_room` | 无 | 主动退出（服务器移出房间并关闭连接） |
@@ -49,12 +50,13 @@
 | `pong` | `seq`（不带 `ts`，与 RTT 探测区分） | 回应服务器心跳，防止被判定掉线 |
 | `skin_set` | `data`（64×64 皮肤 PNG 的 dataURL，校验 `data:image/png;base64` 前缀 + 16KB 体积防线）、`model`（归一为 classic/slim） | 进房后（WELCOME 即发）；皮肤设置保存后实时重发 |
 | `aether_state` / `finale_state` | 复潮开关 / 献证（锁首献者坐标）/ 听潮 `startTs` 等终局状态 | 复潮仪式、三潮之证献证、听潮仪式触发时上报（服务器权威**只进不退**） |
+| `world_ready` | `recoveryId, dim`（Build 33 新增） | 断线重连恢复：客户端应用完目标维度权威快照后上报，等服务器 `world_resumed` 确认（恢复期间其余消息被门控） |
 
 ### 服务器 → 客户端（S2C）
 
 | 消息名（`t`） | 载荷要点 | 触发场景 |
 |---|---|---|
-| `welcome` | `selfId, players: []`（`players` 恒为空，进房后由 `player_join` 回放） | `hello` 回执 |
+| `welcome` | `selfId, players: []`（`players` 恒为空，进房后由 `player_join` 回放），Build 32 起另含 `protocol`（服务器协议版本）与 `legacy`（旧客户端未上报版本时为 true） | `hello` 回执 |
 | `room_created` | `roomId` | 开房确认 |
 | `world_info` | `seed, mode, time, hostId, room, restart, biomeScale, settings:{pvp,mobs}`，另含 `aetherDusk?` 与终局 `finale?` 状态快照（复潮/候潮/听潮）；`restart=true` 表示换房/重建，客户端保持连接重启本地世界 | 进房/换房/重建后下发 |
 | `player_join` | 回放版含 `id, name, mode, pos, dim, selected, held, hotbar?`；他人加入时的简版广播仅 `id, name, mode, pos` | 新玩家进入 / 进房回放 / 重建后重放 |
@@ -87,6 +89,7 @@
 | `skin_set` | `id, data, model` | 皮肤广播（不含发起者）；`joinRoom` 回放房内已有皮肤（除本人） |
 | `aether_state` / `finale_state` | 服务器权威的复潮 / 终局状态（听潮 `startTs` 经服务器时钟重排） | 状态变更广播；随房间快照落盘，重连/重启不回退 |
 | `colossus_slam` | `id?` + 落点坐标（不含发起者，各端本地结算伤害 + 击退 + 粒子） | 守誓巨像跳跃震地事件 |
+| `world_resumed` | `recoveryId, dim`（Build 33 新增） | 重连恢复确认：服务端收到 `world_ready` 后回执，客户端据此重新开放联机状态收发 |
 
 ## 账本与同步模型
 
@@ -95,7 +98,9 @@
 ### 方块账本：last-write-wins
 
 - 服务器主副本为维度分桶的 `Map("x,y,z" -> id)`；收到 `block_set` **直接覆盖**并同维度广播 `block_change`，不合并、不排队。
+- **`id=0`（空气）显式入账**（Build 33 修复）：确定性地形上的空气修改与「该坐标没有账本项」是两回事——此前按删除处理，导致被挖方块在区块重载/晚加入/快照恢复时复活；现在 0 值照常写账本、随回放与落盘同步。
 - 发送方本地已预测应用；若被他人后到写入覆盖，会再收到 `block_change` 覆盖回来。局域网信任场景可接受（见 [Multiplayer-Limitations](Multiplayer-Limitations)）。
+- 远端落地同样写入**本地** `modifiedBlocks` 账本（Build 33 修复，`applyRemoteBlock` 不再跳过落账），本端区块卸载重载后远端修改仍在；`_applyingRemote` 防回环标志改 try/finally 兜底，方块/红石回调抛错也不会卡死在"应用远端"态。
 - `id=0` 挖除方块时，同坐标的容器账本一并删除（内容散落由挖掘方 `drop_spawn` 上报）。
 
 ### 容器账本：整箱 last-write-wins
@@ -132,6 +137,16 @@
 - 方块/容器/掉落物/怪物/红石/弹道/`player_state` 等全部经 `broadcastDim` **只转发给同维度在线玩家**；跨维度拾取一律拒绝。
 - 换维流程：`switch_dimension` → 全体广播 `player_dimension` → 向切换者下发 `dimension_world`（目标维度方块/容器账本全量）+ 同维度掉落物回放 + 同维度 `player_join` 回放。维度地形由种子确定性生成（见 [Dimensions-Portals](Dimensions-Portals)、[Deterministic-Worldgen](Deterministic-Worldgen)）。
 
+### 断线重连：先恢复后开放（Build 33）
+
+自动重连不再是「连上就收发」，而是**先恢复目标维度的权威状态、经握手确认后再开放联机收发**：
+
+1. 重连后客户端重新 `hello` + `join_room`，进入恢复态（`isRecovering`）——期间除 `hello` / `join_room` / `world_ready` / `ping` / `pong` / `switch_room` / `leave_room` / `chat` 白名单外的消息一律门控不发；
+2. 服务器按档案记录的位置维度下发该维度权威快照（账本回放 + 档案）；客户端**先应用快照**，再发 `world_ready {recoveryId, dim}`；
+3. 服务器回 `world_resumed {recoveryId, dim}` 确认，客户端才重新开放全部联机状态收发。
+
+**失效回放取消**：恢复途中发生换房、换维、再次断线或世界重建时，旧的恢复序列作废（`recoveryId` 对不上的迟到回执被丢弃），不会把过期快照应用进新世界。档案位置维度优先于其他来源；`world_info` 的 `restart` 路径（换房/重建）不走该握手。
+
 ## 玩家档案（Idea-3C）
 
 | 环节 | 行为 |
@@ -143,17 +158,21 @@
 
 背包/物品栏不做全量实时同步（各端自管），联机仅同步快捷栏快照、手持槽位与生命/饥饿（见 [Inventory-Crafting](Inventory-Crafting)、[Save-Formats](Save-Formats)）。
 
-## 限速：令牌桶三档（Idea-4C）
+## 限速：令牌桶六档（Idea-4C；Build 32 由三档扩为六档）
 
 - `server/ratelimit.js` 提供按连接实例化的 lazy-refill 令牌桶；限额单位为**次数/分钟**，`0 = 不限制`。
-- 三个档位（`tierOf` 映射，未列出的消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢）：
+- 六个档位（`tierOf` 映射，未列出的消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢）：
 
 | 档位 | 覆盖消息 | 默认值（次/分钟） |
 |---|---|---|
 | `chat` | `chat`（含 `/` 命令） | 30 |
-| `block` | `block_set` | 900 |
+| `block` | `block_set`；`block_set_batch` 按 1 条计（不按格数，防流体模拟误伤） | 900 |
 | `state` | `player_state`（客户端 20Hz=1200/min，留余量） | 1800 |
+| `join`（Build 32） | `create_room` / `join_room` / `switch_room`（每条触发一次整账本回放的重操作） | 30 |
+| `skin`（Build 32） | `skin_set`（16KB 皮肤数据向全房广播） | 30 |
+| `profile`（Build 32） | `profile_save`（整档字段校验 + 节流落盘） | 60 |
 
+- 另有 `skinFetch` 档（默认 30 次/分钟）按**来源 IP** 限制 `GET /api/skin/` 皮肤代理，超限回 429 + `Retry-After`（Build 32，S7）。
 - 阈值活读 `config.rateLimits`：管理面板改配置**热生效**（详见 [Server-Internals](Server-Internals)）。
 - 超速消息直接丢弃并计数（`player.dropped[tier]++`），管理面板房间卡「限速丢包」列与聚合日志可见；正常游玩不会触发。
 
@@ -167,7 +186,7 @@
 
 | 机制 | 行为 |
 |---|---|
-| 服务器心跳 | 每 `heartbeatMs`（默认 15000，可配 2s–60s）向每个连接发 `ping {seq}`；收到任何 `pong` 刷新存活标志，连续两次未刷新则 `terminate()` 断开 |
+| 服务器心跳 | 每 `heartbeatMs`（默认 15000，可配 2s–60s）向每个连接发 `ping {seq}`；收到任何 `pong` 刷新存活标志，连续两次未刷新则 `terminate()` 断开。Build 32 起心跳周期**热生效**：自管理 setTimeout 链每轮现读 `serverConfig.heartbeatMs`（200ms 轮询步长），面板改值无需重启；连接关闭清理定时器不泄漏 |
 | 断线语义 | 连接关闭即从房间移除并广播 `player_leave`（断线≠被踢，客户端会自动重连，重连同房间名即可恢复世界） |
 | 被踢语义 | 服务器发 `kicked {reason}`（管理踢出、房间满员、白名单拒绝），50ms 后断开底层连接；客户端置 `_explicitClose` **停止自动重连**，返回主菜单 |
 
@@ -177,4 +196,4 @@
 
 > 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
-> 素材来源：project-mc/server/protocol.js（47 常量实测）、project-mc/server/room.js、project-mc/server/index.mjs、project-mc/server/ratelimit.js、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26（新消息）
+> 素材来源：project-mc/server/protocol.js（49 常量实测，Build 33 新增 `world_ready` / `world_resumed`）、project-mc/server/room.js、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读）、project-mc/server/ratelimit.js（六档）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 / 33（新消息）

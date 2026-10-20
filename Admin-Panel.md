@@ -22,7 +22,7 @@
 | 在线玩家 | 每房间的在线玩家：**模式 / 生命 / 位置** |
 | 方块改动数 | 该房间方块账本条目数（挖 + 放累计） |
 | 掉落物数 | 该房间掉落物账本中的掉落物数量 |
-| 限速丢包 | 按玩家统计 chat / block / state 三档被丢弃的消息数 |
+| 限速丢包 | 按玩家统计各档位（chat/block/state/join/skin/profile）被丢弃的消息数 |
 
 ## 配置管理
 
@@ -36,6 +36,10 @@
 | `rateLimits.chat` | 聊天/命令：每分钟令牌桶容量 | `30` | 0（不限制）~ 100000 |
 | `rateLimits.block` | `block_set`（挖/放方块）：每分钟容量 | `900` | 同上 |
 | `rateLimits.state` | `player_state`（位置状态）：每分钟容量 | `1800` | 同上 |
+| `rateLimits.join` | `create_room`/`join_room`/`switch_room`（重操作）：每分钟容量（Build 32） | `30` | 同上 |
+| `rateLimits.skin` | `skin_set`（16KB 皮肤广播）：每分钟容量（Build 32） | `30` | 同上 |
+| `rateLimits.profile` | `profile_save`（整档校验）：每分钟容量（Build 32） | `60` | 同上 |
+| `rateLimits.skinFetch` | 皮肤代理按来源 IP 限频（Build 32） | `30` | 同上 |
 | `backupIntervalMinutes` | 世界自动备份间隔分钟 | `0`（关闭） | 0 ~ 14400（最多 10 天） |
 | `backupKeep` | 每房间保留备份份数 | `10` | 1 ~ 50 |
 | `adminToken` | 管理口令（空 = 关闭鉴权） | `""`（空） | 字符串 ≤64 |
@@ -59,10 +63,10 @@
 | 操作 | 效果 |
 |---|---|
 | 清空掉落物 | 清除该房间掉落物账本中的全部掉落物 |
-| 删除房间 | 踢出该房间全部玩家 + 移除磁盘存档 `server/world/<房间名>.json`，即**重置该世界**；此后同名进房将生成新世界 |
+| 删除房间 | 踢出该房间全部玩家 + 连带清理磁盘存档与该房玩家档案/备份（Build 32），即**重置该世界**；此后同名进房将生成新世界 |
 | 下载房间备份 | 导出该房间的世界快照文件（**op 专属**，viewer 角色即使 GET 也返回 403） |
 
-- 删除房间**只删世界存档**：`server/world/backups/` 下的历史备份与 `server/world/players/` 下的玩家档案不受影响（已核对 `store.js` 的 `deleteRoomFile`）。
+- 删除房间（Build 32 起）**连带清理**：世界存档 + `server/world/players/` 下该房玩家档案文件 + `server/world/backups/` 下该房全部备份 + 自动备份节流时间戳（内存残留）——同名重建不会「复活」旧档案。
 - 下载备份时，房间世界在内存中则直出**最新快照**（比磁盘存档新）；内存与磁盘都没有返回 404。
 
 ## 房间设置（PVP / 怪物生成）
@@ -119,4 +123,4 @@
 - 服务器启停、config.json 详解、备份恢复：[服主运维](Server-Hosting)
 - 联机机制取舍与常见问题：[联机已知限制](Multiplayer-Limitations)、[FAQ](FAQ)
 
-> 素材来源：README §局域网联机（§1/§3/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6/10/11、Idea-3C/4A/4B/4C）、server/config.js、server/admin.html、server/store.js（deleteRoomFile）
+> 素材来源：README §局域网联机（§1/§3/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6/10/11、Idea-3C/4A/4B/4C）、server/config.js、server/admin.html、server/store.js（deleteRoomFile 与 S10 删房连带清理）；GitHub Releases beta-build-31 / 32

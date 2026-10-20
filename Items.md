@@ -24,7 +24,7 @@ Tiderift 共注册 **140 种物品**（`ItemRegistry` 运行时计数，含 `lev
 | 剪刀 | `shears` | 合成 |
 | 钓鱼竿 | `fishing_rod` | 合成 |
 | 打火石 | `flint_and_steel` | 铁锭 + 燧石合成（shapeless）；点燃下界门、点火 |
-| 桶 / 水桶 / 岩浆桶 | `bucket` / `water_bucket` / `lava_bucket` | 空桶**仅能舀流体源**（流动中流体不可舀，Build 26）/ 对面倒出；岩浆桶可作熔炉燃料 |
+| 桶 / 水桶 / 岩浆桶 | `bucket` / `water_bucket` / `lava_bucket` | 空桶**仅能舀流体源**（流动中流体不可舀，Build 26；Build 32 修复舀取落空）/ 对面倒出；岩浆桶可作熔炉燃料 |
 | 牛奶桶 | `milk_bucket` | 对牛使用空桶获得，stack=1 |
 
 ## 盔甲（16 种）
