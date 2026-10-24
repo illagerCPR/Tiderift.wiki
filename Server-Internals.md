@@ -7,16 +7,18 @@
 | 文件/目录 | 职责 |
 |---|---|
 | `index.mjs` | 入口：`node:http` 监听（默认 3001，`PORT` 环境变量可覆盖）+ WebSocket upgrade（路径 `/ws`）+ 多房间生命周期（`Map<房间名, Room>`）+ 白名单/聊天命令/换房 + `/api/*` 管理接口 + `/api/skin/:用户名` Mojang 皮肤代理 + 心跳与各类 sweep 定时器 |
-| `room.js` | `Room` 类：玩家集合、维度化方块/容器账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物、皮肤账本（`playerSkins`）、复潮/终局状态 |
-| `store.js` | 世界落盘：`server/world/<房间名>.json` 读写、玩家档案、备份（快照/列表/修剪） |
-| `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json` |
-| `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶 |
-| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG 49 个） |
-| `admin.html` | 自包含管理面板页面（房间/玩家/配置/世界/账号/备份管理） |
+| `room.js` | `Room` 类：玩家集合、维度化方块/容器/熔炉账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物、皮肤账本（`playerSkins`）、复潮/终局状态、**房间共享账本**（游记标记/航路/赛道/蓝图/遗迹）、漏斗索引（派生） |
+| `flow.js` | Build 36 F-1：漏斗搬运的服务端薄壳——导出 `HOPPER_FACING_BY_ID`（217~220）与 `CONTAINER_BLOCK_IDS` 镜像表，并再导出客户端同一份纯函数 `tickHopperFlow` |
+| `furnace.js` | Build 36 F-2：熔炉 id → 朝向/点燃态镜像表（`FURNACE_ID_INFO`）与 `furnaceInfoOf`，供服务器对齐点燃态方块 |
+| `store.js` | 世界落盘：`server/world/<房间名>.json` 读写、玩家档案、备份（快照/列表/修剪）、坏档归档 `corrupt/` |
+| `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json`（含 `flowEnabled` / `flowIntervalMs`） |
+| `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶（七连接级档 + `ruin` 兜底） |
+| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG **80** 个） |
+| `admin.html` | 自包含管理面板页面（房间/玩家/配置/世界/账号/备份/重置遗迹） |
 | `client-sim.mjs` | 模拟第二玩家客户端（临时联机验证工具，配合浏览器 host） |
-| `test-*.mjs` | 17 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store） |
-| `run-all-tests.sh` | 一键回归入口（清状态 → 起服 → 跑套件 → 停服 → 自动清除测试世界与鉴权账号，Build 23） |
-| `world/` | 落盘目录：`<房间名>.json` 世界快照、`players/` 玩家档案、`backups/` 世界备份 |
+| `test-*.mjs` | **24** 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store/journal/waymark/race/blueprint/ruin/flow/furnace） |
+| `run-all-tests.sh` | 一键回归入口（纯 node 套件 → 清状态 → 起服 → 跑服务端套件 → 停服 → 自动清除测试世界与鉴权账号，Build 23） |
+| `world/` | 落盘目录：`<房间名>.json` 世界快照、`players/` 玩家档案、`backups/` 世界备份、`corrupt/` 坏档归档 |
 
 ## index.mjs：入口与连接生命周期
 
@@ -30,7 +32,7 @@
   6. `leave_room` / `switch_room` / `world_reset` / `profile_save` 各有专用分支；
   7. `chat` 以 `/` 开头 → 服务器聊天命令（`/rooms` `/seed` `/room` `/rebuild` `/help`，仅回给发起者）；
   8. 其余交给 `room.handle(player, msg)` 路由。
-- 周期任务：`dropSweep`（10s 掉落物过期）、`profileSweep`（10s 档案脏刷盘）、`backupSweep`（60s 自动备份，`backupIntervalMinutes=0` 关闭）、`rateReportSweep`（10s 限速丢包聚合日志，WeakMap 增量快照防刷屏）。
+- 周期任务：`dropSweep`（10s 掉落物过期）、`profileSweep`（10s 档案脏刷盘）、`backupSweep`（60s 自动备份，`backupIntervalMinutes=0` 关闭）、`rateReportSweep`（10s 限速丢包聚合日志，WeakMap 增量快照防刷屏）、**`flowSweep`（200ms，Build 36）**——遍历房间依次推进漏斗搬运与熔炉烧炼（`tickFlow` / `tickFurnaces`，按 `flowIntervalMs` 门控、`flowEnabled===false` 整段短路），随进程退出清理。
 - 退出：SIGINT/SIGTERM 触发 `shutdown()` 全量保存房间与档案。
 - **入口加固**（Build 31 批次一 S1/S4/S5 + Build 32 轮 5 S11/S12）：
   - **S1 永不崩服**：URL 解析移入 try（畸形 Host 请求回 400，此前在 try 外抛出 → unhandledRejection → 进程终止）；handler 顶层兜底任何未捕获异常回 500；进程级 `uncaughtException` / `unhandledRejection` 只记日志、不再走 Node 默认终止（单个畸形请求带不走全部房间与连接）；
@@ -59,6 +61,13 @@
 | `playerProfiles / _profilesDirty` | Idea-3C 玩家档案（内存 + 脏标记） |
 | `playerSkins: Map<id, {data, model}>` | 皮肤账本（内存态：退房即删、重连重发，不进快照存档） |
 | `aetherDusk / finale` | 复潮与终局状态（服务器权威**只进不退**，随房间快照落盘） |
+| `journalMarkers / nextJournalMarkerId` | B34-A 房间共享游记标记（个人揭图不入账），上限 256，id 由服务器生成 |
+| `waymarks` | B34-B 天域航路进度 `Map<"ax,az", {stage, byName}>`，上限 96，严格顺序 + 一次性 |
+| `races / raceRecords` | B34-C 赛道定义与逐人最佳（成绩键 `id#rev#byId`），上限 24 / 240 |
+| `blueprints` | B35-E 房间共享蓝图（服务端清洗后的权威对象），上限 24 |
+| `ruins / ruinClaims` | B35-D 遗迹解开账本与全房一次性领取记录，上限 96 |
+| `dimensionFurnaces` | B36-F2 熔炉账本 `Map<dim, Map("x,y,z" -> {input,fuel,output,burnTime,burnMax,cookTime})>`，上限跨维度合计 256 |
+| `dimensionHoppers` | B36-F1 漏斗索引（**纯派生**：按方块账本维护，恢复时重建、不进快照），上限跨维度合计 64 |
 
 ### 房间级参数：首次创建即固定
 
@@ -77,6 +86,10 @@
 | `kickPlayer` / `clearDrops` | 管理踢出（先 `kicked` 再断开）/ 清空掉落物（广播 `drop_taken{by:0}`） |
 | `isOperator` | host，或昵称在 `config.roomOps[房间名]` 名单内（gamemode/set_time/world_reset 三处鉴权，拒绝给系统聊天提示） |
 | `settings()` | Idea-4A 房间开关 `config.roomSettings[房间名]`（缺省/缺字段 = 全开）；PvP 关 → `attack_player` 不结算，mobs 关 → 不分配 id |
+| `onContainerSet` / `_isFlowManaged`（B36-F1） | 容器写入分支：该格是漏斗、或最近 1 秒内被搬运写过（`_flowHot` 热窗口）→ **拒绝客户端改写**并回 `container_deny` 权威内容；其余走原有 LWW |
+| `trackHopperBlock` / `tickFlow`（B36-F1） | 方块变动时维护 `dimensionHoppers`；`tickFlow` 用共享纯函数推进，内容变化以 `container_set {by:0}` 按容器合并广播 |
+| `onFurnaceSet` / `tickFurnaces` / `dropFurnaceAt`（B36-F2） | 熔炉内容 last-write-wins；服务器按 dt（钳到 1s）推进烧炼并广播进度；方块不再是熔炉时清账本并按权威散落 |
+| `resetRuins`（B35-D） | op 入口：重置单处或全房遗迹账本与领取记录（管理面板按钮同源） |
 
 **多房间隔离与同名共享**：`index.mjs` 持 `Map<房间名, Room>`——同名房间共享同一世界（不同连接进同名房即同图），不同房间世界完全隔离互不可见；房间名即世界的持久化键。
 
@@ -85,7 +98,8 @@
 - 落盘布局：内存账本 + 磁盘快照 `server/world/<房间名>.json`（方块/容器/掉落物变更即 `save()`，SIGINT 全量保存；重启后 `Room.restore` 恢复）。方块/掉落物/时间会持久化，各端本地地形由种子确定性生成，落盘**不含**玩家背包/位置（玩家档案单独保存）。
 - **原子落盘**（Build 31 批次一 S3）：先写同目录临时文件再 `rename` 替换——写入中途崩溃/掉电不会留下截断档（截断档 = 静默丢档）。
 - **坏档归档**（Build 31 批次一 S2）：解析失败或形状非法（内层 entries/containers/drops 非数组）的快照移入 `server/world/corrupt/<原名>-<毫秒ts>.json` 保留现场并告警——既不让畸形档流进 `restore` 崩服，也不静默丢档；`Room.restore` 对内层账本逐项校验，坏项告警跳过。
-- 快照结构（V2）：`{ name, seed, biomeScale, time, nextDropId, nextMobId, dimensionBlocks: {dim: [entries]}, dimensionContainers: {dim: [entries]}, drops: [...], savedAt }`；`roomSnapshot` 为 saveRoom 与备份导出共用，序列化**逐字段一致，勿分叉两套**。
+- 快照结构（V2）：`{ name, seed, biomeScale, time, nextDropId, nextMobId, dimensionBlocks: {dim: [entries]}, dimensionContainers: {dim: [entries]}, dimensionFurnaces: {dim: [entries]}, drops: [...], journalMarkers: [...], nextJournalMarkerId, waymarks: [[键, {stage, byName}]], races: [...], raceRecords: [[键, ms, byName]], blueprints: [...], ruins: {键: {state, byName, at}}, ruinClaims: [[键, byId, byName, at]], savedAt }`；`roomSnapshot` 为 saveRoom 与备份导出共用，序列化**逐字段一致，勿分叉两套**。
+- **对不完整房间对象鲁棒**：`roomSnapshot` 里每个账本都写成 `room.xxx ? [...] : []`——单测与备份导出可能只提供账本字段子集，直接 `map.values()` 会让整批服务端套件"断言全过但进程非 0"（B34-A/B 各踩过一次）。
 - 文件名清洗：`roomFileName` 保留中文/字母/数字/连字符、其余替换 `_`、截断 40 字符。
 - 玩家档案独立目录 `server/world/players/<房间名>.players.json`（高频写与房间快照分离，避免写放大）。
 - 备份（Idea-4B）：`backups/<房间名>-<毫秒ts>.json`；`listBackups` 按时间戳降序（最新在前），`pruneBackups` 只保留 `backupKeep` 份；管理接口优先用内存 `roomSnapshot` 直出（比磁盘新），不在内存时回读磁盘，都没有 → 404。
@@ -101,7 +115,8 @@
 | `roomWhitelist` / `roomOps` | `{}` | 房间白名单 / op 名单（≤32 房 × 16 名）；存 config 而非房间快照（与房间存档生命周期解耦） |
 | `roomSettings` | `{}` | `{<房间名>: {pvp, mobs}}`，仅认 boolean，缺省 = 开 |
 | `backupIntervalMinutes` / `backupKeep` | 0 / 10 | 自动备份间隔（0=关闭）/ 每房间保留份数 |
-| `rateLimits` | `chat:30, block:900, state:1800, join:30, skin:30, profile:60, skinFetch:30` | 限速档位（次/分钟，0=不限制；Build 32 由三档扩为六档 + 皮肤代理按 IP 限频，详见 [Network-Protocol](Network-Protocol)） |
+| `flowEnabled` / `flowIntervalMs` | `true` / `200` | Build 36：漏斗搬运总开关 / 搬运节拍毫秒（合法区间 **200–5000**，sweep 粒度即 200ms）；布尔开关只认 boolean，字符串脏值忽略 |
+| `rateLimits` | `chat:30, block:900, state:1800, join:30, skin:30, profile:60, skinFetch:30, ruin:120` | 限速档位（次/分钟，0=不限制；Build 32 由三档扩为六档 + 皮肤代理按 IP 限频，Build 35 增 `ruin`，详见 [Network-Protocol](Network-Protocol)） |
 
 - 读取：`loadConfig()` 缺失/非法字段回退默认值；旧配置（仅 `adminToken`）自动迁移为 `default` 账号。写入：`applyConfig()` 校验合并（非法字段忽略），`saveConfig()` 落盘 `server/config.json`。
 - **热改与重启持久**：管理面板 `POST /api/config` → `applyConfig` → 替换内存 config 对象 → 各模块活读（限速/掉落 TTL/心跳/房间开关即时生效），同时落盘，重启保留。
@@ -111,8 +126,8 @@
 
 - `RateLimiter(getLimit)`：lazy-refill 令牌桶——首次 `allow()` 才按当前限额灌满，此后按流逝时间补充（`limit/60000` 每毫秒），封顶为新容量；`limit<=0` 视为不限制。
 - **热改上限的关键模式**：`getLimit` 是闭包，每次 `allow()` **现取** `config.rateLimits`——面板改配置即时生效，`tokens` 超过新容量会自动收敛，无需重建限速器。⚠️ 若在构造时把容量缓存成数值，热改会**静默失效**（不报错），这是防回退红线。
-- `tierOf(msgType, MSG)` 认六档：`chat`（`CHAT`，含 `/` 命令）/ `block`（`BLOCK_SET` 与 `BLOCK_SET_BATCH`，批量按 1 条计）/ `state`（`PLAYER_STATE`）/ `join`（`CREATE_ROOM`/`JOIN_ROOM`/`SWITCH_ROOM`，Build 32）/ `skin`（`SKIN_SET`，Build 32）/ `profile`（`PROFILE_SAVE`，Build 32）；未列出消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢。皮肤代理的 `skinFetch` 档不走 `tierOf`，在 http 层按来源 IP 单独限频。
-- `createConnectionLimiters(config)` 按连接创建六档限速器组，挂在 `player.rate` 上。
+- `tierOf(msgType, MSG)` 认**七档**：`chat`（`CHAT`，含 `/` 命令）/ `block`（`BLOCK_SET` 与 `BLOCK_SET_BATCH`，批量按 1 条计）/ `state`（`PLAYER_STATE`）/ `join`（`CREATE_ROOM`/`JOIN_ROOM`/`SWITCH_ROOM`，Build 32）/ `skin`（`SKIN_SET`，Build 32）/ `profile`（`PROFILE_SAVE`，Build 32）/ `ruin`（`RUIN_STATE`/`RUIN_CLAIM`，Build 35）；未列出消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢。皮肤代理的 `skinFetch` 档不走 `tierOf`，在 http 层按来源 IP 单独限频。
+- `createConnectionLimiters(config)` 按连接创建七档限速器组，挂在 `player.rate` 上；未进 `config` 白名单的档位由代码级 `TIER_FALLBACK` 兜底（`ruin: 120`），config 一旦收录同名键即以 config 为准。
 
 ## admin 面板与 /api 接口
 
@@ -136,6 +151,7 @@
 | `/api/room/<名>/clear-drops` `/delete` | POST | 清掉落物 / 删房间（踢人 + 删磁盘存档 + 内存移除；Build 32 起连带删除玩家档案文件、全部备份与自动备份节流时间戳，同名重建不会「复活」旧档案） |
 | `/api/room/<名>/players` | GET/DELETE | 玩家档案列表 / 清除指定昵称档案（防伪造覆盖） |
 | `/api/room/<名>/settings` | POST | 改房间开关（只认 boolean 否则 400），落盘 + 向该房间热广播 `room_settings` |
+| `/api/room/<名>/ruins` | GET/POST | Build 35：读/重置遗迹账本；POST 体 `{ key? }`，缺省重置全房，`viewer` 被全局 403 拦 |
 | `/api/room/<名>/backup` | GET | 导出世界快照（op 专属；`Content-Disposition` 头只放 ASCII） |
 
 ## 世界内换房 / 重建（服务器侧）
@@ -155,11 +171,13 @@
   2. 确认 3001 空闲（被占用直接报错退出）；
   3. **清状态**：`rm -rf server/world` + `rm -f server/config.json`（测试非幂等：遗留快照/账号会污染跑批）；
   4. `./start.sh server` 后台起服，轮询等待 3001 就绪（最多 10 秒）；
-  5. 依次跑 17 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store`），任一失败累计；
+  5. 依次跑 **24** 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store test-journal test-waymark test-race test-blueprint test-ruin test-flow test-furnace`），任一失败累计；
   6. `./start.sh server-stop` 停服，汇总 `ALL PASS` / `FAILED`（退出码 1）。
+
+> 完整跑批 = **61 个纯 node 套件 + 24 个服务端套件**（`PURE_NODE_SUITES` 数组 + server 循环，清单以脚本为准，勿在文档写死数量以外的口径）；`npm test` 即 `bash server/run-all-tests.sh`。
 
 ## 相关页面
 
 [Network-Protocol](Network-Protocol) · [Architecture-Overview](Architecture-Overview) · [Admin-Panel](Admin-Panel) · [Server-Hosting](Server-Hosting) · [Testing-Guide](Testing-Guide) · [Dev-Workflow](Dev-Workflow) · [Known-Pitfalls](Known-Pitfalls) · [Save-Formats](Save-Formats) · [Deterministic-Worldgen](Deterministic-Worldgen)
 
-> 素材来源：project-mc/server/index.mjs、project-mc/server/room.js、project-mc/server/store.js、project-mc/server/config.js、project-mc/server/ratelimit.js、project-mc/server/protocol.js、project-mc/server/run-all-tests.sh、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）
+> 素材来源：project-mc/server/index.mjs（`flowSweep`）、project-mc/server/room.js、project-mc/server/store.js（房间账本快照）、project-mc/server/config.js、project-mc/server/ratelimit.js（七档）、project-mc/server/protocol.js（80 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/run-all-tests.sh（61 + 24）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 36（房间账本与自动化）

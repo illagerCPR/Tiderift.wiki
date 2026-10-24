@@ -25,15 +25,15 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | 局域网联机设计文档（648 行） | `docs/lan-multiplayer-design.md` | 联机指南（§4 运行形态）、网络协议、服务器内部、架构总览 |
 | 各子系统批次踩坑备忘（7 篇约 930 行） | `docs/agent-notes/`（ui-misc / survival-items / dimensions-portals / rendering-lighting / worldgen-structures / mobs-entities / multiplayer） | 对应特性页的实现细节 + Known-Pitfalls 踩坑集 |
 | AGENTS.md | `project-mc/AGENTS.md` | 开发工作流、提交与交付约定、版本发布纪律 |
-| 确定性测试（32 个） | `project-mc/tests/*.mjs` | 世界生成/结构/群系页面的行为佐证、Testing-Guide |
-| 服务器回归套件（13 个） | `server/test-*.mjs` + `run-all-tests.sh` | Testing-Guide、协议页消息清单 |
-| 世界观定稿（叙事素材） | `docs/worldview.md`（一潮三分总纲，核对至 Build 23）、`docs/aether-storyline.md`（天域篇）、`docs/whale-barrow-design.md` | Worldview 页、Nether / The-End / Structures / Mobs 叙事段 |
+| 确定性测试（61 个） | `project-mc/tests/*.mjs` | 世界生成/结构/群系页面的行为佐证、Testing-Guide |
+| 服务器回归套件（24 个） | `server/test-*.mjs` + `run-all-tests.sh` | Testing-Guide、协议页消息清单 |
+| 世界观定稿与已交付计划（叙事/设计素材） | `docs/worldview.md`（一潮三分总纲，核对至 Build 23）、`docs/archives/aether-storyline.md`（天域篇）、`docs/archives/whale-barrow-design.md`、`docs/archives/new-horizon-plan-b34.md`、`docs/archives/new-horizon-plan-b35-37.md` | Worldview 页、Nether / The-End / Structures / Mobs 叙事段、Journal / Racing / Blueprints / Automation / Phenomena |
 | 源码 | `src/`（player/world/core/render/entity/audio/workers/ui/net/blocks/items）与 `server/` | 参数核对、实现细节兜底 |
 | Release 历史 | GitHub Releases | Changelog |
 
 ## 3. 页面规划（信息架构）
 
-命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 41 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
+命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 46 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
 
 ### 板块 A · 首页与导航
 | 页面 | 内容要点 | 主要素材 |
@@ -56,6 +56,15 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | `Items` * | 物品图鉴（85 图标）：分类 + 来源 | items/、survival-items |
 | `Commands-Panel` * | C 键命令面板：传送/时间/模式/给物品等 | ui-misc（命令面板） |
 | `Interface-Language` | 8 种界面语言：切换入口（地球按钮 / 视频设置）、覆盖范围、阿语 LTR 限制；实现要点（t() 原文键 / 名称字典 / 新增语言四步） | Release 5-7、src/i18n/、ui-misc（Build 5/6/7 批次备忘） |
+
+### 板块 B2 · 探索与建造（New Horizon 玩法，批次 12 新建）
+| 页面 | 内容要点 | 主要素材 |
+|---|---|---|
+| `Journal` | 四界游记（N 键）：四维手绘探索地图、抵达才入册的遗迹发现、碑文回看、个人/共享标记、潮候观测栏；存档与联机边界 | journal.md、phenomena.md、JournalScreen、new-horizon-plan-b34 |
+| `Phenomena` | 潮候现象（B37）：四维现象与可见范围、一天一轮的窗口、60 秒预兆、8 秒观测与两倍速回退、潮候铭牌、开关与红线 | phenomena.md、Phenomena.js、PhenomenaView.js |
+| `Racing` | 御风竞速（G 键）：御风标桩与配方、建赛道/点位上限、顺序检查点与线段触发、成绩与修订号、取消规则、两榜不混排 | races.md、RaceTracks/RaceRun、new-horizon-plan-b34 §五 |
+| `Blueprints` | 建筑蓝图（B 键）：两次框选捕获、RLE 与各项上限、幽灵预览、材料清单三列、房间共享与 byId 限制 | blueprints.md、Blueprints.js、GhostPreview、BlueprintScreen |
+| `Automation` | 漏斗与生产链（B36）：漏斗四朝向与 27 槽、服务器 200ms 权威搬运、两条同步路径分界、熔炉进账本、最小生产链、配置与已知边界 | multiplayer.md（B36 F-1/F-2）、HopperFlow/FurnaceTick、server/flow.js |
 
 ### 板块 C · 世界与生物
 | 页面 | 内容要点 | 主要素材 |
@@ -121,6 +130,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | **批次 9 · Build 26–27 增量更新**（已完成，素材截止 `alpha-build-27` / commit `60f58e6`） | 2 版增量：Changelog 补 2 版；Blocks 新增**流体**与**门床形制**两节（143→197 种：流体等级 10 + 门 32/活板门 8/床 8 状态家族）；修订 Tools-Farming（桶仅舀源/删"静态水体"旧行）/ Items / Redstone（铁门仅红石/整扇切换）/ Survival-Mechanics（入睡条件/黑屏/异维度爆炸）/ Multiplayer-Guide + Network-Protocol（`block_set_batch` 双消息 45→47）/ Testing-Guide（34→36 全注册）/ Save-Formats / Rendering-Pipeline（部分水位/addBox）/ Known-Pitfalls（+5 条）/ FAQ（+2 问答）/ Interface-Language（411→414 键）/ Villages-Villagers / Home | 15 页修订 | Release 说明与源码对账（方块 197 / en 414 键 / 协议 47 常量 / 物品 140 / build26-fluid 88 + build27-doors-beds 113 断言实跑绿）；"水体静态/供电删门"等旧行为表述零残留；无红链 |
 | **批次 10 · 更名 Tiderift + Build 28–29 增量更新**（已完成，素材截止 `beta-build-29` / commit `5294f20`） | **全站更名**（CubeWorld → Tiderift / 裂潮，仓库与 CI 命令路径改 `illagerCPR/Tiderift`，Changelog 保留 Build 1–28 历史版本名并加改名说明，本地 wiki 目录与远端同步改名）；Changelog 补 2 版；Blocks 新增**定向面纹理与功能方块状态家族**节（197→211：箱子 4/熔炉 8/头颅 4/红石灯 2）+ 耕地/箱子/熔炉/头颅/红石灯行；Inventory-Crafting（创造栏过滤技术方块 85 项、口径 262 项、等轴图标）；Rendering-Pipeline（faceTex 定向面 + BlockIcon 等轴三面节）；Redstone（灯两态）/ Mobs（头颅四朝向召唤）/ Save-Formats（家族零迁移 + 改名不改前缀）/ Testing-Guide（36→38 套件）/ Known-Pitfalls（+8 条）/ FAQ（改名问答）/ Dev-Workflow（Beta 版号规则与发布命令）/ Credits / Home | 16 页修订 | Release 说明与源码对账（方块 211 / en 414 键 / 协议 47 常量 / 物品 140 / build28 251 + build29 405 断言实跑绿 / 创造栏 262 项·等轴 108）；全站无旧项目名残留（仅保留源文档历史小节引用）；无红链 |
 | **批次 11 · Build 30–33 增量更新**（已完成，素材截止 `beta-build-33` / commit `a14547a`） | 4 版增量：Changelog 补 4 版；Survival-Mechanics（B30 氧气原版口径 15 秒·溺水 2 血每秒 + 新增「水中行动」节：贴岸上浮助推/陆上台阶不变；B33 床重生点跨维保留）；Blocks / Items / Tools-Farming（B32 空桶舀取流体源修复，B26「流动不可舀」语义不变）；Network-Protocol（MSG 47→**49**：`world_ready`/`world_resumed`；`PROTOCOL_VERSION` v2 版本协商；空气方块显式入账；远端修改写本地账本；重连「先恢复后开放」节；限速三档→**六档** + skinFetch 按 IP；心跳热生效）；Server-Internals（B31 S1–S5 加固 / S2 坏档归档 / S3 原子落盘 / S7 皮肤端点 / S10 删房清理 / S11 / S12 / 套件 13→**17**）；Testing-Guide（38→**52** 纯 node 套件全注册，新套件 14 个逐条断言数实跑核对；跑批 52+17；npm test）；Architecture-Overview（i18n/2·src/core 补全、域门面委托节、server 表更新）；Dev-Workflow（npm test / version-pin / CI 步骤名防漂移 / README 出仓 / tiderift-server）；Save-Formats（原子落盘 / 坏档归档 / 空气入账 / bedSpawn）；Known-Pitfalls（+13 条）/ Multiplayer-Guide / Admin-Panel / Server-Hosting / FAQ / Home | 17 页修订 | Release 说明与源码对账（方块 211 / 物品 140 / en 414 键 / MSG 49 常量实测 / 52 纯 node 套件本地实跑全绿：build30 42、leak-guards 51、version-pin 7、framework-guard 8、room-persist-replay 45、net-message-guard 18、ray-sphere 740、world-mod-index 359、mob-ray-select 2310、cw1-mesh-stability 34、ui-audio-smoke 91、game-behavior 218、net-block-ledger 9、net-reconnect 13；服务端 17 套件以 CI 绿为准）；「氧气每秒扣 1 / 三档限速 / 45 常量 / 38 套件」等旧行为表述零残留；无红链 |
+| **批次 12 · Build 34–37 增量更新**（已完成，素材截止 `beta-build-37` / commit `9dba810`） | 4 版增量 + **New Horizon 四部曲**：**新建 5 页**（Journal 四界游记 / Phenomena 潮候现象 / Racing 御风竞速 / Blueprints 建筑蓝图 / Automation 漏斗与生产链，并新增侧栏「探索与建造」组）；Changelog 补 4 版 + 4 详细节；Structures（旧航路三阶段修复 + 三种机关房：潮闸/烬火回路/构件架 + 速览两条）；Blocks（211→**222**，新增「New Horizon 玩法方块 11 种」节，纹理键 203）；Controls（N/G/B 三键 + 互斥说明）；Redstone（烬火回路房机关）；Inventory-Crafting（`race_post`/`hopper` 两个新配方）；Game-Modes（竞速 assisted 不计最佳）；Network-Protocol（MSG 49→**80**：5 套房间账本 31 条消息 + `container_deny`/`furnace_*`；「房间共享账本」通用模式节；限速六档→**七连接级档 + skinFetch**）；Server-Internals（`flow.js`/`furnace.js`、`flowSweep` 200ms、房间账本对象字段、快照结构与鲁棒性、配置 3 项、24 套件）；Architecture-Overview（src/core 九个新模块、player/render/ui 新件、server 两文件、新增「服务器固定节拍权威」横向约定）；Testing-Guide（52→**61** 纯 node、17→**24** 服务端，九个新套件断言数**实跑核对**）；Dev-Workflow（多里程碑一 Build 节奏 / 发布授权 / docs/archives 归档约定 / agent-notes 14 篇）；Save-Formats（6 个新字段 + 7 行边界表 + 房间账本落盘形状）；Known-Pitfalls（+22 条跨 4/5/6/7/8 节）；Interface-Language（en 414→**633** 键）；Admin-Panel / Server-Hosting（重置遗迹、`flowEnabled`/`flowIntervalMs`/`rateLimits.ruin`）；Multiplayer-Guide / Multiplayer-Limitations / FAQ / Home / _Sidebar / _Plan | 5 新页 + 20 页修订 | Release 说明与源码对账（方块 **222** / 物品 **140** / en **633** 键 / names 301×11 / MSG **80** 常量实测 / PROTOCOL_VERSION 仍为 2 / 纯 node **61** + 服务端 **24** 套件；九个新套件本地实跑全绿：journal 129、waymarks 53、race 97、blueprint 58、ruin 206、ruin-reward 204、hopper 61、furnace 112、phenomena 95；服务端 7 个新账本套件以 CI 绿为准）；「49 常量 / 六档限速 / 52 套件 / 17 套件 / 211 方块 / 414 键」等旧表述零残留；无红链 |
 
 预估总工作量：6-7 个编撰日；批次 4 占一半，可再按 E 板块页拆成 4a（架构/协议/服务器）与 4b（引擎细节/测试/工作流）两批。
 

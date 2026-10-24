@@ -38,12 +38,18 @@
   emblemWorn,                             // 原初纹章佩戴状态（与 finaleDone 联合校验，Build 19）
   bedSpawn,                               // 床重生点（单机；含维度校验字段）
   redstone,                               // RedstoneSystem.serialize()
+  journal,                                // 四界游记：explored/discoveries/readSteles/markers/phenomena（Build 34/37）
+  waymarks,                               // 天域旧航路进度（Build 34）
+  ruins,                                  // 遗迹账本 + 领取记录（Build 35）
+  races,                                  // 御风赛道与个人最佳（Build 34）
+  blueprints,                             // 个人建筑蓝图（Build 35；序列化为数组）
   sky: { time }                           // 昼夜时间 0-1
 }
 ```
 
 - **方块增量**：`"x,y,z" -> id`，只记修改过的方块；自然地形由种子确定性重建，不进存档（见 [Deterministic-Worldgen](Deterministic-Worldgen)）。
 - **V1 → V2 迁移**：读档时旧平铺字段（`modifiedBlocks`/`containers`）在内存中归入主世界桶（`dimensionBlocks/dimensionContainers`），不回写；V1 无熔炉状态，迁入空表。
+- **Build 34–37 新字段全部"旧档缺 → 回落"**：`journal` 缺 → 空游记；`waymarks`/`ruins` 缺或形状非法 → `null` → 空账本；`races` 缺 → 空赛道表；`blueprints` 缺 → `[]`（读侧显式补空数组）。不做版本号提升、不做迁移。
 - `F6` 手动保存（Build 20 起，原 F5）/ `autoSave` 均走 `SaveSystem.save(game)`；**联机模式不写本地存档**（世界状态由服务器落盘，见下）。
 
 ### 背包序列化（serialize V2）
@@ -66,7 +72,10 @@ serialize() {
 ### 世界落盘（`server/store.js`）
 
 - 世界状态由服务器落盘到 `server/world/<房间名>.json`，模型为**服务器内存账本 + 磁盘快照**；重启服务器后按相同房间名进房自动恢复。
-- 落盘内容：**方块账本 / 掉落物 / 时间**（各端本地地形仍由种子确定性重建）。账本中**空气（`id=0`）显式保留**（Build 33 起）——确定性地形上的空气修改与「无账本项」不同义，否则区块重载/晚加入/快照恢复时被挖方块会复活。
+- 落盘内容：**方块账本 / 容器账本 / 熔炉账本 / 掉落物 / 时间**，以及 Build 34–36 新增的**房间共享账本**（游记共享标记、天域航路进度、御风赛道与逐人成绩、共享蓝图、遗迹解开与领取记录）。各端本地地形仍由种子确定性重建。
+- 房间共享账本的落盘形状（`server/store.js` `roomSnapshot`）：`journalMarkers`（数组 + `nextJournalMarkerId`）、`waymarks`（`[[键, {stage, byName}]]`）、`races`（赛道数组）+ `raceRecords`（`[[键, ms, byName]]`）、`blueprints`（服务端清洗后的权威对象数组）、`ruins`（`{键: {state, byName, at}}`）+ `ruinClaims`（`[[键, byId, byName, at]]`）。旧快照缺这些字段 → `Room.restore` 回落空表；坏项逐条跳过。
+- 账本中**空气（`id=0`）显式保留**（Build 33 起）——确定性地形上的空气修改与「无账本项」不同义，否则区块重载/晚加入/快照恢复时被挖方块会复活。
+- **漏斗索引不进快照**（Build 36）：服务器按方块账本重建 `dimensionHoppers`，纯派生数据；同理熔炉账本在恢复后按方块账本剪一遍，防幽灵槽位。
 - **原子落盘**（Build 31，S3）：统一先写同目录临时文件再 `rename` 替换，写入中途崩溃/掉电不留截断档。
 - **坏档归档**（Build 31，S2）：解析失败或形状非法（内层 entries/containers/drops 非数组）的快照移入 `server/world/corrupt/<原名>-<毫秒ts>.json` 保留现场并告警；`Room.restore` 对内层账本逐项校验、坏项跳过，畸形快照不再崩服。
 - 支持世界自动备份（面板配置 `backupIntervalMinutes` / `backupKeep`）与备份下载。
@@ -96,6 +105,13 @@ serialize() {
 | 视频设置/界面语言/JEI 偏好 | `cubeworld-settings` 等独立 key，全局不按存档 | 同左 | 不随存档切换；`language` 非法值回落 zh-CN |
 | 天域复潮/候潮/听潮状态 | 进存档（`aetherDusk` / `finalePrimordial` / `finaleDone`） | 房间权威**只进不退**，随房间快照落盘（`AETHER_STATE` / `FINALE_STATE`） | 换维透传携带；联机 `WORLD_INFO` 先达时暂存，`start` 落地（见 [Worldview](Worldview)） |
 | 纹章佩戴 | 进存档 `emblemWorn`（与 `finaleDone` 联合校验） | 同上 | 佩戴效果见 [Worldview](Worldview) |
+| 四界游记（揭图/发现/碑文/潮候） | 进存档 `journal`；揭图为 36 进制压缩串（上限每维 12000 格 / 发现 512 / 标记 64） | **个人数据不离开本机**，共享标记另进房间账本 `journalMarkers`（上限 256） | 揭图跨房不保留；旧档缺字段回落空游记 |
+| 天域航路进度 | 进存档 `waymarks` | 房间权威账本 `waymarks`（上限 96 座，严格顺序 + 一次性） | 键 = 结构锚点 `ax,az`；客户端收到本人回执后才扣材料 |
+| 御风赛道与成绩 | 进存档 `races` | 房间账本 `races` + `raceRecords`（每人每赛道只留更快一条） | 编辑递增修订号并清旧成绩；成绩键 `id#rev#byId` |
+| 建筑蓝图 | 进存档 `blueprints`（个人数组，每存档 ≤24 张） | 房间账本 `blueprints`（服务端重算维度/作者/修订号） | 个人 `byId=''`；共享蓝图归属存连接期 id，重连后原创建者可能失权 |
+| 遗迹账本与领取 | 进存档 `ruins`（解开 + 领取两表） | 房间账本 `ruins` + `ruinClaims`（全房一次性，先领者得） | 领取为终态，只有 op 重置可清；快照不存发奖明细，重启不补发 |
+| 潮候观测记录 | 进存档 `journal.phenomena`（每维一条 + 纪念标记） | 进个人档案；**现象本身不落盘**（按服务器时间确定性推导） | 旧档缺字段回落空；开关只影响表现，不影响已记录数据 |
+| 漏斗索引 | 不存（按方块账本重建） | 不存（`dimensionHoppers` 派生） | 纯派生数据，写进快照会与方块账本打架 |
 | 玩家皮肤 / 模型档 | localStorage `project-mc-skin-v1`（全局，不按存档） | `skin_set` 服务器内存账本（退房即删、重连重发，不进快照） | 上传 / 用户名拉取 / 默认三来源 |
 | LAN 主机 IP | localStorage `project-mc-lan-host`（全局） | — | 主界面 LAN 状态组件持久化（Build 23） |
 | 流体流动等级 / 方块状态家族 | 随方块修改增量自然进存档（状态 = 独立方块 id，零迁移） | 同左（联机账本同格式） | Build 26–28 状态家族：流体等级、门/床/活板门朝向开合、箱子/熔炉/头颅朝向与炉火态、红石灯亮灭；旧存档单格门加载时自动补齐上半（幂等迁移）。注意 `poweredBlocks` 不持久化——重载后红石灯保持落盘时的态，直到附近红石有更新 |
@@ -106,4 +122,4 @@ serialize() {
 - `localStorage` 是同步 JSON 全量写入，超长探索存档自动保存存在单帧尖峰（已知问题，见 [Known-Pitfalls](Known-Pitfalls)）。
 - 服务器侧校验器严禁 `Number(null)` 式强转（见玩家档案一节）。
 
-> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/core/Game.js（终局状态字段）源码核对；server/store.js（S2 坏档归档 / S3 原子落盘）、server/room.js（空气显式入账）源码核对；lan-multiplayer-design.md §2.1、§8；agent-notes/multiplayer.md（Idea-3C 玩家档案节）；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23、beta-build-31 / 33
+> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/player/Game.js（终局状态字段）、src/core/Journal.js / Waymarks.js / RaceTracks.js / Blueprints.js / Ruins.js / Phenomena.js（B34–B37 字段序列化）源码核对；server/store.js（S2 坏档归档 / S3 原子落盘 / B34–B36 房间账本快照）、server/room.js（空气显式入账、漏斗索引、熔炉清理）源码核对；agent-notes/journal.md、waymarks.md、races.md、blueprints.md、ruins.md、phenomena.md、multiplayer.md（B36 F-1/F-2）；lan-multiplayer-design.md §2.1、§8；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23、beta-build-31 ~ 37

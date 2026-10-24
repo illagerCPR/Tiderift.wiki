@@ -7,6 +7,7 @@
 Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机共用同一套客户端代码。联机采用**轻量主机（thin-host）+ 各端自跑**模型：
 
 - **服务器不是游戏权威，只是"账本 + 广播总线"**。Node 服务器（`server/`）只做：房间/玩家管理（多房间隔离）、seed 与 biomeScale 的唯一来源（host 决定）、方块/容器（箱子）/掉落物账本的 last-write-wins 仲裁、昼夜时间权威、消息广播与转发、世界落盘与玩家档案存储。
+- **Build 34–36 的两处扩张**：①**房间共享账本**（游记标记 / 航路进度 / 赛道与成绩 / 共享蓝图 / 遗迹）——这是"服务器清洗并重算权威字段"的定点写账本，不是方块仲裁；②**服务器固定节拍权威**（Build 36 的漏斗搬运与熔炉烧炼，`flowSweep` 200ms）——物品流第一次由服务器持续模拟，客户端联机时只显示、不自行搬运。两处都守住"不把客户端本地世界当权威"的边界。
 - **每个客户端本地确定性自模拟**：拿到相同 seed 后自行生成世界、自跑物理/AI/红石，对本地世界完全自洽（能单机运行）。网络只同步"本地产生的外部可见状态"增量，并接收"别人产生的状态"。
 
 ```
@@ -55,30 +56,31 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 | `src/main.js` | 入口：创建单个 `Game` 实例 + `MenuScreen` + `NetworkManager`，`window.game` 全局暴露 |
 | `src/version.js` | 版本常量（`BUILD` / `VERSION_LABEL`，主界面与 HUD 左下角引用） |
 | `src/i18n/` | 本地化核心（`t` / `setLocale` / `onLocaleChange`）、10 语言包 `locales/`（简中为零字典原文）、方块/物品/怪物名称 11 语字典 `names.js`（Alpha Build 5 起） |
-| `src/player/` | `Game`（中枢与主循环，每帧驱动物理/怪物/红石/方块/UI）、`Player`、`Controls`、`Physics`（含水中上岸助推）、`Inventory`、`Raycast`（含共享球体射线 `raySphereHit`）、`constants.js`（移动常量集中）；**域门面**（Build 32 轮 8 起）：`Summoning`（召唤）、`GlideWind`（滑翔/风）、`Endgame`（终局）、`Projectiles`（弹射物）、`Beacon`（信标）、`PortalSystem`（传送门）、`Placement`（放置/容器）、`AetherFinale`（天域终局/复潮）、`InteractionController`（点击消费协议） |
-| `src/world/` | 地形生成（SimplexNoise、`TerrainGenerator`）、生物群系 |
+| `src/player/` | `Game`（中枢与主循环，每帧驱动物理/怪物/红石/方块/UI，约 3000 行）、`Player`、`Controls`、`Physics`（含水中上岸助推）、`Inventory`、`Raycast`（含共享球体射线 `raySphereHit`）、`constants.js`（移动常量集中）、`PhenomenaView`（潮候表现与观测，Build 37）；**域门面**（Build 32 轮 8 起）：`Summoning`（召唤）、`GlideWind`（滑翔/风）、`Endgame`（终局）、`Projectiles`（弹射物）、`Beacon`（信标）、`PortalSystem`（传送门）、`Placement`（放置/容器/漏斗与熔炉 tick）、`AetherFinale`（天域终局/复潮）、`InteractionController`（点击消费协议） |
+| `src/world/` | 地形生成（SimplexNoise、`TerrainGenerator`）、生物群系；`structures/` 下 `tide_sluice` / `ember_circuit` / `frame_rack` 三种机关房（Build 35） |
 | `src/blocks/` `src/items/` | 方块/物品定义 + SVG 程序化纹理（模块顶层执行注册，属副作用导入，见下文 Worker 一节） |
-| `src/core/` | `World`、`Chunk`、`RedstoneSystem`、`Crafting`、`SaveSystem`、`LightEngine`、`Settings`、`BlockRegistry`/`ItemRegistry`、`FluidSim`（流体模拟）、`AirSupply`（氧气/溺水纯函数，Build 30）、`ModifiedBlocks`（账本与分桶索引）、`Portals`、`ItemCategories` |
-| `src/render/` | `Renderer`、`ChunkMesh`、`Sky`、`SVGTextures`、粒子/后处理/手持物/主菜单全景/远端快捷栏 |
+| `src/core/` | `World`、`Chunk`、`RedstoneSystem`、`Crafting`、`SaveSystem`、`LightEngine`、`Settings`、`BlockRegistry`/`ItemRegistry`、`FluidSim`（流体模拟）、`AirSupply`（氧气/溺水纯函数，Build 30）、`ModifiedBlocks`（账本与分桶索引）、`Portals`、`ItemCategories`；**New Horizon 新增的纯数据/纯函数模块**：`Journal`（游记，B34）、`Waymarks`（航路，B34）、`RaceTracks`/`RaceRun`（赛道与计时，B34）、`Blueprints`（蓝图与 RLE，B35）、`Ruins`（机关推导与判定，B35）、`HopperFlow`（搬运纯算法，B36）、`FurnaceTick`/`Smelting`（烧炼权威 tick，B36）、`Phenomena`（现象时间推导，B37） |
+| `src/render/` | `Renderer`、`ChunkMesh`、`Sky`、`SVGTextures`、粒子/后处理/手持物/主菜单全景/远端快捷栏；`GhostPreview`（蓝图幽灵预览，Build 35） |
 | `src/entity/` | `Mob`、`MobManager`、`RemotePlayer`（远端玩家）、`WitherAI`/`DragonAI`（Boss AI） |
 | `src/audio/` | `AudioEngine`（WebAudio 程序化合成音效/BGM/怪物语音，模块级单例，零音频资产） |
 | `src/workers/` | `TerrainWorker`(+`TerrainWorkerClient`)、`MeshWorker`(+`MeshWorkerClient`)——地形生成与网格构建下沉 Worker 线程 |
-| `src/ui/` | `MenuScreen`、`HUD`、`Hotbar`、`InventoryScreen`、`ChatBox`、`VideoSettings`、`CommandPanel`、`ChestScreen` 等 |
-| `src/net/` | `NetworkManager`（联机客户端网络层）、`playerColor`（玩家配色） |
+| `src/ui/` | `MenuScreen`、`HUD`、`Hotbar`、`InventoryScreen`、`ChatBox`、`VideoSettings`、`CommandPanel`、`ChestScreen` 等；New Horizon 新增 `JournalScreen`、`WaymarkScreen`、`RaceScreen`/`RaceHud`、`BlueprintScreen`、`FurnaceScreen`（B34–B36） |
+| `src/net/` | `NetworkManager`（联机客户端网络层，含各房间账本的 pending 缓存与 `onWorldStarted` 冲掉时序）、`playerColor`（玩家配色） |
 
 ## 服务器模块地图（`server/`）
 
 | 文件 | 职责 |
 |---|---|
 | `server/index.mjs` | 入口：http 管理面板 + WebSocket `/ws`，多房间管理 + `/api` 接口 |
-| `server/room.js` | 房间：玩家集合、方块/容器/掉落物账本、消息路由、世界恢复、踢人/清掉落物、玩家档案校验 |
-| `server/store.js` | 世界落盘 + 快照备份（`server/world/<房间名>.json`）、玩家档案读写（详见 [Save-Formats](Save-Formats)） |
+| `server/room.js` | 房间：玩家集合、方块/容器/熔炉账本、掉落物账本、消息路由、世界恢复、踢人/清掉落物、玩家档案校验、房间共享账本（游记/航路/赛道/蓝图/遗迹） |
+| `server/store.js` | 世界落盘 + 快照备份（`server/world/<房间名>.json`）、玩家档案读写、坏档归档 `corrupt/`（详见 [Save-Formats](Save-Formats)） |
+| `server/flow.js` / `server/furnace.js` | Build 36：漏斗搬运与熔炉烧炼的服务端薄壳（id 镜像表 + 共享纯函数再导出，见 [Server-Internals](Server-Internals)） |
 | `server/config.js` | 服务器配置（默认值 + 读写 `server/config.json`，面板改配置即生效并持久化） |
-| `server/ratelimit.js` | 令牌桶限速（六档 + 皮肤代理按 IP 限频，热生效） |
-| `server/protocol.js` | 消息类型常量与 `PROTOCOL_VERSION`（浏览器与服务器共用，见 [Network-Protocol](Network-Protocol)） |
-| `server/admin.html` | 服务器管理面板页面（房间/玩家/配置/世界/白名单/账号管理） |
+| `server/ratelimit.js` | 令牌桶限速（七连接级档 + 皮肤代理按 IP 限频，热生效） |
+| `server/protocol.js` | 消息类型常量（80 个）与 `PROTOCOL_VERSION`（浏览器与服务器共用，见 [Network-Protocol](Network-Protocol)） |
+| `server/admin.html` | 服务器管理面板页面（房间/玩家/配置/世界/白名单/账号管理/重置遗迹） |
 | `server/client-sim.mjs` | 双端验证模拟客户端 |
-| `server/test-*.mjs` + `run-all-tests.sh` | 17 个回归测试套件与 CI 同款一键跑批入口（另有 `tests/` 52 个纯 node 套件，见 [Testing-Guide](Testing-Guide)） |
+| `server/test-*.mjs` + `run-all-tests.sh` | **24** 个服务端回归套件与 CI 同款一键跑批入口（另有 `tests/` **61** 个纯 node 套件，见 [Testing-Guide](Testing-Guide)） |
 
 ## 关键横向约定
 
@@ -100,8 +102,22 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 - `Game` 不再直接实现各玩法的分支逻辑，而是按域拆为**门面对象**（构造时注入 `game` 引用）：召唤 `Summoning`、滑翔/风 `GlideWind`、终局 `Endgame`、弹射物 `Projectiles`、信标 `Beacon`、传送门 `PortalSystem`、放置/容器 `Placement`、天域终局/复潮 `AetherFinale`，鼠标输入统一经 `InteractionController`（点击消费协议显式化）。Game.js 由 3785 行收敛到 2321 行。
 - 迁移以**行为回归网**为前提：`tests/game-behavior.mjs`（node 级，假环境 `tests/lib/game-env.mjs`）先用行为钉子锁住可观察行为，再逐域搬迁；新增 Game 级行为应补对应的行为钉子而非直接堆进 `Game`。
 
-## 相关页面
+### 4. 服务器固定节拍权威（Build 36 起）
 
+Build 36 引入本项目**第一次由服务器持续模拟物品流**，与既有"客户端改 → 服务器广播"的容器路径并存：
+
+| 方面 | 约定 |
+|---|---|
+| 决策 | 搬运与烧炼的算法是**纯函数**（`HopperFlow.tickHopperFlow` / `FurnaceTick`），客户端与服务端**共用同一份实现**，不写第二套 |
+| 执行 | `server/index.mjs` 的 `flowSweep` 每 200ms 遍历房间推进；单机由 `Placement` 用同一纯函数推进 |
+| 客户端 | 联机时 `Placement` 的漏斗/熔炉推进方法**首行早退**——客户端只显示服务器结果，绝不本地转移 |
+| 分界 | 容器被漏斗管理时（本格是漏斗，或最近 1 秒内被搬运写过）服务器**拒绝客户端改写**并回 `container_deny` 回滚；熔炉则是 last-write-wins（玩家必须能给炉子塞燃料） |
+| 索引 | 漏斗索引是**纯派生**（按方块账本维护），不写进快照；熔炉账本随快照落盘并在恢复后按方块账本剪一遍 |
+| 配置 | `flowEnabled` / `flowIntervalMs` 热生效；漏改 `DEFAULTS`/`RANGES`/`loadConfig`/`applyConfig`/面板表单任一处都只剩代码兜底 |
+
+> 这条边界是 B36 的核心：**"谁在模拟"必须在协议层可知**——客户端不能因为本地也有一份算法就自行推进，否则两条路径会互相覆盖。
+
+## 相关页面
 | 主题 | 页面 |
 |---|---|
 | 确定性世界生成与联机根基 | [Deterministic-Worldgen](Deterministic-Worldgen) |
@@ -112,4 +128,4 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 | 体素光照 / 渲染 | [Lighting-Engine](Lighting-Engine) / [Rendering-Pipeline](Rendering-Pipeline) |
 | 开发与测试流程 | [Dev-Workflow](Dev-Workflow) / [Testing-Guide](Testing-Guide) |
 
-> 素材来源：README §项目结构、§架构要点、§局域网联机；lan-multiplayer-design.md §2.1-2.2、§3；agent-notes/ui-misc.md（CubeWorld 改造节、新建型 UI 惯例）；agent-notes/worldgen-structures.md（T5 批次备忘）
+> 素材来源：README §项目结构、§架构要点、§局域网联机；lan-multiplayer-design.md §2.1-2.2、§3；agent-notes/ui-misc.md（CubeWorld 改造节、新建型 UI 惯例）；agent-notes/worldgen-structures.md（T5 批次备忘）；agent-notes/journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md、multiplayer.md（B36 F-1/F-2 权威面）；docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md；src/ 与 server/ 源码实测（Game.js 约 3000 行、MSG 80、套件 61+24）

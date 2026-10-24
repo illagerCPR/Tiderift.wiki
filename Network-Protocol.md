@@ -5,9 +5,9 @@
 ## 传输与消息封装
 
 - 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
-- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **49** 个常量）。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **80** 个常量）。
 - 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
-- **协议版本协商**（Build 32）：`hello` 携带数字协议版本 `version`（`PROTOCOL_VERSION`，当前 **2**）。服务器校验：`version` 缺省按旧客户端放行并在 `welcome` 回 `legacy: true` 标记；版本号不一致则回 `kicked`（提示刷新页面）并断开，客户端停止自动重连。`welcome` 同时回 `protocol` 字段。Build 33 因新增重连握手消息把版本从 1 升至 2。
+- **协议版本协商**（Build 32）：`hello` 携带数字协议版本 `version`（`PROTOCOL_VERSION`，当前 **2**）。服务器校验：`version` 缺省按旧客户端放行并在 `welcome` 回 `legacy: true` 标记；版本号不一致则回 `kicked`（提示刷新页面）并断开，客户端停止自动重连。`welcome` 同时回 `protocol` 字段。Build 33 因新增重连握手消息把版本从 1 升至 2；**Build 34–37 只新增消息类型，不改变既有消息语义，协议版本保持 2**。
 - `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
 
 ## 消息类型全表（与 `server/protocol.js` 对账）
@@ -51,6 +51,18 @@
 | `skin_set` | `data`（64×64 皮肤 PNG 的 dataURL，校验 `data:image/png;base64` 前缀 + 16KB 体积防线）、`model`（归一为 classic/slim） | 进房后（WELCOME 即发）；皮肤设置保存后实时重发 |
 | `aether_state` / `finale_state` | 复潮开关 / 献证（锁首献者坐标）/ 听潮 `startTs` 等终局状态 | 复潮仪式、三潮之证献证、听潮仪式触发时上报（服务器权威**只进不退**） |
 | `world_ready` | `recoveryId, dim`（Build 33 新增） | 断线重连恢复：客户端应用完目标维度权威快照后上报，等服务器 `world_resumed` 确认（恢复期间其余消息被门控） |
+| `journal_marker` | `dim, x, y, z, label, color`（Build 34-A） | 分享一个个人游记标记到房间（**只有明确点"分享"才发**；揭图数据永不外发）。服务器清洗坐标/文本/颜色并生成 `id` 与 owner 字段 |
+| `journal_marker_delete` | `id` | 删除共享标记（仅 owner 或房间 `operator`；越权静默拒绝，不回错误码） |
+| `waymark_submit` | `key, stage`（`key` = 结构锚点 `"ax,az"`，`stage` = 1..3）（Build 34-B） | 提交天域旧航路的一个修复阶段（严格顺序 + 一次性；**收到本人回执后才扣材料**） |
+| `race_save` | `id?, name, dim, mode, points:[{x,y,z}]`（Build 34-C） | 新建/编辑御风赛道；服务器分配修订号并重算归属 |
+| `race_delete` | `id` | 删除赛道（创建者或 `operator`） |
+| `race_record` | `id, revision, ms`（**必须是整数毫秒**） | 上报完赛用时；服务器只留更快的一条，修订号不符直接丢弃 |
+| `ruin_state` | `key`（Build 35-D） | 上报本人解开了某处机关（判定在客户端；服务器只校验键合法性、维度一致与一次性） |
+| `ruin_claim` | `key` | 领取机关房纪念奖励（**全房一次性**，先到者得） |
+| `blueprint_save` | `blueprint:{id, name, size, palette, data}`（Build 35-E） | 分享建筑蓝图到房间；服务器重算维度/作者/修订号并清洗尺寸、体积与压缩串上限 |
+| `blueprint_delete` | `id` | 删除共享蓝图（创建者或 `operator`） |
+| `furnace_open` | `x, y, z`（Build 36-F2） | 打开熔炉时请求权威状态（只回本人一条） |
+| `furnace_set` | `x, y, z, input, fuel, output` | 玩家改动熔炉三个内容槽；**进度字段一律以服务器为准**，客户端发什么都不采信 |
 
 ### 服务器 → 客户端（S2C）
 
@@ -90,6 +102,27 @@
 | `aether_state` / `finale_state` | 服务器权威的复潮 / 终局状态（听潮 `startTs` 经服务器时钟重排） | 状态变更广播；随房间快照落盘，重连/重启不回退 |
 | `colossus_slam` | `id?` + 落点坐标（不含发起者，各端本地结算伤害 + 击退 + 粒子） | 守誓巨像跳跃震地事件 |
 | `world_resumed` | `recoveryId, dim`（Build 33 新增） | 重连恢复确认：服务端收到 `world_ready` 后回执，客户端据此重新开放联机状态收发 |
+| `journal_marker_add` | `marker`（Build 34-A） | 共享标记入账后广播（**含分享者本人**，多端一致） |
+| `journal_marker_removed` | `id, by` | 共享标记删除广播 |
+| `journal_markers` | `markers: []` | 进房/重连全量下发房间共享标记（客户端在 `onWorldStarted()` 统一冲掉缓存） |
+| `waymark_update` | `key, stage, byId, byName` | 航路阶段入账后广播（含提交者本人） |
+| `waymark_deny` | `key, stage, current, reason` | 拒绝提交并回权威当前阶段（客户端据此**不扣材料**） |
+| `waymarks` | `list:[[key, stage, byName], ...]` | 进房/重连全量下发航路进度 |
+| `races` | `tracks:[...], records:[[key, ms, byName], ...]` | 进房/重连全量下发赛道与逐人最佳 |
+| `race_update` | `track` | 赛道新增/编辑后广播（含保存者本人） |
+| `race_removed` | `id` | 赛道删除广播 |
+| `race_record_update` | `id, revision, byId, byName, ms` | 成绩入账广播（只广播更快的一条） |
+| `race_deny` | `id, reason` | 保存/删除/上报被拒 |
+| `ruin_state` | `ruins: {键: {state, byName, at}}`（与 C2S 同一条消息，S2C 为全量形态） | 进房/重连/op 重置后的**全量**下发（形状与 `Ruins.serialize()` 同构，客户端直接 `reset`） |
+| `ruin_update` | `key, state:'solved', byId, byName, at` | 机关解开入账广播（含提交者本人，多端顺序一致） |
+| `ruin_claimed` | `key, byId, byName, at` | 领取成功回执，**只发领取者本人** |
+| `ruin_deny` | `key, reason`（`key`/`dim`/`rate`/`limit`/`locked`/`claimed`） | 上报/领取被拒 |
+| `blueprints` | `blueprints: []` | 进房/重连全量下发房间共享蓝图 |
+| `blueprint_update` | `blueprint` | 保存/编辑广播（含提交者） |
+| `blueprint_removed` | `id` | 删除广播 |
+| `blueprint_deny` | `id, reason` | 保存/删除被拒 |
+| `container_deny` | `x, y, z, items, d, by:0`（Build 36-F1） | 该容器正被服务器漏斗搬运管理时，拒绝客户端改写并回**权威内容**，客户端据此回滚本地并把打开的箱子界面刷新为服务器内容 |
+| `furnace_set` | `x, y, z, d, by, input, fuel, output, burnTime, burnMax, cookTime`（与 C2S 同名双向） | 熔炉内容或进度广播；内容变化即时发，进度按 **500ms** 节拍只同步正在烧的炉子 |
 
 ## 账本与同步模型
 
@@ -137,6 +170,27 @@
 - 方块/容器/掉落物/怪物/红石/弹道/`player_state` 等全部经 `broadcastDim` **只转发给同维度在线玩家**；跨维度拾取一律拒绝。
 - 换维流程：`switch_dimension` → 全体广播 `player_dimension` → 向切换者下发 `dimension_world`（目标维度方块/容器账本全量）+ 同维度掉落物回放 + 同维度 `player_join` 回放。维度地形由种子确定性生成（见 [Dimensions-Portals](Dimensions-Portals)、[Deterministic-Worldgen](Deterministic-Worldgen)）。
 
+### 房间共享账本（Build 34–36）
+
+Build 34–35 的探索/建造内容共用同一套「房间权威账本」模板（`race_*` 是首个实现，`waymark_*` / `ruin_*` / `blueprint_*` / `journal_marker*` 照抄）：
+
+| 环节 | 约定 |
+|---|---|
+| 写入 | 客户端发一条 C2S 意图（坐标/文本/阶段/成绩），**服务器清洗并重算权威字段**（id、owner、维度、作者、修订号）后再入账 |
+| 广播 | 入账后向同房间广播一条 S2C（**含提交者本人**，保证多端顺序一致）；被拒时单独回 `*_deny` 并附原因 |
+| 全量 | 进房 / 重连 / op 重置时用一条全量消息下发整张表（`journal_markers` / `waymarks` / `races` / `blueprints` / `ruin_state`） |
+| 时序 | 全量消息通常紧跟 `WORLD_INFO` 到达，此时客户端可能仍在重建世界 → `NetworkManager` 先缓存（`_pendingXxx`），在 `onWorldStarted()` 统一冲掉 |
+| 落盘 | 随房间快照写入 `server/world/<房间名>.json`；旧快照缺字段回落空表，坏项逐条跳过 |
+| 限速 | 房间内写入令牌桶 **突发 20 + 每分钟补 10**（`allowXxxWrite`）；连接级另按档限速（见下） |
+
+| 账本 | 键 | 上限 | 特殊语义 |
+|---|---|---|---|
+| 游记共享标记 `journalMarkers` | 服务端生成 `j-<n>` | 256 条（丢最旧） | **个人标记不入账**；只有点「分享」才上报；揭图数据永不外发 |
+| 天域航路 `waymarks` | `"ax,az"` | 96 座 | 严格顺序 + 一次性；客户端收到本人回执才扣材料 |
+| 御风赛道 `races` / `raceRecords` | 赛道 id / `id#rev#byId` | 24 条 / 240 条 | 编辑递增修订号并清旧成绩；成绩只留更快一条 |
+| 共享蓝图 `blueprints` | 服务端分配 id | 24 张 | 服务器重算维度/作者/修订号；超限尺寸/体积/串长直接拒 |
+| 遗迹 `ruins` / `ruinClaims` | `"维度|类型|锚点x|锚点z"` | 96 处 | 解开单向；领取**全房一次性**（先到者得），op 可重置 |
+
 ### 断线重连：先恢复后开放（Build 33）
 
 自动重连不再是「连上就收发」，而是**先恢复目标维度的权威状态、经握手确认后再开放联机收发**：
@@ -158,10 +212,10 @@
 
 背包/物品栏不做全量实时同步（各端自管），联机仅同步快捷栏快照、手持槽位与生命/饥饿（见 [Inventory-Crafting](Inventory-Crafting)、[Save-Formats](Save-Formats)）。
 
-## 限速：令牌桶六档（Idea-4C；Build 32 由三档扩为六档）
+## 限速：令牌桶八档（Idea-4C；Build 32 由三档扩为六档，Build 35 增 `ruin`）
 
 - `server/ratelimit.js` 提供按连接实例化的 lazy-refill 令牌桶；限额单位为**次数/分钟**，`0 = 不限制`。
-- 六个档位（`tierOf` 映射，未列出的消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢）：
+- 七个**连接级**档位（`tierOf` 映射，未列出的消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢），加上一个**按来源 IP** 的 `skinFetch` 档，共八项：
 
 | 档位 | 覆盖消息 | 默认值（次/分钟） |
 |---|---|---|
@@ -171,6 +225,7 @@
 | `join`（Build 32） | `create_room` / `join_room` / `switch_room`（每条触发一次整账本回放的重操作） | 30 |
 | `skin`（Build 32） | `skin_set`（16KB 皮肤数据向全房广播） | 30 |
 | `profile`（Build 32） | `profile_save`（整档字段校验 + 节流落盘） | 60 |
+| `ruin`（Build 35） | `ruin_state` / `ruin_claim`（每次解开或领取才发一条，低频；房间内另有 20+10/min 令牌桶二次把关） | 120 |
 
 - 另有 `skinFetch` 档（默认 30 次/分钟）按**来源 IP** 限制 `GET /api/skin/` 皮肤代理，超限回 429 + `Retry-After`（Build 32，S7）。
 - 阈值活读 `config.rateLimits`：管理面板改配置**热生效**（详见 [Server-Internals](Server-Internals)）。
@@ -196,4 +251,4 @@
 
 > 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
-> 素材来源：project-mc/server/protocol.js（49 常量实测，Build 33 新增 `world_ready` / `world_resumed`）、project-mc/server/room.js、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读）、project-mc/server/ratelimit.js（六档）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 / 33（新消息）
+> 素材来源：project-mc/server/protocol.js（**80** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息）、project-mc/server/room.js、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep`）、project-mc/server/ratelimit.js（七连接级档 + skinFetch）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2）、journal.md、waymarks.md、races.md、ruins.md、blueprints.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 37（新消息）

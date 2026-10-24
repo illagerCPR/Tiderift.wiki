@@ -25,6 +25,15 @@
 - **门 / 活板门**：右键开关木门与活板门（铁门仅红石）；红石供电切换**整扇门**状态（Build 27 起为真实状态切换，门板 3/16 薄板形制——关门挡人、开门可过，形制细节见 [方块图鉴](Blocks)）。
 - 红石灯、红石火把自带光照，可兼作照明。
 
+## 机关房里的红石（Build 35）
+
+下界的**烬火回路房**是一处用红石驱动的可解遗迹：中央石墩上点着红石火把，四向各有一条支路，但**每条第 2 格的导线出厂时是缺失的**（断线）。把缺的导线补上，信号就会沿支路传到红石灯，四盏灯全部亮起即视为解开。
+
+- 厅内两处料架上备着 `redstone_wire`，挖下来就是红石粉，不必自备材料。
+- 预置导线在区块加载时**不会自动通电**（红石系统只处理被扰动过的格），所以"每条支路都必须留断线"是设计前提：没有断线就永远点不亮。
+- 判定只认**点亮态**的红石灯（`redstone_lamp_lit`），未充能态不算。
+- 解开后可领取纪念奖励（见[结构总览](Structures)的「可动手解开的遗迹」一节）。
+
 ## 联机行为
 
 - 红石状态在**各端独立收敛**，拉杆/按钮的状态会低频广播同步给其他玩家。
@@ -41,4 +50,4 @@
 - [方块图鉴](Blocks)、[物品图鉴](Items)
 - [合成与背包](Inventory-Crafting)
 
-> 素材来源：project-mc/src/core/RedstoneSystem.js、project-mc/src/blocks/BlockDefs.js（元件注册核对）、project-mc/README.md（联机同步与已知限制）
+> 素材来源：project-mc/src/core/RedstoneSystem.js、project-mc/src/blocks/BlockDefs.js（元件注册核对）、project-mc/docs/agent-notes/ruins.md（烬火回路房机关机制）、project-mc/README.md（联机同步与已知限制）；GitHub Release beta-build-35

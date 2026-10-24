@@ -30,6 +30,9 @@
 | `rateLimits.skin` | `skin_set` 每分钟容量（Build 32） | `30` | 0 ~ 100000 |
 | `rateLimits.profile` | `profile_save` 每分钟容量（Build 32） | `60` | 0 ~ 100000 |
 | `rateLimits.skinFetch` | 皮肤代理按来源 IP 限频（Build 32） | `30` | 0 ~ 100000 |
+| `rateLimits.ruin` | 遗迹上报/领取每分钟容量（Build 35） | `120` | 0 ~ 100000 |
+| `flowEnabled` | 漏斗搬运总开关（Build 36；关掉后漏斗只是个能装的容器） | `true` | 布尔 |
+| `flowIntervalMs` | 漏斗搬运节拍毫秒（Build 36；sweep 粒度即 200ms，配更小无意义） | `200` | 200 ~ 5000 |
 | `backupIntervalMinutes` | 自动备份间隔分钟（0 = 关闭） | `0` | 0 ~ 14400（最多 10 天） |
 | `backupKeep` | 每房间保留备份份数 | `10` | 1 ~ 50 |
 | `adminToken` | 管理口令（空 = 关闭鉴权） | `""`（空） | 字符串 ≤64 |
@@ -57,7 +60,7 @@
 
 ## 限速说明
 
-六档**令牌桶**限速（`server/ratelimit.js`，Build 32 由三档扩为六档），限额 = **每分钟消息数**，`0` = 不限制：
+七档**令牌桶**限速（`server/ratelimit.js`，Build 32 由三档扩为六档、Build 35 增 `ruin`），限额 = **每分钟消息数**，`0` = 不限制：
 
 | 档位 | 覆盖消息 | 默认容量 | 阈值依据 |
 |---|---|---|---|
@@ -67,6 +70,7 @@
 | `join` | `create_room` / `join_room` / `switch_room`（重操作，每条触发整账本回放） | `30` | Build 32 |
 | `skin` | `skin_set`（16KB 皮肤数据向全房广播） | `30` | Build 32 |
 | `profile` | `profile_save`（整档字段校验） | `60` | Build 32 |
+| `ruin` | `ruin_state` / `ruin_claim`（每次解开或领取才发一条） | `120` | Build 35；房间内另有 20+10/分令牌桶二次把关 |
 
 另有 `skinFetch` 档（默认 30 次/分钟）按**来源 IP** 限制皮肤代理 `GET /api/skin/`，超限回 429。
 
@@ -103,4 +107,4 @@
 - 服务器内部实现：[服务器内部](Server-Internals)；协议与账本：[网络协议](Network-Protocol)
 - 存档边界：[存档格式](Save-Formats)；联机限制：[联机已知限制](Multiplayer-Limitations)
 
-> 素材来源：README §局域网联机（§1/§4/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6、Idea-3C/4B/4C）、server/config.js、server/store.js、server/ratelimit.js、start.sh / start.cmd、src/player/Game.js（autoSaveInterval）
+> 素材来源：README §局域网联机（§1/§4/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6、Idea-3C/4B/4C、B36 F-1 配置五处）、ruins.md（`ruin` 档）、server/config.js（`flowEnabled` / `flowIntervalMs` / `rateLimits.ruin`）、server/store.js、server/ratelimit.js、start.sh / start.cmd、src/player/Game.js（autoSaveInterval）；GitHub Releases beta-build-31 / 32 / 35 / 36

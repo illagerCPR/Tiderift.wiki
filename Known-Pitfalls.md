@@ -98,6 +98,10 @@
 - **命令面板打开瞬间弹出暂停菜单** → 指针锁 unlock 路径的 `_setupPauseOnUnlock` 不知道面板可见 → 该防护点要加 `commandPanel.visible` 判断；C 键本身有三重门（cheatsEnabled / running / deathScreen.visible）。（ui-misc）
 - **背包界面开关几次后监听器成堆/内存只涨不降** → `InventoryScreen` 曾无 `dispose()`：3 个 document 监听器 + tooltip/cursorEl/el 全部悬挂 → 新建型 UI 一律补 `dispose()` 并在 `_disposeWorld()` 单点收口；`World.unloadChunk` 要同时释放 lightMesh geometry（曾漏，区块反复加载即泄漏）；`returnToMenu` 后共享 scene 残留投射物与光柱同理收口。（Build 31 批次二，`tests/leak-guards.mjs` 钉住）
 - **退出/换维后旧世界图集残留（异步启动完成又挂回）** → 世界图集与网格材质必须在退出、换维及**异步启动取消**时释放；`start` 中途失败也要回收 worker 与 mob manager；异步图集加载完成时世界已销毁则不得再挂回（重复清理幂等：builder 材质与世界图集只释放一次，水纹理缓存可复用）。（Build 33，`game-behavior` B32-8 断言钉住）
+- **游记界面一打开就报 null（`game.journal` 未定义）** → 新建型子系统的创建顺序写错：JournalScreen 的 `render()` 直接读 `game.journal` → **先建 Journal → 再 `reset(loadData.journal)` → 最后建 JournalScreen**，反序必炸。（Build 34-A）
+- **`N` / `G` / `B` 面板打开时还能挖方块/攻击/蓄力弓** → 新界面漏进 `_anyInputBlockingUI()` 清单 → 三个界面的 `visible` 都要并入该清单（与背包/箱子同款门控），否则指针锁下的世界输入会穿透面板。（Build 34–35）
+- **蓝图幽灵预览关闭后场景残留/材质被二次释放** → 预览的共享 `geometry`/`material` 是模块级单例，关闭时**不得**释放；每次重建的轮廓 `LineSegments` 的 geometry/material 与 `InstancedMesh.instanceMatrix` 缓冲必须显式释放（`InstancedMesh.dispose()`）；轮廓材质别在建时就 `dispose`，否则关闭时二次释放同一材质。（Build 35-E，`leak-guards` 同款纪律）
+- **`PHENOMENES` 写成 `PHENOMENA`（拼错导入名）只在浏览器启动时才暴露** → `node --check` 只查语法不查标识符，纯模块套件也覆盖不到要真 DOM 的 `JournalScreen` → 新增浏览器侧代码必须跑 `tests/game-behavior.mjs`（boot 断言会在 `start()` 的 try/catch 里把它暴露成 `running=false`）或真实浏览器手测；只跑本批新套件不够。（Build 37-G）
 
 ### i18n 批次（Build 5–7）
 
@@ -129,6 +133,13 @@
 - **被挖方块"复活"（区块重载/晚加入/重启恢复后又在）** → 空气（`id=0`）修改曾被当「无账本项」从服务端账本**删除**——确定性地形上的空气是显式修改，不是没改过 → 0 值必须照常写账本、随回放与落盘同步；远端落地也要写入**本地** `modifiedBlocks`（`applyRemoteBlock` 不再传跳过标志），否则本端区块卸载重载后远端修改丢失；`_applyingRemote` 防回环标志用 try/finally 兜底（回调抛错会卡死在"应用远端"态）。（Build 33）
 - **重连后联机状态错乱（维度不对/过期回放污染新世界）** → 重连不能"连上就收发" → 先应用目标维度权威快照 → 发 `world_ready{recoveryId,dim}` → 等 `world_resumed` 确认才开放收发；恢复途中换房/换维/再断线/世界重建要**取消旧恢复序列**（recoveryId 对不上的迟到回执丢弃）；恢复期间仅白名单消息（hello/join_room/world_ready/ping/pong/switch_room/leave_room/chat）放行。（Build 33）
 - **潜影盒掉落在联机路径丢内容** → 广播/重放/归属锁拒绝补发三条路径都要带完整 27 槽 `data`（补发曾只给裸条目）→ 改任何 drop 路径先核对 `data` 透传；归属锁 deny 补发是最容易漏的一条。（Build 33）
+- **房间账本"整张表丢失"（赛道/航路/蓝图进来是空的）** → 全量消息紧跟 `WORLD_INFO` 到达，此时 `Game.start` 可能仍在重建世界，直接写入会被 `_disposeWorld` 清掉 → 一律先缓存 `NetworkManager._pendingXxx`，在 `onWorldStarted()` 统一冲掉（`RACES` 还要在 `Game.start` 末尾再冲一次，只挂一处会在"消息晚于世界就绪"的时序里丢整张表）；换房/断线/重连必须清空本地共享账本缓存。（Build 34–35）
+- **航路修复"点了没扣材料但也没生效"/材料白扣** → 材料扣减时机错：联机提交是"客户端发 → 服务器校验 → 广播含本人" → **必须在收到本人回执（`byId === selfId`）后才扣材料**；被拒（`waymark_deny`：别人抢先/阶段不对/非天域/限速）时不能扣。同理航标芯方块**只由提交方放置**，远端回执不得再 `setBlock`（否则各端重复写、广播放大）。（Build 34-B）
+- **漏斗在客户端也自己搬 → 与服务器结果互相覆盖** → 联机时 `Placement.updateHopperFlow` **首行早退**，客户端只播显示、绝不本地转移；服务器每 200ms 用同一纯函数推进并以 `container_set {by:0}` 广播。（Build 36-F-1）
+- **玩家用旧箱子视图覆盖刚被漏斗搬走的物品** → `Room.onContainerSet` 必须用 `_isFlowManaged` 分界：该格是漏斗，或该容器最近 1 秒内被搬运写过（`_flowHot` 热窗口）→ 拒绝客户端改写并回 `container_deny` 权威内容，客户端据此回滚。**改这条判定前先想清楚这个竞态**。（Build 36-F-1）
+- **两人同时开同一个熔炉各产一份** → 熔炉进度曾由"谁开着谁算" → 联机时 `Placement.updateFurnaces` 首行早退，**进度与产出全部归服务器**（`flowSweep` 里的 `tickFurnaces`，dt 钳到 1s 防进程挂起后大步长追赶）；C2S 的 `furnace_set` 只接受三个内容槽，进度字段一律以服务器为准。（Build 36-F-2）
+- **"这是不是我保存的赛道/蓝图"永远对不上** → 服务器 `player.id` 是数字、账本里的 `byId` 是字符串 → 所有比较统一 `String(a) === String(b)`；用 `byId` 查远端玩家时两种键都要试（先字符串再 `Number`，非有限值不查），否则界面恒显示兜底名。注意共享蓝图/赛道记的是**连接期 id**，重连后原创建者可能失权（首版无登录体系）。（Build 34-C / 35-E）
+- **遗迹解开了但联机没记账/没发奖** → 解开瞬间若正好处于世界重建（`net._ready === false`），`sendRuinState`/`sendRuinClaim` 返回 false 且**不重试**；解封的方块改动也可能丢 → 重连后重复上报是幂等的（不会重复发奖），走近机关房再判定一次即可；**不要为此新增协议或补发逻辑**。（Build 35-D）
 
 ## 6. 服务器与测试
 
@@ -139,7 +150,7 @@
   → 跑批前清空 `server/world/` 与 `server/config.json`（`run-all-tests.sh` 已自动处理）；断言鉴权的用例必须带 Bearer 头（从 config.json 读未过期账号），否则 401 假阴性；收尾必须 POST /config 还原默认。（multiplayer）
 - **管理面板改限速不生效** → RateLimiter 构造期缓存了容量 → getLimit 闭包必须**每次 allow() 现取** `config.rateLimits`（tokens 超新容量自动收敛），勿缓存容量值。（multiplayer）
 - **下载中文房间名备份报 invalid character** → Content-Disposition 头只放 ASCII → 房间名先过 `[^\w-] → _` 清洗再进 header（`roomFileName` 中文保留只用于磁盘文件名）。（multiplayer）
-- **心跳/普通消息被限速误杀，或丢包日志刷爆** → `tierOf` 现认六档（chat/block/state/join/skin/profile，Build 32 扩档），**未列出的消息**与 PING/PONG/HELLO **天然豁免**（心跳绝不丢）
+- **心跳/普通消息被限速误杀，或丢包日志刷爆** → `tierOf` 现认七档（chat/block/state/join/skin/profile/ruin，Build 32 扩六档、Build 35 增 `ruin`），**未列出的消息**与 PING/PONG/HELLO **天然豁免**（心跳绝不丢）
   → 新增高频消息先确认豁免语义（豁免靠「不在档位表」，勿把高频消息加进档位表）；超限丢包日志走 10s sweep + WeakMap 增量快照聚合，勿逐包写（200 条环形缓冲瞬间刷爆）。（multiplayer）
 - **测试/冒烟硬编码方块 id** → 方块 id 数字会随注册顺序变化 → 一律 `BlockRegistry.getByName(name).id`（曾因硬编码 54/80 误判"门未生成"）。（dimensions-portals）
 - **快照与落盘内容对不上 / 容器幻影物品** → `roomSnapshot` 与 `saveRoom` 分叉了两套序列化；容器数量校验钳位不当
@@ -151,6 +162,11 @@
 - **CREATE/JOIN 后同一玩家在两个房间同时登记（幽灵成员）/ 重复建房被夺 host** → 登记前先 `leaveCurrentRoom`（与 switchRoom 同语义）；房间名统一 trim + 截断 40 字符（内存 key 与落盘文件名同口径）。（Build 31 批次一 S4/S5）
 - **版本号 bump 漏改测试钉值/全仓 sed 扫改** → 版本钉值只能写在 `tests/version-pin.mjs`（含「tests/ 无第二处 BUILD 钉值」元断言），其他套件一律 `import { BUILD }`；同理 CI 步骤名/开发者文档不写会漂移的计数。（Build 31 批次三）
 - **复制粘贴第二份测试 runner（断言样板漂移）** → tests/ 与 server/ 各自只有一份框架（`tests/harness.mjs` / `server/test-lib.mjs`），`framework-guard` 元断言把守：无第二处本地 runner、无复制粘贴失败样板、每个套件都 import 本侧框架、套件数量下限防目录被清空的假绿。（Build 32 轮 7）
+- **新增房间账本后整批服务端套件"断言全过但进程非 0"** → `roomSnapshot` 直接 `room.journalMarkers.values()`，而既有套件（如 `test-t5`）会用**对象字面量**当假 Room 调 `store.saveRoom` → 每个账本字段都写成 `room.xxx ? [...] : []`（对不完整房间对象鲁棒）；B34-A 与 B34-B 各踩过一次。（Build 34）
+- **漏斗/熔炉方块 id 与服务器镜像表不一致** → 服务器不 import 客户端注册表，`server/flow.js` 的 `HOPPER_FACING_BY_ID`（217–220）与 `server/furnace.js` 的 `FURNACE_ID_INFO`（71 / 200–206）是**注册顺序的镜像**，由套件逐 id 用 `BlockRegistry` 对拍钉住 → **在 `BlockDefs.js` 中部插方块 = 同时打破镜像表与旧存档**，只能尾部追加。（Build 36）
+- **服务器凭空给结构箱子建了空容器，覆盖 loot** → 容器/熔炉只有在"该格在方块账本里且 id 属于对应家族"时才允许创建空条目 → 未开过的结构箱子不在方块账本里，因此不会被漏斗凭空覆盖战利品；客户端单机侧同理按 `getBlock` 的 def 判定。（Build 36-F-1/F-2）
+- **漏斗索引写进快照后与方块账本打架** → `dimensionHoppers` 是**纯派生**数据（按方块账本维护，恢复时重建、重置世界时清空），**不进 `roomSnapshot`**；熔炉账本则要落盘，并在恢复后按方块账本剪一遍防幽灵槽位。（Build 36-F-1/F-2）
+- **改漏斗搬运开关后只剩代码兜底（面板不生效/重启丢值）** → `flowEnabled`/`flowIntervalMs` 必须**五处同改**：`config.js` 的 `DEFAULTS` + `RANGES` + `loadConfig` 数值键白名单 + `applyConfig`（布尔专用分支）+ `admin.html` 表单回显与提交；漏任何一处都只剩代码兜底，`flowIntervalMs` 合法区间 [200, 5000]。（Build 36-F-1）
 
 ## 7. 世界生成参数
 
@@ -180,6 +196,10 @@
 - **存档重载后瀑布断流** → 流体是**扰动触发**扩散，区块重载后流动格无人再扰动就永远静止在半空
   → 区块加载/重载时扫描流动格**再入队**（FluidSim 计划队列收口）；同款思路：作物重载回填。（Build 26）
 - **不同高流体侧面被误剔成"透墙"** → 同型流体剔除不分高度 → 顶/底面恒剔，侧面仅**同高**剔（不同高必须画台阶侧壁）；`_mergeWaterTops` 贪心合并按 (y, 高度) 分层，只按 y 合并把不同水位焊成一张平面。（Build 26）
+- **把航标方块塞进 `solveTower()` → 新旧存档两种塔** → 航标不是生成物，而是三阶段修复后经 `World.setBlock` 放上去的；塔的选址/箱子/碑文在既有世界已落盘，改 `solveTower` 几何会让老存档的塔"变形"并触发 `structure-determinism` 失败 → 只追加"修复后放置"，不动 solver。（Build 34-B）
+- **把"重新点亮旧航标"写成"旧荧石原本是灭的"** → 塔顶四角荧石一直就是普通照明（light 15），修复产生的是**新的**航标芯方块 + 游记"已修复"标记 + 导航 → 叙述与实现都别把旧荧石当熄灭状态。（Build 34-B）
+- **下界机关房出现数比另两维高一个数量级** → `ember_circuit` 用 cell 24 / chance 0.5 时，下界腔体门控通过率远高于群系/平坦门控
+  → 只动 `EMBER_CIRCUIT_DEF` 自己的常量（cell 24→32、chance 0.5→0.05，salt/attempts 不变），另两维与所有其它结构常量一字未动；调完用等面积扫描复测（实测 298→24）。（Build 35-D）
 
 ## 8. 生存交互与物理
 
@@ -218,6 +238,14 @@
 - **氧气/溺水结算随帧率漂移** → 按帧扣气的旧实现高帧率氧气消耗翻倍 → `src/core/AirSupply.js` 纯函数按 dt 折算：满氧 300 tick=15 秒、耗尽每秒扣 2 血（`DROWN_INTERVAL=1.0` 计时器，不持久化）、出水 600 tick/s 回氧约半秒回满；60/30fps 行为一致。（Build 30）
 - **空桶舀不到水/岩浆（舀取恒落空）** → 射线拾取把流体源当"不可选"跳过，舀取分支永远拿不到目标 → 流体**源**方块要对桶类物品可选中（Build 32 修复）；流动流体仍不可舀（Build 26 语义）。同类排查先看"选块是否命中"，别先怀疑交互分支。（Build 32）
 - **手持弓/末影之眼右键被静默吞掉** → 放置重叠守卫（防方块放进自己身体）曾站在 `if (blockDef)` 外面，非方块物品的右键分支被一并拦死 → 守卫只在**手持方块**时生效（移入 `if (blockDef)`）；弓蓄力、掷末影之眼等行为回归已钉进 `mob-ray-select`/`game-behavior` 链路。（Build 32 轮 9 步 1，H1）
+- **暂停/死亡后竞速计时不停（回到游戏还在跑）** → `PauseMenu.show`/`DeathScreen.show` 会置 `game.paused=true`，而 `Game.update` 在 paused 时整段跳过——`_updateRace` 里的 `if (this.paused)` 永远等不到那一帧 → 两处 `show()` 各自显式调 `game._cancelRace(…)`；其余取消条件（换维/标桩被拆）仍留在 `_updateRace` 里。（Build 34-C）
+- **跑到终点却没有成绩** → 客户端 `sendRaceRecord` 用 `Number.isInteger` 校验，而 `run.elapsedMs` 是浮点 → 上报前 `Math.round`；服务端对非整数静默丢弃（无日志）。同类"静默丢弃"先查类型校验。（Build 34-C）
+- **高速滑翔"穿门而过没算检查点"** → 单帧位移可达数格，逐帧点距判定会漏 → 触发用「上一帧位置 → 本帧位置」的**线段距离**（半径 7 格）；单帧最多推进一个点位（检查点与终点同帧只算前者）。（Build 34-C）
+- **长边方向上"第二角"被拒（捕获失败）** → 两次点选的可达判定按**每次点选当场的玩家位置**（`isWithinCaptureReach`），不是按包围盒对角 → 按对角判定会让"一头点第一角、走到另一头点第二角"误拒；含未加载区块时拒绝保存（别把空洞读成空气）。（Build 35-E）
+- **遗迹"关键件被挖毁"误判/未加载区块被当成缺件** → 判定读块必须走账本优先采样器 `makeWorldSample`：**先查 `world.modifiedBlocks`（命中即用账本值），未命中再判区块是否加载，未加载返回 -1（未知）**，最后才 `world.getBlock` —— 直接用 `getBlock` 对未加载区块返回 0，会把"没加载"误判成"缺件"。（Build 35-D）
+- **机关解开了但只有自己这端开门（联机不同步/重连复活）** → 解封必须走 `World.setBlock`（同时标脏、更新光照、写账本、触发联机上报），**禁止直接写 `chunk.set(...)`**；`ruin-reward` 用"写入次数 = 解封格数 = 本地钩子触发次数"钉住这条。（Build 35-D）
+- **潮候纪念"开局 5 秒内永远不发"** → 冷却写成 `now() - lastAt < 5000`，而 `performance.now()` 从进程启动计时（开局只有几十毫秒）→ 冷却语义一律写成**到期时刻** `_xxxRetryAt`，不要写"上次时间戳"。（Build 37-G）
+- **背包满时纪念奖励被永久吞掉** → `inventory.add` 剩料 > 0 时必须把已发的标记**改回 false** 并进入重试冷却（潮候 5 秒），提示"背包已满"；不能先落标记再发物品。（Build 37-G）
 
 ## 9. 音频
 
@@ -234,4 +262,4 @@
 - **设置口令过期时间后立刻过期/偏差 8 小时** → PowerShell `Get-Date -UFormat %s` 的 epoch 受时区影响偏约 8 小时 → 用 `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`。（multiplayer）
 - **Windows 首次启动联机服务器被拦截** → 防火墙授权 → 首次监听需放行 TCP 3001（README 运维提示）。（README）
 
-> 素材来源：project-mc `docs/agent-notes/` 全部 7 篇批次备忘（ui-misc、survival-items、dimensions-portals、rendering-lighting、worldgen-structures、mobs-entities、multiplayer），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘（ui-misc / rendering-lighting / mobs-entities / dimensions-portals / multiplayer）；Build 30–33 增补条目出自 `docs/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`docs/improvement-audit-b32.md` 与各套件头注释（build30-water-exit-air / leak-guards / net-block-ledger / net-reconnect / game-behavior 实跑核对）
+> 素材来源：project-mc `docs/agent-notes/` 全部 **14** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`，套件实跑核对（tests/ 61 套 + server/ 24 套）

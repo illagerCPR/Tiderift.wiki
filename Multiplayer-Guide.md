@@ -35,6 +35,13 @@
 | 3D 手持物 | 本地第一人称与远端玩家的手持物均为 3D 模型，随手臂摆动 |
 | 玩家皮肤 | 远端玩家按其皮肤渲染（双层贴图、classic/slim 双模型）；进房自动上报、重连回放、保存实时广播（`skin_set`）——获取方式与网络过程详见本页下方「玩家皮肤」一节 |
 | 终局状态同步 | 三潮之证的献证与听潮仪式由服务器权威记录（**只进不退**），随房间快照落盘，重连/重启不回退（见[世界观](Worldview)） |
+| 游记共享标记 | 个人揭图与个人标记**只在你自己机器上**；点「分享」才把某条标记上报房间账本并广播给同房间玩家（可被分享者或 op 删除）。见[四界游记](Journal) |
+| 旧航路协作 | 天域瞭望塔的三阶段修复进度归房间账本，多人可**分头凑材料、各自提交自己的阶段**；服务器严格保证顺序与一次性。见[结构总览](Structures) |
+| 御风赛道共享 | 赛道定义与逐人最佳进房间账本：一人建赛道，其他人立刻能挑战同一赛道，成绩按人分别记录、互不覆盖（另有房间最佳）。见[御风竞速](Racing) |
+| 建筑蓝图共享 | 把个人蓝图分享到房间，朋友各自看轮廓、各自运料；创建者或 op 可改删。见[建筑蓝图](Blueprints) |
+| 机关房奖励 | 遗迹的「已解开」由房间账本记录；纪念奖励**全房只发一次、先到者得**（先领者拿走纪念石+铭牌+蓝图）。见[结构总览](Structures) |
+| 漏斗与生产链 | 漏斗搬运与熔炉烧炼由**服务器权威**推进（每 200ms），客户端只显示；两人同时开同一熔炉不再各产一份。见[自动化生产](Automation) |
+| 潮候同步 | 四维潮候现象沿用服务器时间权威，两端同时看到同一场现象、预兆同步；不新增协议与账本。见[潮候现象](Phenomena) |
 | 头顶快捷栏 | 其他玩家头顶实时显示其 9 格快捷栏与选中槽位 |
 | 观战 | 死亡后可旁观房间内其他玩家（F5 切换目标，R 重生） |
 
@@ -154,4 +161,4 @@
 - [架构概览](Architecture-Overview)、[联机协议](Network-Protocol)：thin-host 架构与消息协议（面向开发者）
 - [存档格式](Save-Formats)：世界落盘与玩家档案的数据格式
 
-> 素材来源：README §局域网联机（§1–4）；docs/agent-notes/multiplayer.md（阶段 5/6/10/11、Idea-3C/4A/4B 批次备忘）；`src/ui/SkinScreen.js`（拉取候选回退链）、`src/entity/PlayerSkin.js`（来源与持久化）、`src/net/NetworkManager.js`（上报/应用/重连握手）、`src/net/lanStatus.js`（默认服务器设置）、`server/index.mjs`（`/api/skin/` 代理三跳）、`server/room.js`（`skin_set` 账本）；GitHub Releases alpha-build-18（FINALE_STATE）/ 21（skin_set）/ 23（LAN 状态组件）/ 24（默认服务器设置交互）/ beta-build-33（重连握手与同步修复）
+> 素材来源：README §局域网联机（§1–4）；docs/agent-notes/multiplayer.md（阶段 5/6/10/11、Idea-3C/4A/4B、B36 F-1/F-2 批次备忘）；journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 联机语义）；`src/ui/SkinScreen.js`（拉取候选回退链）、`src/entity/PlayerSkin.js`（来源与持久化）、`src/net/NetworkManager.js`（上报/应用/重连握手/房间账本 pending 缓存）、`src/net/lanStatus.js`（默认服务器设置）、`server/index.mjs`（`/api/skin/` 代理三跳、`flowSweep`）、`server/room.js`（`skin_set` 与房间共享账本）；GitHub Releases alpha-build-18（FINALE_STATE）/ 21（skin_set）/ 23（LAN 状态组件）/ 24（默认服务器设置交互）/ beta-build-33（重连握手与同步修复）/ 34 ~ 36（房间账本与伺服权威搬运）

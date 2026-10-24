@@ -25,6 +25,13 @@
 - [末地](The-End)
 - [生物图鉴](Mobs)
 
+### 探索与建造
+- [四界游记](Journal)
+- [潮候现象](Phenomena)
+- [御风竞速](Racing)
+- [建筑蓝图](Blueprints)
+- [自动化生产](Automation)
+
 ### 联机指南
 - [局域网联机](Multiplayer-Guide)
 - [聊天命令](Chat-Commands)

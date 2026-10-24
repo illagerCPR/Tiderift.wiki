@@ -51,6 +51,8 @@
 - **每完成一个阶段性批次（实现 + 验证 + 提交后）立即 `git push origin master`**，不积压未推送的本地提交；
 - 推送后用 `gh run watch <runId> --repo illagerCPR/Tiderift --exit-status` 等 CI 变绿，再收尾汇报；
 - 一个批次 = 一次 push + CI 绿 = 一个 Release（版本规则见下）。
+- **一个 Build 可以含多个里程碑**：New Horizon 的做法是每个里程碑一次独立签名提交 + 一次 push + 等 CI 绿，但**只有该 Build 的最后一个里程碑才递增 `BUILD` 并发布**（A/B 保持 Build 33、C 内升 34；E 保持 34、D 内升 35；F-1 保持 35、F-2 内升 36）。不得把多个里程碑合成一笔提交，也不为中间里程碑提前升版本。
+- **发布授权（2026-10-23 起）**：只要本轮计划文件已明确写出该 Release（如 `docs/archives/new-horizon-plan-b34.md` 写明发布 `beta-build-34`），CI 全绿后即直接 `git tag -s` + push tag + `gh release create`，**无需再逐次向用户确认**；计划未提及发布时才先问。
 
 ## 版本发布 checklist
 
@@ -75,9 +77,10 @@ gh release create beta-build-<X> --repo illagerCPR/Tiderift \
 
 ## 批次备忘制度
 
-- 改动某子系统前**必须先读** `docs/agent-notes/` 对应主题文件（索引表见 `AGENTS.md`「批次备忘索引」）：`worldgen-structures.md`（地形/结构/群系/loot）、`dimensions-portals.md`（维度/传送门/下界/末地）、`survival-items.md`（生存/工具/合成）、`mobs-entities.md`（怪物/AI/建模）、`rendering-lighting.md`（渲染/光照/材质）、`multiplayer.md`（联机协议/管理面板）、`ui-misc.md`（菜单/UI/音频）；
+- 改动某子系统前**必须先读** `docs/agent-notes/` 对应主题文件（索引表见 `AGENTS.md`「批次备忘索引」）：`worldgen-structures.md`（地形/结构/群系/loot）、`dimensions-portals.md`（维度/传送门/下界/末地）、`survival-items.md`（生存/工具/合成）、`mobs-entities.md`（怪物/AI/建模）、`rendering-lighting.md`（渲染/光照/材质）、`multiplayer.md`（联机协议/管理面板/漏斗与熔炉）、`ui-misc.md`（菜单/UI/音频），以及 New Horizon 新增的 `journal.md`（游记）、`waymarks.md`（旧航路）、`races.md`（赛道）、`blueprints.md`（蓝图）、`ruins.md`（机关房）、`phenomena.md`（潮候）；
 - 新批次的踩坑备忘**追加到对应主题文件**，并同步更新 `AGENTS.md` 索引表；**禁止**直接追加到 `AGENTS.md`（全局级陷阱除外）；
-- **`AGENTS.md` 预算 65536 字节**：会话注入超限会被**静默截断**——因此备忘原文一律搬移到 `docs/agent-notes/` 控制体积，`AGENTS.md` 只保留每轮会话必需内容与索引表。
+- **`AGENTS.md` 预算 65536 字节**：会话注入超限会被**静默截断**——因此备忘原文一律搬移到 `docs/agent-notes/` 控制体积，`AGENTS.md` 只保留每轮会话必需内容与索引表；
+- **文档归档约定（2026-10-23 起）**：已交付的审计 / 计划 / 设计稿用 `git mv` 移入 **`docs/archives/`**（只读留档，不再续写）；活文档不进归档——`README.md`、`AGENTS.md`、`docs/TODO.md`、`docs/bug.md`、`docs/development.md`、`docs/worldview.md`、`docs/lan-multiplayer-design.md`、`docs/agent-notes/` 与在办计划。归档后必须同步改完仓库内所有引用路径（含 `src/` 注释里的文档引用）。
 
 ## 平台差异与工具链注意
 
@@ -106,4 +109,4 @@ gh release create beta-build-<X> --repo illagerCPR/Tiderift \
 - [已知陷阱](Known-Pitfalls) —— 高危 bug 与批次踩坑速查
 - [更新日志](Changelog) —— 各批次与 Release 记录
 
-> 素材来源：`AGENTS.md`（全文）；README §快速开始/§开发命令；`.github/workflows/ci.yml`；`docs/agent-notes/`（备忘索引与体积纪律）
+> 素材来源：`AGENTS.md`（全文，含发布授权与文档归档约定）；README §快速开始/§开发命令；`.github/workflows/ci.yml`；`docs/agent-notes/`（备忘索引与体积纪律）；`docs/archives/`（已交付计划归档）；docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md（多里程碑一 Build 节奏）；GitHub Releases beta-build-33 ~ 37

@@ -56,7 +56,7 @@
 | 方块材质 | `src/blocks/BlockDefs.js`：`makeTex/setPx/fillRect/rgb/hash2` 像素画工具 + 三色噪声 `noiseTex`（基色为主 + 暗/亮碎点 + 抖动）+ 2×2 斑驳 `blotchTex`；结构化图案按原版配色校准（圆石错缝、石砖受光边、木板端缝、原木年轮等） |
 | 定向面 | 方块可声明 `textures.front` + `facing` → **`faceTex = {n,s,e,w}`**（正面 = front，其余 = side）；`ChunkMesh` 的 `faceTexName(def, face)` 统一取纹理键（cube 主路径与 `addBox` 形制路径共用）。箱子锁扣、熔炉炉口、头颅五官只出现在朝向面（Build 28） |
 | 物品图标 | `src/items/ItemDefs.js`：`art()` 助手（对角柄/撒点等）+ `P` 调色板 [亮,基,暗] 三色纪律；撒点必须用确定性 `rng(seed)`，勿回退 Math.random（破坏确定性生成约定） |
-| 规模 | 211 种方块 / 140 种物品注册（纹理键 148，多面方块按 top/side/bottom 拆分；状态家族共用纹理） |
+| 规模 | 222 种方块 / 140 种物品注册（纹理键 203，多面方块按 top/side/bottom 拆分；状态家族共用纹理） |
 | 兼容面 | 注册名 / textures key / SVG 管线是存档与合成兼容面，不得改动（`redstone_block` 双注册已清理）；**方块数字 id = 注册顺序**，新变体一律追加到 `BlockDefs.js` 文件末尾（见 [踩坑备忘集](Known-Pitfalls)） |
 | 平铺约束 | 水体波纹用 `sin(x*π/8 + y*π/4)`（16 的整数分频周期）保证 RepeatWrapping 无缝，勿改非周期函数 |
 
@@ -136,6 +136,15 @@
 - UV：front / back 用整像素 UV，侧面用像素窄条（取边缘色）；尺寸归一 [-0.5,0.5]²，canvas 行号 → 世界坐标 `Y=(y)=>0.5-y/h`（**行号翻转方向勿反**，反了物品上下颠倒）；
 - 材质沿用 heldMaterial（Lambert + DoubleSide 兜底绕向 + alphaTest + 低强度自发光）；普通方块仍是 BoxGeometry 六面、portal 保持薄片；几何构建一次进进程缓存（cache Map），clone 零拷贝；
 - **勿改回 PlaneGeometry 薄片**；远端玩家（RemotePlayer）手持物共享该缓存，自动受益。
+
+## 蓝图幽灵预览（Beta Build 35）
+
+`src/render/GhostPreview.js` 是建筑蓝图的**纯视觉**预览：不写世界、不生成区块、不触发光照重算。
+
+- 共享 `geometry` / `material` 是**模块级单例**（半透明体素），关闭时不得释放；
+- 每次重建的轮廓 `LineSegments` 的 geometry/material 与 `InstancedMesh.instanceMatrix` 缓冲必须显式释放（`InstancedMesh.dispose()`）；
+- 方块数超过 **4096** 时降级为包围盒提示，避免实例过多拖慢画面；
+- 支持 90° 旋转与逐格升降；关闭、换维、重开世界即释放（`_disposeWorld` 收口）。
 
 ## 设计约束（贡献者必读）
 

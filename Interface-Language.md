@@ -30,13 +30,13 @@ Tiderift 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，B
 | Español | Español | Build 9 | 按 MC es_es 口径 |
 | Português | Português | Build 9 | pt-BR 口径 |
 
-**覆盖范围**：主菜单 / HUD / 暂停菜单 / 死亡界面 / 信标界面 / 背包 / 箱子 / 熔炉 / 交易 / 配方查看面板 / 命令面板 / 信息栏的全部界面文本，加上**全部方块 / 物品 / 怪物名称**（快捷栏物品名气泡、准星目标名、Boss 血条名、命令面板刷怪按钮名）都会跟随语言切换。存档槽位的时间戳也按当前语言格式化。
+**覆盖范围**：主菜单 / HUD / 暂停菜单 / 死亡界面 / 信标界面 / 背包 / 箱子 / 熔炉 / 交易 / 配方查看面板 / 命令面板 / 信息栏 / 四界游记 / 御风赛道 / 建筑蓝图 / 旧航路修复面板的全部界面文本，加上**全部方块 / 物品 / 怪物名称**（快捷栏物品名气泡、准星目标名、Boss 血条名、命令面板刷怪按钮名）都会跟随语言切换；Build 34–37 新增的四套玩法界面（游记 / 赛道 / 蓝图 / 航标）与机关房、潮候文案同样 10 包齐全。存档槽位的时间戳也按当前语言格式化。
 
 > **已知限制**：阿拉伯语仅做文本翻译，界面布局仍为 LTR，暂不做 RTL 镜像。另外**服务器下发的文本不翻译**（如管理广播、踢出原因、房间开关提示），按服务器原文显示。
 
 ## 实现要点（给开发者）
 
-- **模块**：`src/i18n/index.js`（`t` / `initLocale` / `setLocale` / `onLocaleChange` / `LOCALES` / `localeLabel`）+ `src/i18n/locales/` 十个语言包（以 `en.js` 键集为基准，414 键；Build 24 LAN +4、Build 27 睡眠消息 +3）；语言选择持久化在 `Settings.language`（`loadSettings` 白名单校验，非法值回落 zh-CN），`main.js` 启动时最先 `initLocale()`。
+- **模块**：`src/i18n/index.js`（`t` / `initLocale` / `setLocale` / `onLocaleChange` / `LOCALES` / `localeLabel`）+ `src/i18n/locales/` 十个语言包（以 `en.js` 键集为基准，**633 键**；Build 24 LAN +4、Build 27 睡眠消息 +3，Build 34–37 New Horizon 分四批共 +219）；语言选择持久化在 `Settings.language`（`loadSettings` 白名单校验，非法值回落 zh-CN），`main.js` 启动时最先 `initLocale()`。
 - **键约定**：`t()` 以**简体中文原文为键**（如 `t('单人游戏')`）——zh-CN 零字典直接返回原文，其余语言查包、缺项回落原文，支持 `{name}` 占位符插值。新加界面文本时各语言包要同步补键（正则扫 `t('…')` 字面量与 en.js 键集比对可做全量审计，`tests/i18n-parity.mjs` 兜底）。
 - **名称字典**：`src/i18n/names.js` 的 `NAME_I18N[注册名] = 十一列数组`（简 / 繁 / En / Fr / De / Ja / Ko / Ar / Ru / Es / Pt），共 **301 条**；`src/i18n/name.js` 的 `tName(name, fallback)` 按语言 id 映射列下标，缺项回落注册侧简体。注册侧数据（`BlockCN` / `ItemCN` / `MobTypes.displayName`）保持简体不动，出口处翻译；names.js 扩列用逐行变换脚本 + 前列深度比对断言，勿手抄。
 - **显示名统一出口**：`src/ui/itemName.js` 的 `getDisplayName(name)`——Hotbar / InventoryScreen / ChestScreen / FurnaceScreen / TradeScreen / RecipeViewer 六处共享，勿再建本地副本；怪物名出口 `tName(mob.type.name, mob.type.displayName)`（BossBar / CommandPanel / 准星三处，MobTypes 23 种全覆盖）。
@@ -49,4 +49,4 @@ Tiderift 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，B
 - [方块图鉴](Blocks) / [物品图鉴](Items) / [生物图鉴](Mobs) —— 名称已按语言切换
 - [踩坑备忘集](Known-Pitfalls) —— i18n 批次踩坑
 
-> 素材来源：GitHub Releases（illagerCPR/Tiderift，alpha-build-5 / 6 / 7 / 9 / 13 发布说明）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 / 9 / 13 批次备忘）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）
+> 素材来源：GitHub Releases（illagerCPR/Tiderift，alpha-build-5 / 6 / 7 / 9 / 13、beta-build-34 ~ 37 发布说明）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；源码实测（en 633 键 / names 301 条 ×11 列）；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 / 9 / 13 批次备忘）、journal.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 新文案）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）

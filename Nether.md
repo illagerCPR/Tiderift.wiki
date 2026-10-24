@@ -61,6 +61,14 @@ Alpha Build 15 起下界有了自己的故事（「一潮三分」的第一块�
 - **烬纹石碑**：下界石碑家族（炭黑底 + 余烬裂纹），要塞塔楼还有「坠潮」碑位；右键即可阅读。
 - **哭嚎者**：熔岩海上空的独眼浮游者，坠潮亡魂与火雾凝成的哀鸣者。
 
+## 烬火回路房（Build 35）
+
+下界的**可动手解开的遗迹**：中央石墩上点着红石火把，四向各一条支路，但**每条第 2 格导线出厂时缺失**——把缺的导线补上（厅内料架备有红石线），四盏红石灯全亮即解。
+
+- 完整解法会开启内室并发放纪念奖励（纪念石 + 遗迹铭牌 + 一张建筑蓝图，每处机关全房一次）。
+- 允许挖穿绕过，但只有完整解法给奖励；关键件被挖毁会在游记里提示缺件。
+- 判定由种子与锚点确定性推导，0.25 秒轮询、未加载区块视为未知。详见[结构总览](Structures)与[红石](Redstone)。
+
 ## 下界要塞与战利品
 
 下界要塞是下界唯一的大型结构（与其他结构的总览见 [结构总览](Structures)）：
@@ -70,4 +78,4 @@ Alpha Build 15 起下界有了自己的故事（「一潮三分」的第一块�
 - **战利品（fortress 表）**：金粒 / 金锭 / 铁锭 / 煤 / 骨头 / **黑曜石 2-4** / 燧石 / **烈焰棒 1-2** / 金苹果 / **钻石** / 鞍 / 羽毛。
 - **怪物构成（要塞平台层）**：烈焰人 70% / 僵尸猪灵 20% / 凋零骷髅 10%——穿好盔甲再进，烈焰人命中会点燃。
 
-> 素材来源：project-mc `docs/agent-notes/dimensions-portals.md`（下界优化批次）、`docs/agent-notes/survival-items.md`（P0 进度链）、`docs/worldview.md` §3.2（下界篇定稿）、`src/world/dimensions/nether.js`、`src/entity/MobManager.js`（pickNetherSpawn）、`src/entity/MobTextures.js`（MobTypes 掉落）、`src/world/loot.js`（fortress / tidefire_hearth 表）、`tests/nether-fortress.mjs`、`tests/nether-mobs.mjs`、`tests/nether-steles.mjs`、GitHub Release alpha-build-15
+> 素材来源：project-mc `docs/agent-notes/dimensions-portals.md`（下界优化批次）、`docs/agent-notes/survival-items.md`（P0 进度链）、`docs/agent-notes/ruins.md`（烬火回路房机关机制）、`docs/worldview.md` §3.2（下界篇定稿）、`src/world/dimensions/nether.js`、`src/world/structures/ember_circuit.js`、`src/entity/MobManager.js`（pickNetherSpawn）、`src/entity/MobTextures.js`（MobTypes 掉落）、`src/world/loot.js`（fortress / tidefire_hearth 表）、`tests/nether-fortress.mjs`、`tests/nether-mobs.mjs`、`tests/nether-steles.mjs`、`tests/ruin-unit.mjs`、GitHub Release alpha-build-15 / beta-build-35

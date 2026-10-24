@@ -6,15 +6,15 @@
 
 | 类别 | 位置 | 数量 | 依赖 | 进 CI |
 |---|---|---|---|---|
-| 服务器回归套件 | `server/test-*.mjs` | 17 | 真实 LAN 服务器（`test-store` 除外） | 是 |
-| 客户端确定性测试 | `tests/*.mjs` | 52 | 无（纯 node 直跑） | 是 |
+| 服务器回归套件 | `server/test-*.mjs` | 24 | 真实 LAN 服务器（`test-store` / `test-journal` / `test-waymark` / `test-race` / `test-blueprint` / `test-ruin` / `test-flow` / `test-furnace` 中部分纯 node 直跑） | 是 |
+| 客户端确定性测试 | `tests/*.mjs` | 61 | 无（纯 node 直跑） | 是 |
 | 浏览器手工 + eval 探针 | 无固定文件 | — | Vite dev server（5173）等真实页面环境 | 否 |
 
 三类测试分工：确定性测试锁**世界生成与内容表**的确定性（联机各端一致的地基）；服务器套件锁**联机协议与管理面板**行为；浏览器验证覆盖**渲染/音频/UI** 等只能在真实页面观察的部分。
 
-## 服务器回归套件（17 个）
+## 服务器回归套件（24 个）
 
-逐套件运行前先启动服务器（`node server/index.mjs` 或 `./start.sh server`），**`test-store` 除外**（无需服务器，可直接跑）：
+逐套件运行前先启动服务器（`node server/index.mjs` 或 `./start.sh server`），**`test-store` 与 B34–B36 新增的账本套件**无需服务器，可直接跑：
 
 | 套件 | 覆盖 | 需要服务器 |
 |---|---|---|
@@ -34,13 +34,20 @@
 | `node server/test-reconnect.mjs` | 重连维度恢复握手与恢复前消息门控（Build 33：`world_ready`/`world_resumed` 顺序、档案位置维度优先、失效回放取消） | 是 |
 | `node server/test-hardening-net.mjs` | Build 32 轮 5 网络层加固：S6 限速扩档 / S7 皮肤端点加固 / S10 删房清理 / S11 协议版本校验 / S12 心跳热生效 | 是 |
 | `node server/test-hardening-edge.mjs` | Build 31 批次一边界加固 22 项：畸形 Host/URL 不崩服（400/500 兜底）、重复建房不夺 host、CREATE/JOIN 无跨房间幽灵成员、房间名 40 字符口径 | 是 |
-| `node server/test-hardening-store.mjs` | Build 31 批次一落盘加固 25 项：tmp+rename 原子替换、畸形快照不崩服、坏档归档 `corrupt/`、restore 内层逐项校验 | 是 |
+| `node server/test-hardening-store.mjs` | Build 31 批次一落盘加固 25 项：tmp+rename 原子替换、畸形快照不崩服、坏档归档 `corrupt/`、restore 内层逐项校验 |
+| `node server/test-journal.mjs` | B34-A 房间共享标记：清洗、分享广播、同内容幂等、owner/operator 删除权限、账本上限 256、写入限速、落盘往返、旧档兼容（直接实例化 `Room`，不需要起服） |
+| `node server/test-waymark.mjs` | B34-B 航路账本 34 项：键与阶段清洗、严格顺序、并发同阶段先到者胜、维度门控、上限 96、令牌桶 30、落盘往返、坏项兼容 |
+| `node server/test-race.mjs` | B34-C 赛道与成绩 73 项：赛道清洗与上限、修订号递增与旧成绩清理、逐人成绩、删除权限、快照往返 |
+| `node server/test-blueprint.mjs` | B35-E 共享蓝图：尺寸/体积/压缩串超限拒绝、服务端重算维度与作者、修订与删改权限、快照往返 |
+| `node server/test-ruin.mjs` | B35-D 遗迹账本：键清洗、维度一致、单向入账、全房一次性领取（先到者得）、限速与上限、op 重置、快照往返 |
+| `node server/test-flow.mjs` | B36-F1 漏斗 16 项：服务器真搬货 + `by:0` 广播、客户端改写被拒并回滚、第 65 个漏斗被拒并提示 |
+| `node server/test-furnace.mjs` | B36-F2 熔炉 18 项：`furnace_open` 权威回执、改动按 `by` 广播、服务器产出恰好一份、点燃态方块对齐、漏斗取产物送仓库、挖毁清理与散落 | 是 |
 
 > 上表来自 README §回归测试，已逐一核对 `server/test-*.mjs` 文件实际存在。
 
-## 客户端确定性测试（52 个）
+## 客户端确定性测试（61 个）
 
-全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用，52 个全部注册进 `PURE_NODE_SUITES` 数组——**清单以脚本内数组为准，新增套件只加一行**）。断言方式统一：经 `tests/harness.mjs`（Build 32 起唯一框架，`framework-guard` 元断言保证无第二份 runner 样板）逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`；Game.js 级套件另配 `tests/lib/game-env.mjs` 假环境（见下表）。下表按 `run-all-tests.sh` 的执行顺序列出：
+全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用，61 个全部注册进 `PURE_NODE_SUITES` 数组——**清单以脚本内数组为准，新增套件只加一行**）。断言方式统一：经 `tests/harness.mjs`（Build 32 起唯一框架，`framework-guard` 元断言保证无第二份 runner 样板）逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`；Game.js 级套件另配 `tests/lib/game-env.mjs` 假环境（见下表）。下表按 `run-all-tests.sh` 的执行顺序列出：
 
 | 文件 | 断言内容 |
 |---|---|
@@ -107,6 +114,20 @@
 | `net-block-ledger.mjs` | Build 33 空气方块入账 9 断言：远端方块修改写本地账本 + 区块卸载重载后保留且不回环 |
 | `net-reconnect.mjs` | Build 33 重连恢复 13 断言：握手顺序、档案位置优先级与世界门控 |
 
+**Beta Build 34 – 37 新增（9 个，全部本地实跑核对断言数）**：
+
+| 文件 | 断言内容 |
+|---|---|
+| `journal-unit.mjs` | B34-A 四界游记 129 断言：文本/坐标/颜色清洗、发现幂等键、上限丢最旧、36 进制压缩串序列化往返与坏项跳过、揭图跨格去重、个人与共享标记 |
+| `waymarks-unit.mjs` | B34-B 旧航路 53 断言：阶段定义、键与名称清洗、递增一次性、序列化往返与上限 96、材料缺口、**同种子双端解出同一塔锚点与同一"下一座航路"**（半径 0 如实返回 null） |
+| `race-unit.mjs` | B34-C 御风竞速 97 断言：赛道清洗与校验（点位 3–12 / 单段 ≤512 / 坐标量级）、修订号与旧成绩分离、顺序检查点判定（乱序/折返/高速穿过）、取消与超时、用时格式化 |
+| `blueprint-unit.mjs` | B35-E 建筑蓝图 58 断言：模型清洗、规范 RLE 往返与上限（边长 32 / 体积 32768 / 串 16KB / 名称 24 / 每集合 24 张）、两次框选捕获、材料需求统计、个人与房间集合 |
+| `ruin-unit.mjs` | B35-D 可解遗迹（阶段 1）206 断言：三套机关推导（水线/灯/槽）、判定与缺失项、状态机单向、0.25s 节流、结构几何与推导一致、维度作用域 |
+| `ruin-reward.mjs` | B35-D 可解遗迹（阶段 2）204 断言：纪念方块/铭牌注册与纹理、奖励蓝图生成与缓存副本、领取去重、i18n 动态键、**解封只走 `World.setBlock`**（写入次数 = 解封格数 = 本地钩子触发次数）与"不直接写 chunk"源码绊线 |
+| `hopper-unit.mjs` | B36-F1 漏斗 61 断言：方块 id 钉值（217–220）、配置白名单、朝向语义、先出后进、满/空/不可堆叠、一堆 tick、`touched` 去重、确定性 |
+| `furnace-unit.mjs` | B36-F2 熔炉 112 断言：id 钉值（71/200–206 与点燃态）、烧炼语义、大步长追赶有界（钳 1s）、漏斗进出料路由（燃料槽优先 / 下方只取产物）、快照恢复、权威 tick 产出与点燃态切换、挖毁散落 |
+| `phenomena-unit.mjs` | B37-G 潮候 95 断言：四维窗口互不重叠、预兆 60 秒随 `dayLength` 折算、阶段边界与跨午夜回绕、观测累计（8 秒门槛 / 两倍速回退 / `dt=0`）、锚键清洗、游记桶去重与一次性纪念、铭牌方块、**红线源码守卫（`PhenomenaView` 无 `setBlock(`）** |
+
 ## 一键跑批
 
 ```bash
@@ -115,11 +136,11 @@
 
 CI 与本地共用的同一入口，**任何套件失败整体退出 1**。套件清单不写死数量——纯 node 套件即脚本顶部 `PURE_NODE_SUITES` 数组（新增只加一行），服务器套件即下方循环列表。流程：
 
-1. 先跑全部 **52** 个确定性测试（纯 node，放最前避免占用 3001 端口检查）；
+1. 先跑全部 **61** 个确定性测试（纯 node，放最前避免占用 3001 端口检查）；
 2. 检查 3001 端口空闲（被占用则报错退出，需先 `./start.sh server-stop`）；
 3. 清空 `server/world/` 与 `server/config.json`，保证干净状态；
 4. `./start.sh server` 起真实服务器，等 3001 就绪（最多 10 秒，超时退出）；
-5. 依次跑 **17** 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim → test-reconnect → test-skinlog → test-hardening-net → test-hardening-edge → test-hardening-store）；
+5. 依次跑 **24** 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim → test-reconnect → test-skinlog → test-hardening-net → test-hardening-edge → test-hardening-store → test-journal → test-waymark → test-race → test-blueprint → test-ruin → test-flow → test-furnace）；
 6. `./start.sh server-stop` 停服；全部通过输出 `RESULT: ALL PASS`；
 7. 收尾**自动清除**鉴权账号与测试世界（API 级 + 文件级 `rm server/config.json` + `rm -rf server/world/`，恢复默认无鉴权；Alpha Build 23）。
 
@@ -156,4 +177,4 @@ CI 与本地共用的同一入口，**任何套件失败整体退出 1**。套�
 - [联机指南](Multiplayer-Guide) / [服务器搭建](Server-Hosting) —— 手动联机验证环境
 - [已知陷阱](Known-Pitfalls) —— 各批次踩坑速查
 
-> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`（`PURE_NODE_SUITES` 数组 + 服务器套件循环）；`server/test-*.mjs`（17 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（52 个全部本地实跑 PASS：build30 42 / leak-guards 51 / version-pin 7 / framework-guard 8 / room-persist-replay 45 / net-message-guard 18 / ray-sphere 740 / world-mod-index 359 / mob-ray-select 2310 / cw1-mesh-stability 34 / ui-audio-smoke 91 / game-behavior 218 / net-block-ledger 9 / net-reconnect 13）；`tests/harness.mjs` / `server/test-lib.mjs` / `tests/lib/game-env.mjs`；`docs/agent-notes/multiplayer.md`、`ui-misc.md`；`.github/workflows/ci.yml`；GitHub Releases alpha-build-20 ~ 28 / beta-build-29 ~ 33（新增套件断言数）
+> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`（`PURE_NODE_SUITES` 数组 **61** 项 + 服务器套件循环 **24** 项）；`server/test-*.mjs`（24 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（**61 个全部本地实跑 PASS**，B34–B37 新增九个逐条核对：journal 129 / waymarks 53 / race 97 / blueprint 58 / ruin 206 / ruin-reward 204 / hopper 61 / furnace 112 / phenomena 95；B32 段：build30 42 / leak-guards 51 / version-pin 7 / framework-guard 8 / room-persist-replay 45 / net-message-guard 18 / ray-sphere 740 / world-mod-index 359 / mob-ray-select 2310 / cw1-mesh-stability 34 / ui-audio-smoke 91 / game-behavior 218 / net-block-ledger 9 / net-reconnect 13）；`tests/harness.mjs` / `server/test-lib.mjs` / `tests/lib/game-env.mjs`；`docs/agent-notes/multiplayer.md`、`ui-misc.md`、`journal.md` / `waymarks.md` / `races.md` / `ruins.md` / `blueprints.md` / `phenomena.md`；`.github/workflows/ci.yml`；GitHub Releases alpha-build-20 ~ 28 / beta-build-29 ~ 37（新增套件断言数）

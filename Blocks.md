@@ -1,6 +1,6 @@
 # 方块图鉴
 
-Tiderift 共注册 **211 种方块**（`BlockRegistry` 运行时计数；含不可获取的 `air`）。其中一大批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）、箱子 4 / 熔炉 8（4 朝向 × 点燃态）/ 凋零头颅 4 / 红石灯 2（未充能·充能）（Build 28）；另有 13 种为 Alpha Build 14–19 世界观篇章新增，见下方「叙事方块」。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实际 148 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
+Tiderift 共注册 **222 种方块**（`BlockRegistry.all()` 运行时计数，**不含空气**——`air` 以 ID 0 隐式表示，不进注册表）。其中一大批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）、箱子 4 / 熔炉 8（4 朝向 × 点燃态）/ 凋零头颅 4 / 红石灯 2（未充能·充能）（Build 28）、**漏斗 4**（四朝向，Build 36）；另有 13 种为 Alpha Build 14–19 世界观篇章新增（见「叙事方块」），11 种为 Build 34–37 的 New Horizon 玩法新增（见「New Horizon 玩法方块」）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实测 **203** 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
 
 全部方块由程序化 16×16 SVG 像素画生成（`src/blocks/BlockDefs.js` 内联，无外部图片）。挖掘速度、掉落门控与合成用途详见 [Survival-Mechanics](Survival-Mechanics)、[Tools-Farming](Tools-Farming)、[Inventory-Crafting](Inventory-Crafting)；红石系方块的信号规则见 [Redstone](Redstone)。
 
@@ -154,6 +154,23 @@ Tiderift 共注册 **211 种方块**（`BlockRegistry` 运行时计数；含不�
 | 原初祭坛 | `primordial_altar` | 候潮后由潮心祭坛置换；右键可复读候潮章 |
 | 鲸骨块 | `whale_bone_block` | 鲸骨冢结构生成（月白肋纹建材，镐类可采集） |
 
+## New Horizon 玩法方块（11 种，Beta Build 34–37）
+
+New Horizon 四部曲新增的玩法载体方块，全部**追加在 `BlockDefs.js` 末尾**（ID 由注册顺序决定，既有方块 ID 零漂移）：ID 211–212 属 Build 34，213–216 属 Build 35，217–220 属 Build 36，221 属 Build 37。
+
+| 方块 | name | 获取 / 来源 |
+| --- | --- | --- |
+| 天域航标 | `aether_waymark` | 旧航路塔三阶段修复完成后，由修复流程放置（光 15、无配方、不自然生成）；指路下一座塔 |
+| 御风标桩 | `race_post` | 合成：铁锭四角 + 红石两侧 + 罗盘中心 → **2 个**；光 12；右键打开赛道界面 |
+| 潮闸纪念石 | `tide_keepsake` | 解开主世界「潮闸房」的奖励（每处机关全房一次） |
+| 烬火纪念石 | `ember_keepsake` | 解开下界「烬火回路房」的奖励（每处机关全房一次） |
+| 构件架纪念石 | `rack_keepsake` | 解开天域「构件架房」的奖励（每处机关全房一次） |
+| 遗迹铭牌 | `ruin_plaque` | 与纪念石一同发放的机关房纪念方块 |
+| 漏斗 | `hopper` / `hopper_s` / `hopper_e` / `hopper_w` | 合成：五个铁锭围一只箱子 → **1 个**；四朝向（出料口朝向、放置时背对玩家）；27 格容器，服务器权威搬运，详见[自动化生产](Automation) |
+| 潮候铭牌 | `tide_plaque` | 集齐四种潮候现象后的一次性纪念；四道线分别对应岸线荧光 / 灰烬潮 / 无声之潮 / 风光带 |
+
+> 三类纪念石与两块铭牌都**无配方、不自然生成、不参与地形生成**，只由解谜 / 观测奖励流程经 `inventory.add` 发放；方块 lore 已进 10 个语言包（`tests/i18n-parity.mjs` 的动态键审计会拦漏翻）。
+
 ## 流体：流动等级与相遇规则（Alpha Build 26）
 
 水与岩浆会**真实流动**（`src/core/FluidSim.js`）。源方块（`water` / `lava`）等级恒 0 且永不衰减；流动体是独立方块 id——`water_flow_1..7`（1 最强，紧邻源）与 `lava_flow_1..3`，等级随方块 id 直接进存档与联机，零迁移。
@@ -218,4 +235,4 @@ Tiderift 共注册 **211 种方块**（`BlockRegistry` 运行时计数；含不�
 - **名称异构双注册**：方块 `redstone_torch` ↔ 物品 `redstone_torch_item`（红石火把）；物品 `bone_meal` 与 `bone_meal_item` 两个名字同为"骨粉"（历史遗留，使用交互两个名字都接受——注意 `bone_meal` 并非方块）。
 - 创造物品栏**方块优先、同名只显示一次**：`InventoryScreen.renderCreative` 先列方块（跳过 `air`），再用 `Set` 过滤同名物品（见 `src/ui/InventoryScreen.js`）。
 
-> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js、src/core/ItemCategories.js（源码枚举与实测计数）、docs/agent-notes/survival-items.md、fluid-sim.md、rendering-lighting.md（B28 定向面备忘）、docs/worldview.md（叙事归属）、GitHub Releases alpha-build-14 ~ 28 / beta-build-29
+> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js、src/core/ItemCategories.js（源码枚举与实测计数：方块 222 / 纹理键 203）、docs/agent-notes/survival-items.md、fluid-sim.md、rendering-lighting.md（B28 定向面备忘）、waymarks.md / ruins.md / multiplayer.md（B34–B36 新方块）、phenomena.md（B37 铭牌）、docs/worldview.md（叙事归属）、docs/archives/new-horizon-plan-b34.md / new-horizon-plan-b35-37.md、GitHub Releases alpha-build-14 ~ 28 / beta-build-29 ~ 37

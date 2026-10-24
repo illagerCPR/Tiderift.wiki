@@ -22,7 +22,7 @@
 | 在线玩家 | 每房间的在线玩家：**模式 / 生命 / 位置** |
 | 方块改动数 | 该房间方块账本条目数（挖 + 放累计） |
 | 掉落物数 | 该房间掉落物账本中的掉落物数量 |
-| 限速丢包 | 按玩家统计各档位（chat/block/state/join/skin/profile）被丢弃的消息数 |
+| 限速丢包 | 按玩家统计各档位（chat/block/state/join/skin/profile/ruin）被丢弃的消息数 |
 
 ## 配置管理
 
@@ -40,6 +40,9 @@
 | `rateLimits.skin` | `skin_set`（16KB 皮肤广播）：每分钟容量（Build 32） | `30` | 同上 |
 | `rateLimits.profile` | `profile_save`（整档校验）：每分钟容量（Build 32） | `60` | 同上 |
 | `rateLimits.skinFetch` | 皮肤代理按来源 IP 限频（Build 32） | `30` | 同上 |
+| `rateLimits.ruin` | 遗迹上报/领取（Build 35） | `120` | 同上 |
+| `flowEnabled` | 漏斗搬运总开关（Build 36；关掉后漏斗只是个能装的容器） | `true` | 布尔 |
+| `flowIntervalMs` | 漏斗搬运节拍（Build 36） | `200` | 200 ~ 5000 |
 | `backupIntervalMinutes` | 世界自动备份间隔分钟 | `0`（关闭） | 0 ~ 14400（最多 10 天） |
 | `backupKeep` | 每房间保留备份份数 | `10` | 1 ~ 50 |
 | `adminToken` | 管理口令（空 = 关闭鉴权） | `""`（空） | 字符串 ≤64 |
@@ -63,10 +66,12 @@
 | 操作 | 效果 |
 |---|---|
 | 清空掉落物 | 清除该房间掉落物账本中的全部掉落物 |
+| 重置遗迹 | 清空房间的遗迹账本与领取记录（Build 35）：可整房重置，也可按单处机关重置；对应的 `GET/POST /api/room/<名>/ruins` 同源 |
 | 删除房间 | 踢出该房间全部玩家 + 连带清理磁盘存档与该房玩家档案/备份（Build 32），即**重置该世界**；此后同名进房将生成新世界 |
 | 下载房间备份 | 导出该房间的世界快照文件（**op 专属**，viewer 角色即使 GET 也返回 403） |
 
 - 删除房间（Build 32 起）**连带清理**：世界存档 + `server/world/players/` 下该房玩家档案文件 + `server/world/backups/` 下该房全部备份 + 自动备份节流时间戳（内存残留）——同名重建不会「复活」旧档案。
+- 重置遗迹**只清账本与领取记录**，不回滚已经放进玩家背包的纪念物与蓝图（奖励是终态，快照不存发奖明细）。
 - 下载备份时，房间世界在内存中则直出**最新快照**（比磁盘存档新）；内存与磁盘都没有返回 404。
 
 ## 房间设置（PVP / 怪物生成）
@@ -123,4 +128,4 @@
 - 服务器启停、config.json 详解、备份恢复：[服主运维](Server-Hosting)
 - 联机机制取舍与常见问题：[联机已知限制](Multiplayer-Limitations)、[FAQ](FAQ)
 
-> 素材来源：README §局域网联机（§1/§3/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6/10/11、Idea-3C/4A/4B/4C）、server/config.js、server/admin.html、server/store.js（deleteRoomFile 与 S10 删房连带清理）；GitHub Releases beta-build-31 / 32
+> 素材来源：README §局域网联机（§1/§3/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6/10/11、Idea-3C/4A/4B/4C、B36 F-1 配置五处）、ruins.md（重置遗迹接口与面板按钮）、server/config.js（`flowEnabled` / `flowIntervalMs` / `rateLimits.ruin`）、server/admin.html、server/store.js（deleteRoomFile 与 S10 删房连带清理）；GitHub Releases beta-build-31 / 32 / 35 / 36
