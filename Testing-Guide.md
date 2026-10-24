@@ -34,14 +34,14 @@
 | `node server/test-reconnect.mjs` | 重连维度恢复握手与恢复前消息门控（Build 33：`world_ready`/`world_resumed` 顺序、档案位置维度优先、失效回放取消） | 是 |
 | `node server/test-hardening-net.mjs` | Build 32 轮 5 网络层加固：S6 限速扩档 / S7 皮肤端点加固 / S10 删房清理 / S11 协议版本校验 / S12 心跳热生效 | 是 |
 | `node server/test-hardening-edge.mjs` | Build 31 批次一边界加固 22 项：畸形 Host/URL 不崩服（400/500 兜底）、重复建房不夺 host、CREATE/JOIN 无跨房间幽灵成员、房间名 40 字符口径 | 是 |
-| `node server/test-hardening-store.mjs` | Build 31 批次一落盘加固 25 项：tmp+rename 原子替换、畸形快照不崩服、坏档归档 `corrupt/`、restore 内层逐项校验 |
-| `node server/test-journal.mjs` | B34-A 房间共享标记：清洗、分享广播、同内容幂等、owner/operator 删除权限、账本上限 256、写入限速、落盘往返、旧档兼容（直接实例化 `Room`，不需要起服） |
-| `node server/test-waymark.mjs` | B34-B 航路账本 34 项：键与阶段清洗、严格顺序、并发同阶段先到者胜、维度门控、上限 96、令牌桶 30、落盘往返、坏项兼容 |
-| `node server/test-race.mjs` | B34-C 赛道与成绩 73 项：赛道清洗与上限、修订号递增与旧成绩清理、逐人成绩、删除权限、快照往返 |
-| `node server/test-blueprint.mjs` | B35-E 共享蓝图：尺寸/体积/压缩串超限拒绝、服务端重算维度与作者、修订与删改权限、快照往返 |
-| `node server/test-ruin.mjs` | B35-D 遗迹账本：键清洗、维度一致、单向入账、全房一次性领取（先到者得）、限速与上限、op 重置、快照往返 |
-| `node server/test-flow.mjs` | B36-F1 漏斗 16 项：服务器真搬货 + `by:0` 广播、客户端改写被拒并回滚、第 65 个漏斗被拒并提示 |
-| `node server/test-furnace.mjs` | B36-F2 熔炉 18 项：`furnace_open` 权威回执、改动按 `by` 广播、服务器产出恰好一份、点燃态方块对齐、漏斗取产物送仓库、挖毁清理与散落 | 是 |
+| `node server/test-hardening-store.mjs` | Build 31 批次一落盘加固 25 项：tmp+rename 原子替换、畸形快照不崩服、坏档归档 `corrupt/`、restore 内层逐项校验 | 是 |
+| `node server/test-journal.mjs` | B34-A 房间共享标记：清洗、分享广播、同内容幂等、owner/operator 删除权限、账本上限 256、写入限速、落盘往返、旧档兼容（直接实例化 `Room`，不需要起服） | 否 |
+| `node server/test-waymark.mjs` | B34-B 航路账本 34 项：键与阶段清洗、严格顺序、并发同阶段先到者胜、维度门控、上限 96、令牌桶 30、落盘往返、坏项兼容 | 否 |
+| `node server/test-race.mjs` | B34-C 赛道与成绩 73 项：赛道清洗与上限、修订号递增与旧成绩清理、逐人成绩、删除权限、快照往返 | 否 |
+| `node server/test-blueprint.mjs` | B35-E 共享蓝图：尺寸/体积/压缩串超限拒绝、服务端重算维度与作者、修订与删改权限、快照往返 | 否 |
+| `node server/test-ruin.mjs` | B35-D 遗迹账本：键清洗、维度一致、单向入账、全房一次性领取（先到者得）、限速与上限、op 重置、快照往返 | 否 |
+| `node server/test-flow.mjs` | B36-F1 漏斗 16 项：服务器真搬货 + `by:0` 广播、客户端改写被拒并回滚、第 65 个漏斗被拒并提示 | 否 |
+| `node server/test-furnace.mjs` | B36-F2 熔炉 18 项：`furnace_open` 权威回执、改动按 `by` 广播、服务器产出恰好一份、点燃态方块对齐、漏斗取产物送仓库、挖毁清理与散落 | 否 |
 
 > 上表来自 README §回归测试，已逐一核对 `server/test-*.mjs` 文件实际存在。
 
