@@ -18,6 +18,8 @@
 
 - **上浮 / 下潜**：水中按 **Space** 上浮，按 **Shift** 潜游下潜。
 - **上岸**（Build 30 起类原版）：游到岸边贴着岸壁按住前进即可**借上浮助推逐帧上爬**，翻过岸沿后自然上岸——不再是旧版的"自动瞬抬一格台阶"。水面以上的高墙爬不上去（原版语义）；潜游下潜与快速坠水掠墙不会触发助推。陆上的自动台阶（1 格高差直接走上）不受影响。
+- **台阶与自动跳跃（Build 42 / 48）**：抬升 **≤0.6 格**的小台阶（草径 1/16、床 9/16、门内木地板）**恒可踏越**，不受「自动跳跃」设置门控；0.6~1.0 格的整格台阶才看该开关。怪物寻路与水中上岸助推恒开。
+- **开门可通行（Build 48）**：开门态的门板**不参与碰撞**（`passable`），1 格门洞的可用宽度从 0.2125 m 变成 0.4 m 且居中——不再出现"明明开门却过不去、只能砸墙"。关门仍然挡人，渲染/剔除/光照/准星选取完全不变。
 
 ## 摔落伤害
 
@@ -63,7 +65,7 @@
 
 ## 床与重生点
 
-- 床由 **3 羊毛 × 3 木板**合成（见 [合成与背包](Inventory-Crafting)）；**头尾双格半高形制**，可像台阶一样走上（形制细节见 [方块图鉴](Blocks)）。
+- 床由 **3 羊毛 × 3 木板**合成（见 [合成与背包](Inventory-Crafting)）；**头尾双格半高形制**，可像台阶一样走上（形制细节见 [方块图鉴](Blocks)）；村庄民居的床 Build 48 起按头尾双格生成。
 - 右键床会把该位置记录为你的重生点。
 - **夜晚**右键床会入睡：附近 **8 格内有敌对怪物时拒绝入睡**（原版语义）；入睡后有**黑屏过渡**再跳到日出（Build 27 起不再是瞬间切换），并伴随床交互音效。
 - **下界 / 末地 / 天域睡床会爆炸**（原版语义）——距离越近伤害越高，别在异维度试。
@@ -93,4 +95,4 @@
 - [生物图鉴](Mobs) —— 击杀经验与掉落来源
 - [联机指南](Multiplayer-Guide) —— 联机死亡与拾取规则
 
-> 素材来源：project-mc/docs/agent-notes/survival-items.md（P1 盔甲/经验、P2 床、P3 滑翔与摔落）、project-mc/README.md；Build 30 水中上岸/氧气口径（`src/player/Physics.js` WATER_EXIT_BOOST、`src/core/AirSupply.js`）与 Build 33 床重生点保留修复（`tests/game-behavior.mjs` B32-7/8 断言实跑）
+> 素材来源：project-mc/docs/agent-notes/survival-items.md（P1 盔甲/经验、P2 床、P3 滑翔与摔落、B42 自动跳跃、B48 开门/小台阶/TNT）、project-mc/README.md；Build 30 水中上岸/氧气口径（`src/player/Physics.js` WATER_EXIT_BOOST、`src/core/AirSupply.js`）、Build 33 床重生点保留修复（`tests/game-behavior.mjs` B32-7/8 断言实跑）、Build 42/48 台阶与开门（`src/core/blockShape.js`、`BlockDefs.regDoorFamily` 的 `passable`）、`docs/agent-notes/worldgen-structures.md`（B48 双格床）

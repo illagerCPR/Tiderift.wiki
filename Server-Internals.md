@@ -7,16 +7,17 @@
 | 文件/目录 | 职责 |
 |---|---|
 | `index.mjs` | 入口：`node:http` 监听（默认 3001，`PORT` 环境变量可覆盖）+ WebSocket upgrade（路径 `/ws`）+ 多房间生命周期（`Map<房间名, Room>`）+ 白名单/聊天命令/换房 + `/api/*` 管理接口 + `/api/skin/:用户名` Mojang 皮肤代理 + 心跳与各类 sweep 定时器 |
-| `room.js` | `Room` 类：玩家集合、维度化方块/容器/熔炉账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物、皮肤账本（`playerSkins`）、复潮/终局状态、**房间共享账本**（游记标记/航路/赛道/蓝图/遗迹）、漏斗索引（派生） |
+| `room.js` | `Room` 类：玩家集合、维度化方块/容器/熔炉账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物、皮肤账本（`playerSkins`）、复潮/终局状态、**房间共享账本**（游记标记/航路/赛道/蓝图/遗迹）、**会话级队伍**（`teams`，不进快照）、漏斗索引（派生） |
 | `flow.js` | Build 36 F-1：漏斗搬运的服务端薄壳——导出 `HOPPER_FACING_BY_ID`（217~220）与 `CONTAINER_BLOCK_IDS` 镜像表，并再导出客户端同一份纯函数 `tickHopperFlow` |
 | `furnace.js` | Build 36 F-2：熔炉 id → 朝向/点燃态镜像表（`FURNACE_ID_INFO`）与 `furnaceInfoOf`，供服务器对齐点燃态方块 |
 | `store.js` | 世界落盘：`server/world/<房间名>.json` 读写、玩家档案、备份（快照/列表/修剪）、坏档归档 `corrupt/` |
 | `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json`（含 `flowEnabled` / `flowIntervalMs`） |
-| `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶（七连接级档 + `ruin` 兜底） |
-| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG **80** 个） |
+| `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶（**七个连接级档**：chat/block/state/join/skin/profile/ruin，另加按 IP 的 `skinFetch`） |
+| `stats.js` | Build 38 L2：每房间消息/字节速率统计——每秒一点、每房 **60 点**定长环形（入向在 `ws.on('message')` 先记再解析，出向挂在 `Room.sendTo` 这个唯一漏斗），空房回收；仅供 `GET /api/stats` 与面板折线，**不进快照、不落盘** |
+| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG **84** 个，`PROTOCOL_VERSION = 2`） |
 | `admin.html` | 自包含管理面板页面（房间/玩家/配置/世界/账号/备份/重置遗迹） |
 | `client-sim.mjs` | 模拟第二玩家客户端（临时联机验证工具，配合浏览器 host） |
-| `test-*.mjs` | **24** 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store/journal/waymark/race/blueprint/ruin/flow/furnace） |
+| `test-*.mjs` | **25** 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store/journal/waymark/race/blueprint/ruin/flow/furnace/stage12） |
 | `run-all-tests.sh` | 一键回归入口（纯 node 套件 → 清状态 → 起服 → 跑服务端套件 → 停服 → 自动清除测试世界与鉴权账号，Build 23） |
 | `world/` | 落盘目录：`<房间名>.json` 世界快照、`players/` 玩家档案、`backups/` 世界备份、`corrupt/` 坏档归档 |
 
@@ -32,7 +33,15 @@
   6. `leave_room` / `switch_room` / `world_reset` / `profile_save` 各有专用分支；
   7. `chat` 以 `/` 开头 → 服务器聊天命令（`/rooms` `/seed` `/room` `/rebuild` `/help`，仅回给发起者）；
   8. 其余交给 `room.handle(player, msg)` 路由。
-- 周期任务：`dropSweep`（10s 掉落物过期）、`profileSweep`（10s 档案脏刷盘）、`backupSweep`（60s 自动备份，`backupIntervalMinutes=0` 关闭）、`rateReportSweep`（10s 限速丢包聚合日志，WeakMap 增量快照防刷屏）、**`flowSweep`（200ms，Build 36）**——遍历房间依次推进漏斗搬运与熔炉烧炼（`tickFlow` / `tickFurnaces`，按 `flowIntervalMs` 门控、`flowEnabled===false` 整段短路），随进程退出清理。
+- 周期任务：`dropSweep`（10s 掉落物过期）、`profileSweep`（10s 档案脏刷盘）、`backupSweep`（60s 自动备份，`backupIntervalMinutes=0` 关闭）、`rateReportSweep`（10s 限速丢包聚合日志，WeakMap 增量快照防刷屏）、**`flowSweep`（200ms，Build 36）**——遍历房间依次推进漏斗搬运与熔炉烧炼（`tickFlow` / `tickFurnaces`，按 `flowIntervalMs` 门控、`flowEnabled===false` 整段短路）、**`statsTick`（1s，Build 38）**——把这一秒的流量差值压成一个点、清桶、剪到 60 点，并回收空房（判据 `roomIsActive` 与 `/api/stats` 过滤共用同一函数），随进程退出清理。
+
+### stats.js：消息速率统计（Build 38 L2）
+
+- **出向必须挂在 `Room.sendTo`**：那是房间流量的唯一漏斗（`broadcast` / `broadcastDim` 最终都经它）。挂在 `index.mjs` 的 `send()` 上会漏掉**所有**房间广播——那个函数只管握手与管理面板自己的发送。
+- **入向先记再解析**：`ws.on('message')` 里在 `JSON.parse` 之前按 `raw.length` 记字节，畸形包同样占带宽，不该从统计里漏掉。
+- **在线人数是即时量**：路由里现读 `rooms.get(name).players.size`，不要存进采样——1 秒一次采样，刚进房的玩家会被读到 0。
+- **两条线各自归一**：面板折线蓝=消息/秒、橙=字节/秒，量级差两个数量级，共用 Y 轴会让消息线贴在底边。
+- **只在内存**：不进 `roomSnapshot`、不落盘，关服即丢；`GET /api/stats` 对 viewer 放行，非 GET 仍由统一规则 403。
 - 退出：SIGINT/SIGTERM 触发 `shutdown()` 全量保存房间与档案。
 - **入口加固**（Build 31 批次一 S1/S4/S5 + Build 32 轮 5 S11/S12）：
   - **S1 永不崩服**：URL 解析移入 try（畸形 Host 请求回 400，此前在 try 外抛出 → unhandledRejection → 进程终止）；handler 顶层兜底任何未捕获异常回 500；进程级 `uncaughtException` / `unhandledRejection` 只记日志、不再走 Node 默认终止（单个畸形请求带不走全部房间与连接）；
@@ -141,6 +150,7 @@
 | 接口 | 方法 | 用途 |
 |---|---|---|
 | `/api/status` | GET | 服务器/房间/玩家状态（含限速丢包 `dropped`、房间开关） |
+| `/api/stats` | GET | Build 38 L2：每房间消息/字节速率（`{at, pointLimit, rooms:[{name, totals, points:[{t,inMsgs,outMsgs,inBytes,outBytes}]}]}`）；每秒一点、每房 60 点、空房不出现；viewer 可读 |
 | `/api/config` | GET/POST | 读/写配置（POST 落盘 + 热生效） |
 | `/api/whoami` | GET | 当前身份（`state/role`） |
 | `/api/whitelist` | GET/POST | 房间白名单读写 |
@@ -171,13 +181,13 @@
   2. 确认 3001 空闲（被占用直接报错退出）；
   3. **清状态**：`rm -rf server/world` + `rm -f server/config.json`（测试非幂等：遗留快照/账号会污染跑批）；
   4. `./start.sh server` 后台起服，轮询等待 3001 就绪（最多 10 秒）；
-  5. 依次跑 **24** 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store test-journal test-waymark test-race test-blueprint test-ruin test-flow test-furnace`），任一失败累计；
+  5. 依次跑 **25** 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store test-journal test-waymark test-race test-blueprint test-ruin test-flow test-furnace test-stage12`），任一失败累计；
   6. `./start.sh server-stop` 停服，汇总 `ALL PASS` / `FAILED`（退出码 1）。
 
-> 完整跑批 = **61 个纯 node 套件 + 24 个服务端套件**（`PURE_NODE_SUITES` 数组 + server 循环，清单以脚本为准，勿在文档写死数量以外的口径）；`npm test` 即 `bash server/run-all-tests.sh`。
+> 完整跑批 = **83 个纯 node 套件 + 25 个服务端套件**（合计 **108**）（`PURE_NODE_SUITES` 数组 + server 循环，清单以脚本为准，勿在文档写死数量以外的口径）；`npm test` 即 `bash server/run-all-tests.sh`。
 
 ## 相关页面
 
 [Network-Protocol](Network-Protocol) · [Architecture-Overview](Architecture-Overview) · [Admin-Panel](Admin-Panel) · [Server-Hosting](Server-Hosting) · [Testing-Guide](Testing-Guide) · [Dev-Workflow](Dev-Workflow) · [Known-Pitfalls](Known-Pitfalls) · [Save-Formats](Save-Formats) · [Deterministic-Worldgen](Deterministic-Worldgen)
 
-> 素材来源：project-mc/server/index.mjs（`flowSweep`）、project-mc/server/room.js、project-mc/server/store.js（房间账本快照）、project-mc/server/config.js、project-mc/server/ratelimit.js（七档）、project-mc/server/protocol.js（80 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/run-all-tests.sh（61 + 24）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 36（房间账本与自动化）
+> 素材来源：project-mc/server/index.mjs（`flowSweep` / `statsTick` / `/api/stats`）、project-mc/server/room.js（队伍会话内存 / `sendTo` 单漏斗）、project-mc/server/stats.js（60 点环形 / 空房回收）、project-mc/server/store.js（房间账本快照）、project-mc/server/config.js、project-mc/server/ratelimit.js（七档 + skinFetch）、project-mc/server/protocol.js（84 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/run-all-tests.sh（83 + 25）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 49（房间账本 / 自动化 / 速率统计）

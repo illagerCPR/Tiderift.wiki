@@ -25,6 +25,20 @@ Tiderift 提供**创造**、**生存**、**旁观**三种游戏模式。模式�
 - 命令面板只对创建存档时勾选了「启用命令」的存档开放，详见 [Commands-Panel](Commands-Panel)。
 - 全部键位见 [Controls](Controls)。
 
+## 自动跳跃（Build 42 起的设置项）
+
+设置里新增「自动跳跃」（默认**开**）：关掉后玩家撞上 1 格台阶不再自动抬升，需要手动跳。三条边界值得记住：
+
+| 情况 | 受开关影响 |
+|---|---|
+| 1 格整格台阶（0.6~1.0 格） | ✅ 关掉后必须手动跳 |
+| 抬升 **≤0.6 格**的小台阶（草径 1/16、床 9/16、门内木地板） | ❌ 恒可踏越（Build 48 起不受门控，否则关掉设置的人进不了村屋） |
+| 怪物寻路与水中上岸助推 | ❌ 恒开（`entity.isMob` 跳过门控） |
+
+## 创造飞行的前倾过渡（Build 47）
+
+创造飞行时身体会随速度前倾，但**不再由速度直映**：新增 6/s 的阻尼，速度按 8 m/s 归一化，起飞与松手都有过渡（实测单帧最多 0.021 rad，旧写法一帧 0.22 rad）。表现与帧率无关，30fps 与 120fps 在同一墙钟时间的结果一致。地面高速行走不会吃到飞行前倾。
+
 > 联机服务器的房间开关（PVP / 怪物生成等）由服务器管理面板控制，与玩家模式切换无关，详见 [Admin-Panel](Admin-Panel)。
 
 ## 创造与旁观的生物豁免（Alpha Build 20）
@@ -36,6 +50,20 @@ Tiderift 提供**创造**、**生存**、**旁观**三种游戏模式。模式�
 ## 模式与御风竞速（Build 34）
 
 跑赛道时，模式决定成绩是否算数：**创造**、**旁观**与**终局纹章御风**状态下照常计时，但会被标记为"辅助"，**不计入个人最佳、也不上报服务器**；生存模式的滑翔成绩才进最佳榜。赛道本身分「御风（鞘翅与气流）」与「自由（创造飞行）」两种模式，两榜永不混排。详见[御风竞速](Racing)。
+
+## 灵魂出窍（Build 41，创造/作弊存档）
+
+按 **P**（或命令面板的「灵魂出窍」卡片）让相机离体自由飞行，**可穿墙**，用来侦察地形与建筑；人物留在原地完全冻结——不移动、不转视角、不饿、不淹、不着火、不受伤，世界照常运转（昼夜/怪物/红石/粒子）。
+
+| 操作 | 效果 |
+|---|---|
+| `WASD` / `Space` / `Shift` | 平移 / 上升 / 下降 |
+| `Ctrl` | 加速（10 → 20 m/s） |
+| `P` | 归体；暂停、死亡、回菜单也会自动归体 |
+
+- 离体后能看见自己的身体站在原地，左上角坐标显示的是相机位置，水下滤镜按相机所在格判断。
+- 需要存档启用作弊；**联机不可用**（`Game.start` 在联机时传 `cheatsEnabled=false`），相机位姿也不上报——`player_state` 仍发身体的位置与朝向。
+- 视角是"位姿分离"实现的：鼠标只改相机、绝不临时改人物朝向，所以归体后视角原样回来。
 
 ## 旁观模式
 
@@ -65,4 +93,4 @@ Tiderift 提供**创造**、**生存**、**旁观**三种游戏模式。模式�
 - [Multiplayer-Guide](Multiplayer-Guide) — 局域网联机入门
 - [Multiplayer-Limitations](Multiplayer-Limitations) — 联机已知限制
 
-> 素材来源：project-mc/README.md（特性列表「创造 / 生存 / 旁观三种模式」、操作说明键位表（空格 / 左右键 / C / F5 / R）、局域网联机节「联机小提示」与「已知限制（联机）」观战条目）；project-mc/docs/agent-notes/ui-misc.md（「UI 子系统」节 Hud、「命令面板（作弊系统）」节 `setMode`、Build 13 / 20 批次备忘）；GitHub Releases alpha-build-13 / 19 / 20
+> 素材来源：project-mc/README.md（特性列表「创造 / 生存 / 旁观三种模式」、操作说明键位表（空格 / 左右键 / C / F5 / R）、局域网联机节「联机小提示」与「已知限制（联机）」观战条目）；project-mc/src/player/Physics.js（自动跳跃门控）、src/core/Settings.js（`autoJump`）、src/entity/anim/HumanoidAnimator.js（`_flyLean`）、src/player/SoulView.js；project-mc/docs/agent-notes/ui-misc.md（「UI 子系统」节 Hud、「命令面板（作弊系统）」节 `setMode`、Build 13 / 20 批次备忘、B41 M1 灵魂出窍、B42 自动跳跃行）；project-mc/docs/agent-notes/survival-items.md（B42/B48 台阶）、animation.md（B47 飞行前倾）；GitHub Releases alpha-build-13 / 19 / 20、beta-build-41 / 42 / 47 / 48

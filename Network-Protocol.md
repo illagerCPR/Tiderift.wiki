@@ -5,7 +5,7 @@
 ## 传输与消息封装
 
 - 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
-- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **80** 个常量）。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **84** 个常量）。`PROTOCOL_VERSION` 自 Build 32 起为 **2**，Build 33–49 的新增字段与消息全部按"旧端忽略未知字段"的方式追加，未再升版本。
 - 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
 - **协议版本协商**（Build 32）：`hello` 携带数字协议版本 `version`（`PROTOCOL_VERSION`，当前 **2**）。服务器校验：`version` 缺省按旧客户端放行并在 `welcome` 回 `legacy: true` 标记；版本号不一致则回 `kicked`（提示刷新页面）并断开，客户端停止自动重连。`welcome` 同时回 `protocol` 字段。Build 33 因新增重连握手消息把版本从 1 升至 2；**Build 34–37 只新增消息类型，不改变既有消息语义，协议版本保持 2**。
 - `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
@@ -37,7 +37,7 @@
 | `redstone_state` | `x, y, z, on` | lever/button 等红石源状态变化（低频） |
 | `arrow_shot` | `x, y, z, dx, dy, dz`（初速；六个数值必须 `typeof number && isFinite`，否则脏包丢弃） | 射出箭矢 |
 | `wither_skull` | 同 `arrow_shot` | 凋灵之首发射 |
-| `player_state` | `x, y, z, yaw, pitch, onGround, flying, inWater, selected, held, mine`（约 20Hz） | 每帧汇总的本机状态 |
+| `player_state` | `x, y, z, yaw, pitch, onGround, flying, inWater, selected, held, mine`，可选 `rtt`（0–9999 整数，Build 38 L1）与 `sprint`（0/1，Build 44）（约 20Hz） | 每帧汇总的本机状态；`rtt` 只在取整值变化时附带，`sprint` 由远端用于步态选择 |
 | `player_full` | `health, food, saturation, mode, selected, held, hotbar?`（9 槽快捷栏快照） | 加入/属性变更/重生后等低频全量 |
 | `attack_player` | `targetId, damage` | 攻击另一玩家（PvP） |
 | `player_died` | `x, y, z, drops[]`（先读背包再清空；最多产出 64 组） | 本地检测到死亡 |
@@ -45,7 +45,10 @@
 | `gamemode` | `mode`（`survival`/`creative`/`spectator`） | 切换游戏模式（仅 host/op 被采纳） |
 | `profile_save` | `profile`（背包 V2 紧凑格式 + 位置/维度/状态） | 客户端每 15s 周期上报（观战期间也发） |
 | `set_time` | `time`（0–1） | host/op 设定昼夜时间（`/time`） |
-| `chat` | `text`（截断 120 字符；以 `/` 开头转交服务器命令处理，不进房间广播） | 聊天或命令 |
+| `chat` | `text`（截断 120 字符；以 `/` 开头转交服务器命令处理，不进房间广播），可选 `ch`（`'room'` 缺省 / `'team'` / `'dm'`）与 `to`（`dm` 目标昵称）（Build 38 L3） | 聊天、私聊、队伍频道或命令 |
+| `team_join` | `team`（Build 38 L3） | 加入同名队伍；不存在则以自己为队长新建（无邀请制） |
+| `team_leave` | —— | 退出当前队伍（队长退出 = 解散） |
+| `team_list` | —— | 请求全量队伍结构（回 `teams`） |
 | `ping` | `seq, ts`（`ts=performance.now()`） | 客户端每 2s 的 RTT 直测 |
 | `pong` | `seq`（不带 `ts`，与 RTT 探测区分） | 回应服务器心跳，防止被判定掉线 |
 | `skin_set` | `data`（64×64 皮肤 PNG 的 dataURL，校验 `data:image/png;base64` 前缀 + 16KB 体积防线）、`model`（归一为 classic/slim） | 进房后（WELCOME 即发）；皮肤设置保存后实时重发 |
@@ -96,7 +99,8 @@
 | `room_settings` | `room, pvp, mobs` | 管理面板改动后向该房间在线玩家热广播 |
 | `time` | `time` | host 设定时间后的昼夜广播 |
 | `pong` | `seq, ts`（原样回显客户端探测的 `ts`） | RTT 探测回执 |
-| `chat` | `from, fromId, text`（`fromId=0` 为系统提示） | 聊天/系统提示广播 |
+| `chat` | `from, fromId, text`（`fromId=0` 为系统提示），并回显可选 `ch` / `to`（Build 38 L3） | 聊天/系统提示广播；`team` 只发队友并含发送者回显，`dm` 发目标 + 发送者回显 |
+| `teams` | `teams: [{leader, members: [{id, name}]}]`（Build 38 L3） | 进房与每次队伍变更后**全房**下发（上限 8 人/队） |
 | `kicked` | `reason` | 管理踢出/房间满员（客户端停止自动重连并返回主菜单） |
 | `skin_set` | `id, data, model` | 皮肤广播（不含发起者）；`joinRoom` 回放房内已有皮肤（除本人） |
 | `aether_state` / `finale_state` | 服务器权威的复潮 / 终局状态（听潮 `startTs` 经服务器时钟重排） | 状态变更广播；随房间快照落盘，重连/重启不回退 |
@@ -135,6 +139,7 @@
 - 发送方本地已预测应用；若被他人后到写入覆盖，会再收到 `block_change` 覆盖回来。局域网信任场景可接受（见 [Multiplayer-Limitations](Multiplayer-Limitations)）。
 - 远端落地同样写入**本地** `modifiedBlocks` 账本（Build 33 修复，`applyRemoteBlock` 不再跳过落账），本端区块卸载重载后远端修改仍在；`_applyingRemote` 防回环标志改 try/finally 兜底，方块/红石回调抛错也不会卡死在"应用远端"态。
 - `id=0` 挖除方块时，同坐标的容器账本一并删除（内容散落由挖掘方 `drop_spawn` 上报）。
+- **TNT 与爆炸（Build 48，不新增消息）**：点燃 = 把方块换成 `tnt_primed`，走普通 `block_set`；引信是**各端本地状态**（4.0 秒固定时长，误差 < 一帧）；一次爆炸要清上百格，`TntSystem` 期间置 `world._batchBlockWrites`，由既有 `block_set_batch`（250ms 合批）发出——逐条发会瞬间打满 `rateLimits.block = 900/min` 被服务器丢包。伤害各端本地结算（玩家各算自己、怪物与苦力怕同口径），不新增伤害广播。
 
 ### 容器账本：整箱 last-write-wins
 
@@ -164,6 +169,17 @@
 - **皮肤**：`skin_set` 双向——客户端 WELCOME 即上报（`dataURL + model`，服务器校验前缀 + 16KB + 模型归一），服务器存**内存账本**（退房即删、重连重发，不进快照），广播不含发起者；`joinRoom` 回放房内已有皮肤。远端玩家按 skin 模档自动重建双臂几何。正版皮肤拉取走服务器代理 `GET /api/skin/:用户名`（见 [Server-Internals](Server-Internals)）。
 - **复潮 / 终局**：`aether_state` / `finale_state` 服务器权威**只进不退**——献证锁首献者坐标、听潮 `startTs` 按服务器时钟重排（各端演出对齐）；状态随房间快照落盘，`WORLD_INFO` 在首次进房 / 换房 restart / 重连三处携带快照，客户端 `start` 落地（`WORLD_INFO` 先达时暂存）。
 
+### 会话级数据：队伍与消息速率（Build 38）
+
+这两类数据**不进任何快照、不落盘**，随连接消失：
+
+| 数据 | 形态 | 生命周期 |
+|---|---|---|
+| 队伍 | `Room.teams: Map<队名, {leaderId, members:Set<id>}>` + `player.team` | 队名即组队标识（同名即同队、无邀请制）；上限 **8 人**；队长退出/退房 = **解散**（其余成员 `team` 一并清空并发系统提示）。重连 = 服务器侧新玩家对象 = 队伍自然清空 |
+| 消息速率 | `server/stats.js` 每房 **60 个点**的定长环形（每秒一点：入/出条数 + 入/出字节） | 空房即回收；`GET /api/stats` 读取快照（viewer 角色可读） |
+
+分流口径的三个易错点：`team` 只发队友但**必须含发送者回显**（否则自己看不到自己说的话）；`dm` 发目标 + 发送者回显，目标不在线回系统提示；客户端未识别的 `/` 输入**必须原样透传**（`/room` `/seed` `/rebuild` 是服务端命令，客户端吞掉就等于砍掉既有功能）。
+
 ### 维度化账本隔离
 
 - 方块/容器账本按维度分桶（`dimensionBlocks` / `dimensionContainers`：`dim -> Map("x,y,z" -> ...)`），同坐标跨维度互不干扰。
@@ -189,7 +205,7 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 | 天域航路 `waymarks` | `"ax,az"` | 96 座 | 严格顺序 + 一次性；客户端收到本人回执才扣材料 |
 | 御风赛道 `races` / `raceRecords` | 赛道 id / `id#rev#byId` | 24 条 / 240 条 | 编辑递增修订号并清旧成绩；成绩只留更快一条 |
 | 共享蓝图 `blueprints` | 服务端分配 id | 24 张 | 服务器重算维度/作者/修订号；超限尺寸/体积/串长直接拒 |
-| 遗迹 `ruins` / `ruinClaims` | `"维度|类型|锚点x|锚点z"` | 96 处 | 解开单向；领取**全房一次性**（先到者得），op 可重置 |
+| 遗迹 `ruins` / `ruinClaims` | `"维度\|类型\|锚点x\|锚点z"` | 96 处 | 解开单向；领取**全房一次性**（先到者得），op 可重置 |
 
 ### 断线重连：先恢复后开放（Build 33）
 
@@ -219,7 +235,7 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 
 | 档位 | 覆盖消息 | 默认值（次/分钟） |
 |---|---|---|
-| `chat` | `chat`（含 `/` 命令） | 30 |
+| `chat` | `chat`（含 `/` 命令）；`team_join` / `team_leave` / `team_list` 也挂这一档（每次组队操作都会向全房广播 `teams`，不挂档会被刷，Build 38） | 30 |
 | `block` | `block_set`；`block_set_batch` 按 1 条计（不按格数，防流体模拟误伤） | 900 |
 | `state` | `player_state`（客户端 20Hz=1200/min，留余量） | 1800 |
 | `join`（Build 32） | `create_room` / `join_room` / `switch_room`（每条触发一次整账本回放的重操作） | 30 |
@@ -234,6 +250,7 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 ## RTT 测量与远端玩家插值
 
 - **RTT 直测**：客户端每 2s 发 `ping {seq, ts: performance.now()}`，`Room` 的 PING 分支回显 `seq` + `ts`；客户端 PONG 分支按 `ts` 计算样本，经 `src/net/netStats.js` 做 **EMA(0.8/0.2)** 平滑得到 `rttMs`，抖动为相邻样本差绝对值的 EMA（首样本无抖动）。游戏内信息栏显示「网络: Xms ± 抖动」。
+- **把延迟发给别人（Build 38 L1）**：`rttMs` 原本只是「本端↔服务器」的往返，服务器从不把某玩家的延迟转给他人。`player_state` 因此新增可选 `rtt`（0–9999 整数，四舍五入），服务端钳后存 `player.rtt` 并原样透传；`joinInfo()` 也带 `rtt`，新加入者不必等下一次 20Hz 包。客户端只在**取整后的值变化时**附带该字段（20Hz 下不浪费带宽），未测得（`null`）时不带、服务器沿用上次值。重连 = 服务器侧全新玩家对象，客户端要清 `_roster` 与 `_sentRtt`，否则延迟再也不会重新上报。
 - **时间戳对齐插值**：`player_state` 广播带服务器 `ts`；远端玩家样本缓冲（≤40 个），时钟偏移按 0.9/0.1 平滑，`renderTime = now + offset - delay` 线性插值重放（位置直插、yaw 最短角）。包围 `renderTime` 的下标必须钳到 `len-2`，否则越界异常会停摆整条游戏主循环。
 - **自适应插值延迟**：`targetInterpDelay = clamp(0.05 + rtt/2000 + jitter/4000, 0.05, 0.4)`（秒）——抖动权重是 RTT 的一半；缓冲「头余量」仅作 RTT 缺失时的欠载保护。距离突变 >4 格直接快照并清空缓冲，防止传送回拉。
 
@@ -251,4 +268,4 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 
 > 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
-> 素材来源：project-mc/server/protocol.js（**80** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息）、project-mc/server/room.js、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep`）、project-mc/server/ratelimit.js（七连接级档 + skinFetch）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2）、journal.md、waymarks.md、races.md、ruins.md、blueprints.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 37（新消息）
+> 素材来源：project-mc/server/protocol.js（**84** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息，Build 38 新增 `team_*` / `teams`）、project-mc/server/room.js（队伍会话内存 / `player.rtt` 透传 / `sendTo` 单一出向漏斗）、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep` / B38 `GET /api/stats`）、project-mc/server/stats.js（60 点环形缓冲 / 空房回收）、project-mc/server/ratelimit.js（七连接级档 + skinFetch）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/src/player/TntSystem.js（B48 点燃与合批）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、journal.md、waymarks.md、races.md、ruins.md、blueprints.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 49（新消息）

@@ -2,9 +2,11 @@
 
 Tiderift 是网页版 3D 沙盒游戏（Web 版我的世界），基于 Vite 5 + Three.js 的纯前端体素游戏。只需安装依赖、启动开发服务器，浏览器打开即可游玩；想和朋友联机，再多跑一个房间服务器即可。
 
+> 不想装环境？**在线试玩**：<https://www.illageraris.dpdns.org/Tiderift/>（GitHub Pages 单机版，联机仍需自建服务器）。详见[在线试玩与部署](Web-Deploy)。
+
 ## 60 秒开玩（单机）
 
-1. 安装 Node.js 18+ 与 npm。
+1. 安装 Node.js 18+ 与 npm（推荐 Node 26，与 CI 一致）。
 2. 在项目根目录执行 `npm install` 安装依赖。
 3. 启动开发服务器：Linux/macOS 运行 `./start.sh start`，Windows（PowerShell）运行 `.\start.cmd start`。
 4. 浏览器打开 `http://127.0.0.1:5173`，即可开始单机游戏。
@@ -13,7 +15,7 @@ Tiderift 是网页版 3D 沙盒游戏（Web 版我的世界），基于 Vite 5 +
 
 | 项目 | 要求 |
 |---|---|
-| Node.js | 18 及以上（开发用 24 验证） |
+| Node.js | 18 及以上（开发与 CI 以 **Node 26** 验证，见 `.nvmrc`） |
 | npm | 随 Node.js 一并安装 |
 
 ## 安装依赖

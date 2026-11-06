@@ -45,7 +45,9 @@ Tiderift 的世界里，白天有悠闲游荡的动物与赶集般的村民，�
 
 ### 外观与光照
 
-所有怪物均为立体方块拼装模型，配原版风格的像素皮肤：脸始终朝向移动方向——僵尸与骷髅双臂前伸、苦力怕是标志性经典脸、蜘蛛头部有醒目的红眼。怪物的明暗随环境光照变化：白天鲜亮，夜晚与洞穴中变暗，但轮廓依旧可以辨认。
+所有怪物均为立体方块拼装模型，配原版风格的像素皮肤：僵尸与骷髅双臂前伸、苦力怕是标志性经典脸、蜘蛛头部有醒目的红眼。怪物的明暗随环境光照变化：白天鲜亮，夜晚与洞穴中变暗，但轮廓依旧可以辨认。
+
+Build 44 起怪物有了**骨架与体型动作**（`MobRig` + `MobAnimator`）：按部件名自动推导支点，六种体型模板各有步态——双足交替摆腿摆臂、四足对角步态、蜘蛛三脚架步态、飞行扇翅、悬浮自转与触手摆动、静止类呼吸。头部会**追视玩家**（偏航 ±1.1 rad、俯仰 ±0.8 rad），攻击有前冲、受击有后仰（纯表现，不改结算）。Build 45 起**转身不再瞬间硬切**：敌对生物约 0.8 秒转 180°、村民等被动生物约 1.2 秒、大型 Boss 更慢，且转身时头部先转、身体随后跟上。详见[动作与动画](Animation)。
 
 ### 受击反馈与血条
 
@@ -53,7 +55,7 @@ Tiderift 的世界里，白天有悠闲游荡的动物与赶集般的村民，�
 
 ### 死亡与掉落
 
-怪物死亡时会缩小、旋转并渐渐透明，随后掉落物散落在原地——掉落物是看得见的世界实体，走近即可拾取，刚落地的一瞬间还捡不起来，稍等片刻即可。方块挖掘等其他来源的掉落方式详见[物品图鉴](Items)。
+怪物死亡时会**向侧面倒**下（类原版，约 0.675 秒躺平）、躺平 1 秒后整只消失并弹出掉落物（Build 47 起；此前是缩小 + 自旋 + 渐隐）——掉落物是看得见的世界实体，走近即可拾取，刚落地的一瞬间还捡不起来，稍等片刻即可。方块挖掘等其他来源的掉落方式详见[物品图鉴](Items)。
 
 ### 刷怪规则
 
@@ -98,4 +100,4 @@ Tiderift 的世界里，白天有悠闲游荡的动物与赶集般的村民，�
 
 > **苦力怕爆炸会破坏地形**：爆炸以自身为球心，半径 3 格内的方块（基岩等不可破坏方块除外）会被直接清除，方块不留掉落物、只有碎屑粒子（源码 `src/entity/Mob.js` `explode()`、`src/entity/MobManager.js` `processExplosions()`）。
 
-> 素材来源：project-mc `README.md`（特性列表怪物系统/战斗扩展条目、局域网联机节及已知限制）、`docs/agent-notes/mobs-entities.md`（怪物系统、受击反馈、P3 被动动物/末影人、阶段 7-8 建模、Idea-2D/2E）、`src/entity/MobTextures.js`（MobTypes 定义：掉落表/经验/中文名）、`src/entity/MobManager.js`（生成表与末地城潜影贝点位）、`tests/nether-mobs.mjs`、`tests/end-dragon.mjs`、`tests/aether-mobs.mjs`、GitHub Releases alpha-build-8 / 14 / 15 / 20 发布说明。
+> 素材来源：project-mc `README.md`（特性列表怪物系统/战斗扩展条目、局域网联机节及已知限制）、`docs/agent-notes/mobs-entities.md`（怪物系统、受击反馈、P3 被动动物/末影人、阶段 7-8 建模、Idea-2D/2E）、`src/entity/MobTextures.js`（MobTypes 定义：掉落表/经验/中文名）、`src/entity/MobManager.js`（生成表与末地城潜影贝点位、骨架装配）、`src/entity/anim/MobRig.js` / `MobAnimator.js` / `YawTurn.js` / `DeathPose.js`、`docs/agent-notes/animation.md`（B44/B45/B47）、`tests/nether-mobs.mjs`、`tests/end-dragon.mjs`、`tests/aether-mobs.mjs`、`tests/build44-mob-rig.mjs` / `build45-mob-turn.mjs` / `build47-mob-death.mjs`、GitHub Releases alpha-build-8 / 14 / 15 / 20、beta-build-44 / 45 / 47 发布说明。

@@ -119,6 +119,44 @@ Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[
 面板可手动下载房间备份；自动备份的间隔与保留数在配置中调整（`backupIntervalMinutes` / `backupKeep`）。恢复步骤见[服主运维](Server-Hosting)。
 
 **Q：怎么验证部署没问题？**
-运行 `./server/run-all-tests.sh`（或 `npm test`）一键回归（清状态 → 起服 → **24** 个服务端套件 → 停服；另有 **61** 个纯 node 确定性套件先跑；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
+运行 `./server/run-all-tests.sh`（或 `npm test`）一键回归（清状态 → 起服 → **25** 个服务端套件 → 停服；另有 **83** 个纯 node 确定性套件先跑；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
 
-> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide）提炼。
+## 手感与表现（Build 38–49）
+
+**Q：有在线试玩的网页版吗？要装什么？**
+有。打开 <https://www.illageraris.dpdns.org/Tiderift/> 即玩单机部分，不需要安装；联机仍需按[局域网联机](Multiplayer-Guide)自建服务器。部署与回滚机制见[在线试玩与部署](Web-Deploy)。
+
+**Q：能不看坐标就知道自己在哪吗？**
+按 **F3** 打开调试信息屏（无背景框）：坐标、所在方块与区块、朝向、生物群系与维度、时钟、准星目标、区块/实体计数、渲染统计、内存、属性、网络延迟都在上面。再按一次关闭。日常用的左上角信息栏是一直显示的。详见[屏幕信息与读数](HUD)。
+
+**Q：怎么知道自己和队友的延迟？**
+联机时按住 **Tab** 打开玩家列表：每人一行显示昵称、维度、ping 与队伍标记（★队长 / ◆队员）。信息栏里也显示你自己的 RTT。
+
+**Q：TNT 怎么点？为什么点完不马上炸？**
+打火石右键即可点燃，红石通电也只点燃。点燃后有 **4 秒引信**（越接近爆炸闪得越快），之后炸开半径 4 格；被炸到的其他 TNT 会错峰连锁。详见[爆炸与 TNT](Explosives)。
+
+**Q：人物走路为什么不再"脚下滑"了？**
+Build 44 起摆腿相位按**实际位移**积分，而不是按时间走正弦，所以加速/减速时脚不会打滑；起停、跳跃、入水都是权重过渡。怪物也有骨架与六种体型步态，转身不再瞬间硬切。详见[动作与动画](Animation)。
+
+**Q：怪物死亡为什么是"倒下去"而不是"缩小消失"？**
+Build 47 起改成类原版：绕本地前后轴侧倒 90°、约 0.675 秒躺平，保持不透明 1 秒后整只移除，掉落物同帧弹出。
+
+**Q：创造的飞行怎么突然不猛冲了？**
+Build 47 给飞行前倾加了阻尼：起飞与松手都有过渡（单帧最多 0.021 rad，旧写法一帧 0.22 rad），且与帧率无关。
+
+**Q：存档能导出备份吗？换电脑怎么搬？**
+可以。主菜单单人页每个槽位有「导出」，生成 gzip 单文件 `.tidersave`；另一台机器用「⬆ 导入存档」即可，导入前会显示摘要并让你选槽位。来自更新版本的存档会被拒绝（旧客户端没有新方块 ID）。详见[存档格式](Save-Formats)。
+
+**Q：开了「自动跳跃」关闭后进不去村屋？**
+已修（Build 48）：抬升 ≤0.6 格的小台阶（草径 1/16、床 9/16）恒可踏越，只有 0.6~1.0 格的整格台阶才看这个开关。
+
+**Q：开着的门为什么还是过不去？**
+已修（Build 48）：开门态门板不再参与碰撞，1 格门洞的可用宽度变成 0.4 m 且居中（此前只有 0.2125 m 且偏心）。
+
+**Q：能改代码/自己开服商用吗？**
+源码以 **AGPL-3.0** 发布：自己玩、自己改、自建服务器联机都可以；对外分发（包括把改过的版本挂到网上给人玩）需要按第 13 条提供对应源码。见[开源协议](License)。
+
+**Q：怎么才能看到自己的皮肤袖子？**
+第一人称手臂在 Build 46 起支持第二层皮肤（袖子）。**默认皮肤的第二层是全透明的**，所以默认外观没有袖子——这是原版语义，不是 bug；换成带 overlay 像素的皮肤就能看到。
+
+> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Web-Deploy / License）提炼。

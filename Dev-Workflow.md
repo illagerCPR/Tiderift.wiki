@@ -6,12 +6,13 @@
 
 | 项 | 要求 |
 |---|---|
-| Node.js | 18+（开发用 24 验证，CI 亦为 Node 24） |
+| Node.js | 18+（开发与 CI 均以 **Node 26** 验证，版本取自 `.nvmrc`；Build 42 收尾把测试里的废弃 `module.register` 迁到 `registerHooks`） |
 | 前端依赖 | `npm install`（three / vite） |
 | 服务器依赖 | `npm install --prefix server ws`；`./start.sh server` 缺依赖时会自动在 `server/` 下 npm install |
 | 技术栈 | Vite 5 + Three.js 0.160，纯 vanilla JS（ESM 原生导入）；无 TypeScript、无 lint、无 typecheck、无测试框架（server 包名 `tiderift-server`） |
 | 平台 | 双平台对标：Windows（PowerShell 5.1，`start.cmd`）与 Linux/macOS（bash，`start.sh`） |
-| 文档分工 | README 只留用户向内容（Build 31 批次四出仓，268→184 行）；开发者四节（含开发命令与回归明细）在 `docs/development.md` |
+| 文档分工 | README 只留用户向内容（Build 31 批次四出仓；Build 40 `348d79a` 再精简到 146 行，后续批次补回至当前 162 行）；开发者四节（含开发命令与回归明细）在 `docs/development.md` |
+| 许可证 | **AGPL-3.0**（`package.json` 的 `license` 字段 + 根目录 `LICENSE`）；第三方组件声明在 `THIRD-PARTY-NOTICES.md`。见[开源协议](License) |
 
 ## 开发命令
 
@@ -41,10 +42,19 @@
 |---|---|
 | 触发 | push 到 `master`、所有 PR、手动 `workflow_dispatch` |
 | 并发 | 同 ref 新跑自动取消旧跑（`cancel-in-progress`） |
-| 环境 | ubuntu-latest，Node 24（缓存前端与 server 两份 package-lock），超时 10 分钟 |
+| 环境 | ubuntu-latest，Node **26**（取自 `.nvmrc`；缓冲端与 server 两份 package-lock），超时 10 分钟 |
 | 步骤 | Install frontend deps（`npm ci`）→ Install server deps（`npm ci --prefix server`）→ Syntax check all JS sources（`node --check` 全量）→ Build frontend（`npm run build`）→ Run full regression suites（`./server/run-all-tests.sh`，步骤名不写数量，防漂移——Build 31 批次三纪律） |
 
 `node --check` 级语法由 build 与套件加载覆盖；agent 驱动的浏览器冒烟**不进 CI**。
+
+### 部署：CI 与 Pages 已拆分（2026-11-02 起）
+
+| 工作流 | 触发 | 作用 |
+|---|---|---|
+| `ci.yml` | push `master` / PR / 手动 | 语法检查 + 构建 + 全套件（**不再部署**） |
+| `deploy-pages.yml` | **Release 发布** / 手动 `workflow_dispatch` | 构建并部署到 GitHub Pages |
+
+要点：**push master 只跑 CI，不更新线上站点**；线上永远是"某个已发布 tag 的构建"。`github-pages` 环境策略 = 分支 `master` + tag `*`（`*` 不跨 `/`，改用 `release/1.0` 这类 tag 时要补 `*/*`）。手动补发/回滚：`gh workflow run deploy-pages.yml --repo illagerCPR/Tiderift --ref <tag 或 master>`。详见[在线试玩与部署](Web-Deploy)。
 
 ## 交付纪律
 
@@ -52,6 +62,8 @@
 - 推送后用 `gh run watch <runId> --repo illagerCPR/Tiderift --exit-status` 等 CI 变绿，再收尾汇报；
 - 一个批次 = 一次 push + CI 绿 = 一个 Release（版本规则见下）。
 - **一个 Build 可以含多个里程碑**：New Horizon 的做法是每个里程碑一次独立签名提交 + 一次 push + 等 CI 绿，但**只有该 Build 的最后一个里程碑才递增 `BUILD` 并发布**（A/B 保持 Build 33、C 内升 34；E 保持 34、D 内升 35；F-1 保持 35、F-2 内升 36）。不得把多个里程碑合成一笔提交，也不为中间里程碑提前升版本。
+- **修复轮次可以留在同一 Build**：同一批里若出现回归（如 B48 轮 1 的村庄床与门、B40 的贴图拉伸修复），修复提交保留在**下一个** Build 里一起发——B40 就是"B39 的贪心合并回归 + AGPL/Pages 工程侧"同一 Release 上线；不要为了赶修复提前单独升版本。
+- **已交付的计划/审计稿归档**：用 `git mv` 移入 `docs/archives/`（只读留档，不再续写），归档后同步改完仓库内所有引用路径（含 `src/` 注释里的文档引用）。活文档不进归档：`README.md`、`AGENTS.md`、`docs/TODO.md`、`docs/bug.md`、`docs/development.md`、`docs/worldview.md`、`docs/lan-multiplayer-design.md`、`docs/agent-notes/` 与在办计划。
 - **发布授权（2026-10-23 起）**：只要本轮计划文件已明确写出该 Release（如 `docs/archives/new-horizon-plan-b34.md` 写明发布 `beta-build-34`），CI 全绿后即直接 `git tag -s` + push tag + `gh release create`，**无需再逐次向用户确认**；计划未提及发布时才先问。
 
 ## 版本发布 checklist
@@ -77,7 +89,7 @@ gh release create beta-build-<X> --repo illagerCPR/Tiderift \
 
 ## 批次备忘制度
 
-- 改动某子系统前**必须先读** `docs/agent-notes/` 对应主题文件（索引表见 `AGENTS.md`「批次备忘索引」）：`worldgen-structures.md`（地形/结构/群系/loot）、`dimensions-portals.md`（维度/传送门/下界/末地）、`survival-items.md`（生存/工具/合成）、`mobs-entities.md`（怪物/AI/建模）、`rendering-lighting.md`（渲染/光照/材质）、`multiplayer.md`（联机协议/管理面板/漏斗与熔炉）、`ui-misc.md`（菜单/UI/音频），以及 New Horizon 新增的 `journal.md`（游记）、`waymarks.md`（旧航路）、`races.md`（赛道）、`blueprints.md`（蓝图）、`ruins.md`（机关房）、`phenomena.md`（潮候）；
+- 改动某子系统前**必须先读** `docs/agent-notes/` 对应主题文件（索引表见 `AGENTS.md`「批次备忘索引」）：`worldgen-structures.md`（地形/结构/群系/loot）、`dimensions-portals.md`（维度/传送门/下界/末地）、`survival-items.md`（生存/工具/合成）、`mobs-entities.md`（怪物/AI/建模）、`rendering-lighting.md`（渲染/光照/材质）、`multiplayer.md`（联机协议/管理面板/漏斗与熔炉）、`ui-misc.md`（菜单/UI/音频/存档迁移/槽位底纹/调试屏）、`animation.md`（动作/骨架/转身/死亡/手臂分层）、New Horizon 的 `journal.md`（游记）、`waymarks.md`（旧航路）、`races.md`（赛道）、`blueprints.md`（蓝图）、`ruins.md`（机关房）、`phenomena.md`（潮候），以及 `fluid-sim.md`（流体）与 `world-ledger.md`（账本索引）；共 **16 篇**；
 - 新批次的踩坑备忘**追加到对应主题文件**，并同步更新 `AGENTS.md` 索引表；**禁止**直接追加到 `AGENTS.md`（全局级陷阱除外）；
 - **`AGENTS.md` 预算 65536 字节**：会话注入超限会被**静默截断**——因此备忘原文一律搬移到 `docs/agent-notes/` 控制体积，`AGENTS.md` 只保留每轮会话必需内容与索引表；
 - **文档归档约定（2026-10-23 起）**：已交付的审计 / 计划 / 设计稿用 `git mv` 移入 **`docs/archives/`**（只读留档，不再续写）；活文档不进归档——`README.md`、`AGENTS.md`、`docs/TODO.md`、`docs/bug.md`、`docs/development.md`、`docs/worldview.md`、`docs/lan-multiplayer-design.md`、`docs/agent-notes/` 与在办计划。归档后必须同步改完仓库内所有引用路径（含 `src/` 注释里的文档引用）。

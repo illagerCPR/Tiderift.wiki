@@ -9,6 +9,9 @@
 - [生存机制](Survival-Mechanics)
 - [工具与耕种](Tools-Farming)
 - [红石](Redstone)
+- [爆炸与 TNT](Explosives)
+- [动作与动画](Animation)
+- [屏幕信息与读数](HUD)
 - [方块图鉴](Blocks)
 - [物品图鉴](Items)
 - [命令面板](Commands-Panel)
@@ -54,6 +57,8 @@
 - [踩坑备忘集](Known-Pitfalls)
 
 ### 杂项
+- [在线试玩与部署](Web-Deploy)
 - [常见问题](FAQ)
 - [版本历史](Changelog)
+- [开源协议与素材声明](License)
 - [致谢](Credits)

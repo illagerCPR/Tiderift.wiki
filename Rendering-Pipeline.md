@@ -8,7 +8,7 @@
 |---|---|---|
 | Renderer 包装类 | 持有 `THREE.WebGLRenderer`/`scene`/`camera`；`render()` 无参固定渲游戏场景（完整档经 PostFX）；相机启用 layer 1（天体）与 layer 2（水面） | `src/render/Renderer.js` |
 | PostFX 后处理链 | RenderPass → UnrealBloomPass（半分辨率）→ GodRays → ColorGrade → OutputPass；惰性构建，构建失败 try/catch 回退直渲；WebGL2 才开 `samples:4` MSAA | `src/render/PostFX.js` |
-| 区块网格 | `_collectData` 纯数据收集（Worker 复用）+ `assembleMeshes` 主线程 THREE 装配；solid/water/light 三组，水面贪心合并 | `src/render/ChunkMesh.js` |
+| 区块网格 | `_collectData` 纯数据收集（Worker 复用）+ `assembleMeshes` 主线程 THREE 装配；solid/water/light 三组，水面与**均一实体面**都做贪心合并 | `src/render/ChunkMesh.js` |
 | 天空 | 云/星空/方形日月/晨昏光晕/水面流动动画/水下滤镜 | `src/render/Sky.js` |
 | 体素光注入 | 顶点色（平滑光照+AO）与共享 shader uniform | `src/render/VoxelLight.js` |
 | 完整档效果 | 太阳阴影 `SunShadow.js` / 平面真反射 `PlanarReflection.js`（详见 [光照引擎](Lighting-Engine)） | `src/render/` |
@@ -47,6 +47,23 @@
 
 **流体部分水位与通用 AABB 盒（Build 26/27）**：流体顶点按**流动等级高度**渲染（源 8/9 高、下落柱满高），`_mergeWaterTops` 按 (y, 高度) 分层贪心合并，同型流体顶/底面恒剔内面、侧面仅同高剔（不同高画出台阶侧壁）；岩浆部分高度与 light mesh 对齐。`ChunkMesh.addBox` 是通用 AABB 盒渲染器（盒空间坐标即 UV 比例切条，贴边内缩防 z-fighting），门板 3/16 贴边与床面 9/16 都走它，为未来楼梯/台阶留口；worker 与主线程共用 `_collectData` 自动生效。
 
+### 实体方块贪心合并（Build 39 / 40）
+
+`_collectData` 内对「四角天光、方块光、AO **全等且互等**」的普通立方体面做**逐切片二维贪心**，同贴图、同朝向、同光照的相邻面合成一张四边形。判据不能放宽：合并四边形只有 4 个顶点，只要有一格带梯度，插值就与原逐格插值不同；流体与自发光面另外排除（它们各自已有合并/共面逻辑）。
+
+| 项 | 说明 |
+|---|---|
+| 切片轴 | ±X → `slice=x/u=y/v=z`；±Y → `slice=y/u=x/v=z`；±Z → `slice=z/u=x/v=y`；平面格数上界 256×16 |
+| 图集平铺 | 合并面跨多格后不能靠重复 UV（图集里会采到邻格），改用顶点属性 **`aUvTile(u0, v0, repU, repV)`**，片元里 `fract` 在图集子区域内按格重复；未合并面填 `(u0,v0,1,1)`，行为逐像素不变 |
+| 采样细节 | `rep` 乘 0.999999 压缩，防 `fract(1.0)=0` 让四边形远边采到对侧纹素；图集是 `NearestFilter` + 不开 mipmap，**勿改成线性过滤或 mip** |
+| `uAtlasSpan` | 图集单 tile 跨度，构造期从 `atlasUV` 首项推导——**图集若是等距网格才成立**，改成不等距格这套平铺直接失效 |
+| 收益 | 实测 solid 顶点数与四边形数各 **−31.0%**（49 区块），`_collectData` 每区块 +2.1% |
+| 开关 | `RenderQuality.greedyMesh`（默认开，仅供同场景 A/B 对拍，不接设置面板）；**必须随派发下发到 Worker**，否则主线程与 Worker 各渲一套 |
+
+**B40 的教训（u/v 轴写反 → 贴图拉伸）**：顶点 UV 顺序 `(u0,v0)(u0,v1)(u1,v0)(u1,v1)` 决定「角0→角1 是纹理 **v** 方向、角0→角2 是 **u** 方向」。B39 把两者写反，合并面的 `repU/repV` 互换——贪心先沿一个轴铺满再向另一轴扩展，平坦地表极易产出 16×1 长条合并区，于是贴图被压成 16 倍细条、另一向拉长 16 倍，就是玩家截图里那条"材质被异常拉伸"。方形合并区（w=d）前后逐像素相同，所以 B39 的方形平板自检没抓到。
+
+回归网 `tests/build40-greedy-uv-axis.mjs` 用**独立 oracle**：从已输出的 `position` 反推「顶点0→顶点2 的物理距离（格）」作为 `repU`、「顶点0→顶点1 的距离」作为 `repV`，不复用 `FACE_UV_AXIS` 的推导——回退到旧写法时 3 条断言必红。
+
 ## SVGTextures 程序化贴图
 
 所有材质必须程序化绘制，无外部图片资源：`src/render/SVGTextures.js` 走 SVG 字符串 → Canvas → THREE.Texture 管线，16×16 像素风。
@@ -56,7 +73,7 @@
 | 方块材质 | `src/blocks/BlockDefs.js`：`makeTex/setPx/fillRect/rgb/hash2` 像素画工具 + 三色噪声 `noiseTex`（基色为主 + 暗/亮碎点 + 抖动）+ 2×2 斑驳 `blotchTex`；结构化图案按原版配色校准（圆石错缝、石砖受光边、木板端缝、原木年轮等） |
 | 定向面 | 方块可声明 `textures.front` + `facing` → **`faceTex = {n,s,e,w}`**（正面 = front，其余 = side）；`ChunkMesh` 的 `faceTexName(def, face)` 统一取纹理键（cube 主路径与 `addBox` 形制路径共用）。箱子锁扣、熔炉炉口、头颅五官只出现在朝向面（Build 28） |
 | 物品图标 | `src/items/ItemDefs.js`：`art()` 助手（对角柄/撒点等）+ `P` 调色板 [亮,基,暗] 三色纪律；撒点必须用确定性 `rng(seed)`，勿回退 Math.random（破坏确定性生成约定） |
-| 规模 | 222 种方块 / 140 种物品注册（纹理键 203，多面方块按 top/side/bottom 拆分；状态家族共用纹理） |
+| 规模 | **223** 种非空气方块（注册表 224 项含空气）/ 140 种物品注册（纹理键 **208**，多面方块按 top/side/bottom 拆分；状态家族共用纹理） |
 | 兼容面 | 注册名 / textures key / SVG 管线是存档与合成兼容面，不得改动（`redstone_block` 双注册已清理）；**方块数字 id = 注册顺序**，新变体一律追加到 `BlockDefs.js` 文件末尾（见 [踩坑备忘集](Known-Pitfalls)） |
 | 平铺约束 | 水体波纹用 `sin(x*π/8 + y*π/4)`（16 的整数分频周期）保证 RepeatWrapping 无缝，勿改非周期函数 |
 
@@ -73,7 +90,7 @@
 | 缓存 | 图标 canvas 按 `` `${name}@${size}` `` 存 **Promise**（并发首绘只建一次）；变暗贴图 `WeakMap<Image, Map<level, canvas>>`，二次绘制全同步 |
 | 调用站 | Hotbar / InventoryScreen / ChestScreen / FurnaceScreen / TradeScreen / RecipeViewer / RemoteHotbarSprite **7 站统一委托**；`isStale` 守卫延续防闪烁语义 |
 
-当前口径：创造栏 125 个方块中 **108 个等轴、17 个平铺**（流体被过滤，平铺的是 cross/portal/门床类形制方块）。
+当前口径：创造栏 134 个方块中 **116 个等轴、18 个平铺**（流体被过滤，平铺的是 cross/portal/门床类形制方块；草径等非满格形制方块走单面平铺）。
 
 ## ParticleSystem 粒子
 
@@ -115,7 +132,7 @@
 | 玩家皮肤 | 双层贴图（base + overlay）+ classic/slim 双模型，按 `skin_set` 同步；模档与几何不符时自动重建双臂几何（Alpha Build 21） |
 | 头顶快捷栏 | 整条快捷栏快照同步（选中槽位与手持物），新加入者可见 |
 
-本地第一人称手持物由 `src/render/FirstPersonHand.js` + `HeldItemMesh.js` 渲染（像素挤出见下节）；第一人称手臂贴皮肤右臂 UV，Build 22 起手臂模型缩小并接入体素光染色。同步边界与限制见 [Multiplayer-Limitations](Multiplayer-Limitations)。
+本地第一人称手持物由 `src/render/FirstPersonHand.js` + `HeldItemMesh.js` 渲染（像素挤出见下节）。第一人称手臂在 **B41** 重做：盒子长轴改回 **Y**（与原版模型同构）、六面各取皮肤对应区域（与第三人称同一套 `FACE_MAP`）、整块绕 X 转 `π/2 + 0.55` 让手落远端、臂正面朝上，并把手臂从视野外抬进画面、手持物挂到掌前；**B46** 再补上第二层皮肤（袖子）——同尺寸盒 + overlay UV + `alphaTest: 0.01`，作为手臂网格的**子节点**随挥动一起动，外扩比例与第三人称共用 `overlayScaleFactor(px) = (px+0.5)/px`；**B49** 起手持物品时整条手臂隐藏（只切 `armMesh.visible`，袖子跟着藏）。体素光染色对 base 与 overlay 两个材质各自快照基色。
 
 ### 玩家皮肤与玩家模型（Alpha Build 21）
 
@@ -123,6 +140,9 @@
 - **布局 `buildParts(model)`**：与原版比例对齐（head 8³ / body 8×12×4 / arm 4(3)×12×4 / leg 4×12×4 px，1px=1/16 格、总高 32px，肩髋 pivot 比部件顶低 2px）；`LocalPlayerModel`（第三人称本地方块人）与 `RemotePlayer` 共源。两处修复：抬头反向低头（rotation.x 翻正为 `+pitch`）、手持物挂点从模型背后移到掌前。
 - **皮肤来源三路**：内置默认（`res/default_skin/` classic+slim）→ 本地上传 PNG（校验归一）→ 服务器代理按用户名拉取（见 [Server-Internals](Server-Internals)）；`SkinScreen`（主菜单小按钮进入）提供 2D 正面预览 / 切档 / 上传 / 拉取 / 恢复默认；偏好持久化在 localStorage `project-mc-skin-v1`。
 - **实体体素光染色（Build 22）**：本地/联机玩家与第一人称手臂按所在格体素光采样染色，夜间火把旁走 emissive 暖光通道（`emissiveMap = map` 保持纹理、白天自动归零）；怪物与玩家观感统一。
+- **六面 UV 纠偏（Build 41）**：`FACE_MAP` 的 `back` 多翻了 u（后脑/后背左右镜像）、`top` 少翻 v（头顶前后颠倒）、`bottom` 多翻 v（底面颠倒）；right/left/front 本来就对，而默认皮肤这几处多为对称纯色，所以自 B21 起一直没被发现。判据不靠肉眼——以 **skinview3d 3.4.2** 的 `setUVs` 为参考实现，把两边折算成「角色空间角点 + 面法线 → 图集像素」逐点比对 **6 部件 × 6 面 × 4 角 = 144 点**，穷举 64 种翻转组合后唯一零差异方案是 `top[U,V] / bottom[U] / back[无]`。改这张表必须跑 `tests/build41-skin-uv.mjs`（144 点钉值 + 旧表负控）。
+- **legacy 64×32 归一化（Build 41）**：旧实现只把下半身下移 16px，左臂/左腿的 base 与 overlay 仍是透明 → 不透明材质把四肢渲染成**纯黑**。现在按 1.8 语义补位：左肢 base 取右肢的几何镜像、overlay 直拷自身 base、**head 的 hat 区保持原样**（1.7 皮肤自带帽层，拿 base 顶替会让头顶凭空多一层放大的头）。执行顺序有依赖：镜像算子必须排在 overlay 直拷之前。
+- **线上取皮肤候选链（Build 41）**：跨域镜像图必须 `crossOrigin='anonymous'` 载入，否则画布被污染、`toDataURL` 抛 `SecurityError`；静态托管不再尝试必然被混合内容拦截的 `http://<站点>:3001`，候选链收敛为「联机代理 → 本机 3001（仅本地或 http 页面）→ minotar → mc-heads」。详见[在线试玩与部署](Web-Deploy)。
 
 ### 掉落物渲染（Alpha Build 10）
 
@@ -146,6 +166,20 @@
 - 方块数超过 **4096** 时降级为包围盒提示，避免实例过多拖慢画面；
 - 支持 90° 旋转与逐格升降；关闭、换维、重开世界即释放（`_disposeWorld` 收口）。
 
+## 渲染统计口径（Build 49）
+
+`THREE.WebGLRenderer.info` 默认 `autoReset = true`——**每次 `render()` 前清零**。本管线一帧可能跑多遍（反射 RT → 太阳掩码两遍 → composer 多 pass → 影子 pass），照默认读到的只是最后一遍（约一个全屏 quad 的数字），F3 面板会显得"渲染开销莫名很小"。
+
+现在的口径：
+
+| 项 | 做法 |
+|---|---|
+| 清零 | `Renderer` 构造时 `info.autoReset = false`，`Game.loop()` **帧首**调 `resetStats()` |
+| 读取 | 帧末（`render()` 之后）读 `get stats()`，即**整帧所有 pass 的累计** |
+| 入口 | 只有 `Renderer.resetStats()` 与 `Renderer.stats` 两个成员；调试屏只认这两个，别在别处直接摸底层 `renderer.info` |
+
+参考量级（1280×720、SwiftShader 软渲染、完整档效果关闭）：约 200–380 draw calls / 41 万–80 万三角面。
+
 ## 设计约束（贡献者必读）
 
 - 新渲染入口勿持包装类调 `render(scene, camera)`（静默忽略 → 白屏）；子系统自持循环（如全景）不得与 `Game.loop` 双驱动。
@@ -153,4 +187,4 @@
 - 主线程只做装配：新增大计算量渲染准备优先下沉 Worker，保持"收集纯数据、主线程装配"分层。
 - 验证口径：视觉断言用 `gl.readPixels` 数值差分（开/关各取一帧比 >6/255 像素占比），肉眼 JPEG 对比太粗；headless 软渲染 FPS 绝对值无意义但 A/B 相对值可信；对持续渲染的 WebGL 画布，无头截图可能冻结在旧帧，以 `readPixels` 帧缓冲导出为准；eval 与 RAF 循环竞速时切档/改 uniform 后须 sleep ≥1s 再断言。
 
-> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘、Build 10 掉落物批次备忘）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/HeldItemMesh.js、src/entity/PlayerSkin.js 结构抽查；GitHub Releases alpha-build-10 / 21 / 22
+> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出、B39 贪心合并、B40 u/v 轴修复、B41 皮肤六面/legacy/第一人称手臂、B49 渲染统计）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘、Build 10 掉落物批次备忘、B41 皮肤来源链）；docs/agent-notes/animation.md（B46 手臂二层皮肤）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/ChunkMesh.js、src/render/HeldItemMesh.js、src/entity/PlayerSkin.js 结构抽查；GitHub Releases alpha-build-10 / 21 / 22、beta-build-39 ~ 49

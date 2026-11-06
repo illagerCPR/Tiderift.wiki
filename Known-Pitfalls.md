@@ -63,6 +63,16 @@
   → 但**平滑光照**（RenderQuality）切换例外，必须 `world.markAllDirty()`——两个场景勿混。（rendering-lighting / ui-misc）
 - **手持物像素挤出上下颠倒 / 白画被遮挡面** → `extrudeSpriteGeometry` 的行号翻转 `Y=(y)=>0.5-y/h` 方向写反会把物品上下颠倒；给每个像素无脑生成全部侧面会多画内部面 → 行号翻转勿反；alpha≥128 才算实体像素、**只输出暴露面**（前后恒暴露，±x/±y 相邻透明才生成侧面）；勿回退 PlaneGeometry 薄片。（rendering-lighting / ui-misc）
 - **rgba 半透明像素在 cross 方块上画成色块** → solid 材质是 `alphaTest + transparent:false`，rgba 半透明像素按不透明 RGB 填色（气流 `wind_current` 曾真错） → cross 渲染一律**二值 alpha**（全画 / 全透，火把同款）；rgba 半透明只给 transparent 材质（水面）。（ui-misc）
+- **大平原草方块顶面出现长条涂抹（材质被拉伸）** → 贪心合并的 `FACE_UV_AXIS` 把纹理 u/v 写反：顶点 UV 顺序决定「角0→角1 = v 方向、角0→角2 = u 方向」，写反使合并面 `repU/repV` 互换；贪心先沿一轴铺满，平坦地表极易产出 16×1 长条区，贴图被压成细条并拉长。方形合并区（w=d）前后逐像素相同，所以方形平板自检抓不到。→ 修正为 `u: 角0→角2` / `v: 角0→角1`；回归用**独立 oracle**（从输出 `position` 反推物理跨度），勿复用出错推导。（Build 40）
+- **贪心合并后画面乱纹理/顶点属性整体错位** → `aUvTile` 是 vec4，**solid 几何每个顶点都必须写满**；漏写会让属性长度与顶点数错位。未合并面填 `(u0,v0,1,1)`。片元平铺用 `fract` 且 `rep` 乘 0.999999 防远边采到对侧纹素；图集是 `NearestFilter`、不开 mipmap，**勿改成线性过滤或 mip**。（Build 39/40）
+- **游戏里改 `RenderQuality` 开关毫无效果** → Worker 是独立模块实例，quality 未随派发下发时它恒用默认值 → **新增 RenderQuality 开关必须同步 `_dispatchMeshBuild` 的 quality 下发链**，否则主线程与 Worker 各渲一套。（Build 40）
+- **F3 面板的 draw calls / 三角面小得离谱** → `THREE.WebGLRenderer.info` 默认 `autoReset=true`，每次 `render()` 前清零；一帧多 pass 时读到的是最后一遍 → `autoReset=false` + 帧首 `resetStats()` + 帧末读 `stats`，才是整帧累计。（Build 49）
+- **线上按用户名取皮肤必定失败** → 跨域图未启 CORS 载入 → 画布污染 → `toDataURL` 抛 `SecurityError` 被 try/catch 吞掉；静态托管还在请求必然被混合内容拦截的 `http://<站点>:3001` → 镜像图必须 `crossOrigin='anonymous'`；候选链按「联机代理 → 本机 3001（仅本地/http）→ minotar → mc-heads」收敛。（Build 41）
+- **皮肤后脑/头顶/底面朝向不对** → `FACE_MAP` 的 back 多翻 u、top 少翻 v、bottom 多翻 v（正面与两侧本来就对，默认皮肤这些区域多为纯色所以长期没被发现）→ 以参考渲染器 `setUVs` 为 oracle 逐点比对 144 个角点，唯一零差异方案 = `top[U,V] / bottom[U] / back[无]`；改表必跑 `build41-skin-uv`。（Build 41）
+- **旧版 64×32 皮肤左臂左腿整条纯黑** → 旧转换只把下半身下移 16px，左肢 base/overlay 仍透明而材质 `transparent:false` → 按 1.8 语义补位：左肢 base 取右肢几何镜像、overlay 直拷、**head 的 hat 区保持原样**；镜像算子必须排在 overlay 直拷之前。（Build 41）
+- **第一人称手臂「像用肩膀交互」** → 手臂盒长轴是 Z 却按长轴 Y 的皮肤绘制、六面同贴正面 → 长轴改回 Y + 六面走同一套 `FACE_MAP` + 整块绕 X 转，手落远端、臂正面朝上；顺带把手臂抬进视野（此前 95% 在视锥外）。（Build 41）
+- **袖子/第二层皮肤在近裁面附近出现黑边或空洞** → overlay 材质 `alphaTest` 为 0 时完全透明像素仍写深度 → `alphaTest` 必须 >0（0.01）；袖壳作为 `armMesh` 子节点随手臂动，别另算变换。（Build 46）
+
 
 ## 3. Vite 开发与验证探针
 
@@ -102,6 +112,15 @@
 - **`N` / `G` / `B` 面板打开时还能挖方块/攻击/蓄力弓** → 新界面漏进 `_anyInputBlockingUI()` 清单 → 三个界面的 `visible` 都要并入该清单（与背包/箱子同款门控），否则指针锁下的世界输入会穿透面板。（Build 34–35）
 - **蓝图幽灵预览关闭后场景残留/材质被二次释放** → 预览的共享 `geometry`/`material` 是模块级单例，关闭时**不得**释放；每次重建的轮廓 `LineSegments` 的 geometry/material 与 `InstancedMesh.instanceMatrix` 缓冲必须显式释放（`InstancedMesh.dispose()`）；轮廓材质别在建时就 `dispose`，否则关闭时二次释放同一材质。（Build 35-E，`leak-guards` 同款纪律）
 - **`PHENOMENES` 写成 `PHENOMENA`（拼错导入名）只在浏览器启动时才暴露** → `node --check` 只查语法不查标识符，纯模块套件也覆盖不到要真 DOM 的 `JournalScreen` → 新增浏览器侧代码必须跑 `tests/game-behavior.mjs`（boot 断言会在 `start()` 的 try/catch 里把它暴露成 `running=false`）或真实浏览器手测；只跑本批新套件不够。（Build 37-G）
+- **按住 Tab 切窗口后玩家列表卡在显示态** → 松开 `Tab` 的 `keyup` 永远收不到 → 面板自己监听 `window blur` 收起；同理按住 Tab 期间可能又用 E 开背包，`hide()` 只在"没有其它阻断界面"时才恢复输入。（Build 38）
+- **单机按 Tab 焦点跑出画布** → 原计划"仅联机时 preventDefault"是错的，单机同样要吞键（此时 `_showPlayerList` 返回 false、面板不出现）。（Build 38）
+- **装了盔甲后槽位还透出四件套轮廓** → 纹样在搭网格时无条件 `background: #8b8b8b url(...)`，物品图标 canvas 透明处就透出来 → 纹样只存 `el.dataset.armorIcon`，由 `bindSlots` 按 `!!inventory.armor[idx]` 决定挂不挂；且只写 `backgroundImage`，**不写 `background` 简写**（简写会冲掉底色与边框）。（Build 45）
+- **灵魂出窍时人物朝向被鼠标带偏** → 图省事"临时改 `player.yaw` 再还原"，中途任何一帧都会污染人物朝向 → 相机位姿与玩家位姿分离：`SoulView` 自持 `position/yaw/pitch`，`Player.updateCamera(world, view)` 有 view 时直接写相机并 return，鼠标位移改到 `Controls.lookTarget`。（Build 41）
+- **归体那一帧人往下掉** → 区块卸载锚点切到相机后，会把**身体所在区块**一起卸掉，`getBlock` 读到空气 → 卸载循环里常驻身体区块（`if (chunk.cx === bodyCx && chunk.cz === bodyCz) continue;`）。（Build 41）
+- **点命令面板的「灵魂出窍」后相机卡在半空不可操作** → 面板 `show()` 会 `paused=true` + `controls.enabled=false` → 必须先 `hide()` 再 `toggleSoul()`。（Build 41）
+- **点槽位的「导出」顺便把存档开了** → 槽位点击守卫只排除了 `.del-btn` → 改成 `e.target.closest('button')`；导出用 `URL.createObjectURL` 后必须 `revokeObjectURL`（`leak-guards` 盯这条）。（Build 43）
+- **F3 屏挡住了准星/鼠标/背景** → 调试屏是纯文字 + 描边阴影，**不得出现 `background` / `border`**（源码绊线直接拦）；标签恒英文不进 i18n；与信息栏同角落，打开时信息栏让位、关掉恢复。（Build 49）
+
 
 ### i18n 批次（Build 5–7）
 
@@ -140,6 +159,13 @@
 - **两人同时开同一个熔炉各产一份** → 熔炉进度曾由"谁开着谁算" → 联机时 `Placement.updateFurnaces` 首行早退，**进度与产出全部归服务器**（`flowSweep` 里的 `tickFurnaces`，dt 钳到 1s 防进程挂起后大步长追赶）；C2S 的 `furnace_set` 只接受三个内容槽，进度字段一律以服务器为准。（Build 36-F-2）
 - **"这是不是我保存的赛道/蓝图"永远对不上** → 服务器 `player.id` 是数字、账本里的 `byId` 是字符串 → 所有比较统一 `String(a) === String(b)`；用 `byId` 查远端玩家时两种键都要试（先字符串再 `Number`，非有限值不查），否则界面恒显示兜底名。注意共享蓝图/赛道记的是**连接期 id**，重连后原创建者可能失权（首版无登录体系）。（Build 34-C / 35-E）
 - **遗迹解开了但联机没记账/没发奖** → 解开瞬间若正好处于世界重建（`net._ready === false`），`sendRuinState`/`sendRuinClaim` 返回 false 且**不重试**；解封的方块改动也可能丢 → 重连后重复上报是幂等的（不会重复发奖），走近机关房再判定一次即可；**不要为此新增协议或补发逻辑**。（Build 35-D）
+- **重连后延迟再也不上报** → 重连 = 服务器侧全新玩家对象，客户端 `_roster`/`_sentRtt` 未清 → `_connectSocket` 与 `WELCOME` 都要清空名单并把 `_sentRtt` 归 null。（Build 38）
+- **面板折线有点但房间不在列表 / 或反过来** → 采样回收与 `/api/stats` 过滤必须共用同一个 `roomIsActive` 判据。（Build 38）
+- **一次爆炸瞬间打满方块限速、大片改动被服务器丢包** → 爆炸要清上百格，逐条 `block_set` 必被丢 → `TntSystem` 期间置 `world._batchBlockWrites = true`（`finally` 复位），由既有 `block_set_batch`（250ms）合批送出。（Build 48）
+- **一次爆炸里有新点燃的 TNT 当场自爆** → 连锁点燃会在爆炸过程中新增引信，不先快照本轮要推进的键，新引信会在同一帧吃掉整帧 dt → **推进前快照键集合**。（Build 48）
+- **玩家被炸却"推不动"** → 地面移动每帧用输入覆写 `velocity.x/z`，直接加 velocity 会被下一帧清掉 → 走独立通道 `Player.knockback`，在 `physics.collide` 前叠加并按 `0.02^dt` 衰减。（Build 48）
+- **队长退队后解散通知发不出去** → `removePlayer` 里必须在 `players.delete` **之前** `leaveTeam`，否则解散时找不到成员；`TEAM_LIMIT` 判断要在 `members.add` 之前。（Build 38）
+
 
 ## 6. 服务器与测试
 
@@ -167,6 +193,10 @@
 - **服务器凭空给结构箱子建了空容器，覆盖 loot** → 容器/熔炉只有在"该格在方块账本里且 id 属于对应家族"时才允许创建空条目 → 未开过的结构箱子不在方块账本里，因此不会被漏斗凭空覆盖战利品；客户端单机侧同理按 `getBlock` 的 def 判定。（Build 36-F-1/F-2）
 - **漏斗索引写进快照后与方块账本打架** → `dimensionHoppers` 是**纯派生**数据（按方块账本维护，恢复时重建、重置世界时清空），**不进 `roomSnapshot`**；熔炉账本则要落盘，并在恢复后按方块账本剪一遍防幽灵槽位。（Build 36-F-1/F-2）
 - **改漏斗搬运开关后只剩代码兜底（面板不生效/重启丢值）** → `flowEnabled`/`flowIntervalMs` 必须**五处同改**：`config.js` 的 `DEFAULTS` + `RANGES` + `loadConfig` 数值键白名单 + `applyConfig`（布尔专用分支）+ `admin.html` 表单回显与提交；漏任何一处都只剩代码兜底，`flowIntervalMs` 合法区间 [200, 5000]。（Build 36-F-1）
+- **面板上刚进房的人显示 0 在线** → 把在线人数存进了 1 秒一次的采样 → 人数是即时量，路由里现读 `rooms.get(name).players.size`。（Build 38）
+- **服务端套件断言"复用早期客户端"必然出错** → 初版把 rtt 断言挂在第 58 行就 `ws.close()` 的客户端上 → 这类断言要用新连的客户端收实时包、再让更晚加入的客户端收回放包。（Build 38）
+- **统计数值与真实流量对不上** → 出向挂在 `index.mjs` 的 `send()` 会漏掉所有房间广播（那只管握手/面板）→ 必须挂 `Room.sendTo` 这个唯一漏斗；入向在 `JSON.parse` 之前按 `raw.length` 记，畸形包也算流量。（Build 38）
+
 
 ## 7. 世界生成参数
 
@@ -246,6 +276,14 @@
 - **机关解开了但只有自己这端开门（联机不同步/重连复活）** → 解封必须走 `World.setBlock`（同时标脏、更新光照、写账本、触发联机上报），**禁止直接写 `chunk.set(...)`**；`ruin-reward` 用"写入次数 = 解封格数 = 本地钩子触发次数"钉住这条。（Build 35-D）
 - **潮候纪念"开局 5 秒内永远不发"** → 冷却写成 `now() - lastAt < 5000`，而 `performance.now()` 从进程启动计时（开局只有几十毫秒）→ 冷却语义一律写成**到期时刻** `_xxxRetryAt`，不要写"上次时间戳"。（Build 37-G）
 - **背包满时纪念奖励被永久吞掉** → `inventory.add` 剩料 > 0 时必须把已发的标记**改回 false** 并进入重试冷却（潮候 5 秒），提示"背包已满"；不能先落标记再发物品。（Build 37-G）
+- **明明开着门却过不去、只能砸墙** → 1 格门洞里开门态门板是 3/16 贴边薄板，玩家 0.6 宽只剩 0.2125 m 容差且窗口偏心 → 开门态给 `passable`（只跳过碰撞），**`solid` 必须保持 true**（它还驱动面剔除、AO、体素光与准星）；窗口变 0.4 m 且居中。（Build 48）
+- **关掉「自动跳跃」后进不了村屋** → 门外草径顶面 15/16、门内木地板 1，进门要抬 1/16，旧逻辑把这一步也交给 auto-jump → 抬升 ≤0.6 格的小台阶恒可踏越（`SMALL_STEP`），0.6~1.0 格才看开关；怪物与水中助推恒开。（Build 48）
+- **红石一通电 TNT 当帧就没了** → 旧实现把供电直接当引爆 → 红石分支只回调 `onTntPowered`（点燃），`detonateTNT` 已删除；打火石右键判定要排在传送门点火之前。（Build 48）
+- **草径顶面与邻格侧面之间透出一条竖缝** → 形制方块只画自己 6 个面，邻格实心面靠 `neighborDef.transparent` 判剔除 → 草径必须声明 `transparent: true`（同时让天光按不遮挡传播）。（Build 46）
+- **草径在物品栏里变成一块土** → 容量默认图标取 side，而 side 贴图是泥土 → 显式 `icon: 'grass_path_top'`（与 B28 耕地同款陷阱）；非满格立方 → `isIsoBlock=false`，图标走单面平铺。（Build 46）
+- **换村庄路面后旧 seed 的村庄位置变了** → 只换材质、不消耗额外 rng；`pathAt` 与 `spawnAt` 共用 `M.path`，地基 `M.base` 不动 → 布局逐字节不变，`structure-determinism` / `loot-determinism` 不受影响。（Build 46）
+- **村庄的床只有一格、像单人榻** → 只写了一个方块，且写的是 `white_bed`（= 床尾·朝北本名）→ 床头贴后墙（`bedId('head','s')`）+ 床尾在它前一格，坐标写死不消耗 rng；回归断言"同格最后写入者必须是床"。（Build 48）
+
 
 ## 9. 音频
 
@@ -262,4 +300,4 @@
 - **设置口令过期时间后立刻过期/偏差 8 小时** → PowerShell `Get-Date -UFormat %s` 的 epoch 受时区影响偏约 8 小时 → 用 `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`。（multiplayer）
 - **Windows 首次启动联机服务器被拦截** → 防火墙授权 → 首次监听需放行 TCP 3001（README 运维提示）。（README）
 
-> 素材来源：project-mc `docs/agent-notes/` 全部 **14** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`，套件实跑核对（tests/ 61 套 + server/ 24 套）
+> 素材来源：project-mc `docs/agent-notes/` 全部 **16** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`；Build 38–49 增补条目出自 multiplayer.md（B38 L1/L2/L3、B48）、rendering-lighting.md（B39/B40/B41/B49）、ui-misc.md（B38 L1、B41、B43、B45、B49）、animation.md（B44–B47）、survival-items.md（B42/B48）、worldgen-structures.md（B46/B48）与 `docs/archives/lan-stage12-plan-b38.md`、`render-greedy-plan-b39.md`、`render-greedy-fix-b40.md`、`soul-skin-plan-b41.md`、`save-transfer-plan-b43.md`、`plan-b48.md`，套件实跑核对（tests/ 83 套 + server/ 25 套）

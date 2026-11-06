@@ -74,7 +74,9 @@
 
 - `MobManager.spawnMob()` 中每只怪 **`mat.clone()` 克隆材质**——emissive 是 per-mob 状态（受击红光 / 死亡红光 / 燃烧火光三态都靠 emissive 表达），所有同 type 共享一份 material 会让一只怪受击时全部同 type 变红。
 - 每只怪独立挂载血条：64×8 Canvas + `CanvasTexture`（NearestFilter）+ `THREE.Sprite`（renderOrder 1000、depthTest false）；受击时 `_updateHealthBar(mob)` 重绘并淡出 3s（末 1 秒透明）。相关常量：`HIT_FLASH_DURATION=0.25` / `HEALTH_BAR_FADE=3.0` / `DEATH_ANIM_DURATION=0.4` / `HEALTH_BAR_WIDTH=1.0`。
-- **死亡两段式**：`mob.dead=true` 当帧进入 `dyingAnim`（0.4s 内缩小、旋转、opacity 1→0、红光淡出），动画结束后才 `dropLoot` + 释放资源 + 从数组 splice——**不要在 dead 当帧立即 splice**，否则玩家看不到死亡动画。
+- **死亡两段式**：`mob.dead=true` 当帧进入 `dyingAnim`，动画结束后才 `dropLoot` + 释放资源 + 从数组 splice——**不要在 dead 当帧立即 splice**，否则玩家看不到死亡动画。动画本身在 Build 47 改为类原版侧倒：`DeathPose.stepDeathAnim` 只写 `mob.bodyRoot.rotation.z`（绕本地前后轴、以脚为支点），sqrt 缓动约 0.675 秒躺平、1 秒后移除，**不缩放/不自旋/不淡出**；红光改走尸体 `emissive` 衰减（前 0.5 秒）。不要改写成 `mob.mesh.rotation.z`——group 上已有 `rotation.y = displayYaw`，欧拉叠加语义容易漂移。
+- **朝向两套值（Build 45）**：`mob.yaw` 是 AI 期望朝向（`chase`/`flee`/游荡/Boss 状态机照旧），`mob.displayYaw` 是实际渲染朝向，由 `YawTurn.turnToward(displayYaw, yaw, turnRate*dt)` 限速追赶；`mesh.rotation.y` 与头部追视基线都用 `displayYaw`——所以转身期间头先到、身子后到。角速度表在 `Mob.js` 顶部 `MOB_TURN_RATE`（敌对 4.0 / 被动 2.6 / dragon 1.4 / storm_colossus 1.2 / wither 2.0 / iron_golem 2.0 rad/s）。怪物朝向不进协议，**零协议改动**。
+- **骨架装配（Build 44）**：`group → bodyRoot → 关节 pivot → mesh`；`buildPartGeometryData(part)` 的输出与旧合并几何**逐顶点等价**，且顶点已是模型局部坐标——`mesh.position` 相对 pivot 只能平移 `-pivot`（曾误写成"部件中心 − pivot"，整只怪散架）。每只怪共享**一个** per-mob 材质实例，几何是 type 级共享资源。
 - 玩家攻击怪**不走 `Entity.damage()`**（后者带无敌帧），而是 `MobManager.attackMob()` 内直接扣血并自行设置 hitFlash / 击退 / 血条。命中几何：判定球心取**身体中点**（`y - height*0.5`）、半径 `max(width,height)*0.5`——旧的脚底球对高个怪（末影人/凋零骷髅）几乎无法平射命中。
 - 释放纪律：`dispose()` / `_removeMobResources()` 释放 per-mob 资源（material、SpriteMaterial、CanvasTexture）；geometry 是 type 共享的，**不能 dispose**。
 

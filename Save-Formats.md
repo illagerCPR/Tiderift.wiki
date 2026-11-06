@@ -48,7 +48,7 @@
 ```
 
 - **方块增量**：`"x,y,z" -> id`，只记修改过的方块；自然地形由种子确定性重建，不进存档（见 [Deterministic-Worldgen](Deterministic-Worldgen)）。
-- **V1 → V2 迁移**：读档时旧平铺字段（`modifiedBlocks`/`containers`）在内存中归入主世界桶（`dimensionBlocks/dimensionContainers`），不回写；V1 无熔炉状态，迁入空表。
+- **V1 → V2 迁移**：读档时旧平铺字段（`modifiedBlocks`/`containers`）在内存中归入主世界桶（`dimensionBlocks/dimensionContainers`），不回写；V1 无熔炉状态，迁入空表。Build 43 起迁移抽成 `normalizeSaveData(data)` 单点，**localStorage 加载与导入存档共用同一条路径**，不要再写第二份。
 - **Build 34–37 新字段全部"旧档缺 → 回落"**：`journal` 缺 → 空游记；`waymarks`/`ruins` 缺或形状非法 → `null` → 空账本；`races` 缺 → 空赛道表；`blueprints` 缺 → `[]`（读侧显式补空数组）。不做版本号提升、不做迁移。
 - `F6` 手动保存（Build 20 起，原 F5）/ `autoSave` 均走 `SaveSystem.save(game)`；**联机模式不写本地存档**（世界状态由服务器落盘，见下）。
 
@@ -66,6 +66,30 @@ serialize() {
 - 槽位紧凑格式 `{n, c, d}` = 名称/数量/附加数据；`d`（潜影盒内容）是**容器格式 `{name, count}`**，字段名与外层 `{n, c}` 不同——服务器端消毒分两套校验，改动时勿混用。
 - `deserialize` 双形兼容：`Array.isArray(data)` 为真按旧数组形（仅 slots）处理，否则按 V2 对象形恢复 slots + armor。
 - **注册名是兼容面**：`ItemDefs` 注册名与 def 字段（stack/food/tool/tier/durability/damage）被存档/合成引用，**不得改动**（见 [Items](Items)）。
+
+### 存档导出 / 导入（Build 43，`.tidersave`）
+
+导出文件是 **gzip(信封 JSON)**，单文件可备份、迁移、分享：
+
+```text
+// src/core/SaveTransfer.js —— *.tidersave
+{
+  format: 'tiderift-save', fileVersion: 1,
+  app, build, exportedAt, slot,
+  save: { /* 与 localStorage 内同一形状，原样搬运 */ }
+}
+```
+
+| 项 | 规则 |
+|---|---|
+| 识别顺序 | 前两字节 `1f 8b` → gzip 解压；否则按 UTF-8 文本解析。信封认 `format`；无信封但顶层有 `version` + `seed`/`gamemode` 认**裸存档**（兼容手工 `.json`）；都不是 → `not-a-save` |
+| 版本 | `save.version` 1/2 可入（V1 自动迁移）；**`build > BUILD` 一律拒绝**（旧客户端没有新方块 ID，`BlockRegistry.getById` 拿到 undefined 会抛）；裸档无 `build` 视作 0 |
+| 解压上限 | **32MB**（流式累计，超限 `cancel()` 并抛 `too-large`）——防的是压缩炸弹，不是文件大小 |
+| 净化 | 只修已知字段、保留未知字段；物品名必须在 `ItemRegistry` 或 `BlockRegistry`；数量按 `item.stack` 钳位、`<=0` 丢弃；坐标键正则 + ID 0..255 且已注册（**`id 0` 空气必须保留**，它是挖空记录）；维度白名单；`__proto__`/`prototype`/`constructor` 跳过且用 `Object.create(null)` 构造 |
+| 写回 | `SaveSystem.importData` 改写 `slot` 字段；容量不足 catch `QuotaExceededError` → 返回 `'quota'`（不抛） |
+| 降级 | 无 `CompressionStream` 的环境导出为未压缩 `.json`；导入端两种都认 |
+
+**「原样搬运 `save`」是刻意的**：未知字段不丢，跨版本最稳；净化只做"安全与合法性"两件事，不做结构重写。
 
 ## 联机：服务器落盘与玩家档案
 
@@ -112,6 +136,10 @@ serialize() {
 | 遗迹账本与领取 | 进存档 `ruins`（解开 + 领取两表） | 房间账本 `ruins` + `ruinClaims`（全房一次性，先领者得） | 领取为终态，只有 op 重置可清；快照不存发奖明细，重启不补发 |
 | 潮候观测记录 | 进存档 `journal.phenomena`（每维一条 + 纪念标记） | 进个人档案；**现象本身不落盘**（按服务器时间确定性推导） | 旧档缺字段回落空；开关只影响表现，不影响已记录数据 |
 | 漏斗索引 | 不存（按方块账本重建） | 不存（`dimensionHoppers` 派生） | 纯派生数据，写进快照会与方块账本打架 |
+| TNT 点燃态 / 引信 | **不存**（点燃态 `tnt_primed` 写方块时 `recordMod=false`；读档/区块重载归一化回 `tnt`） | 同左（点燃走 `block_set`，引信各端本地推进） | 引信只是运行期状态，没有"半炸的 TNT"这种存档语义 |
+| 队伍与队名 | 不适用（单机无队伍） | **不存**（`Room.teams` 会话级内存，不进快照；重连=服务器侧新玩家对象，队伍自然清空） | 队长离队即解散，队伍生命周期不超过一次连接 |
+| 消息速率统计 | 不适用 | **不存**（`server/stats.js` 每房 60 点环形缓冲，仅内存，空房回收） | 观测量不是状态；重启从零开始 |
+| 导出文件 `.tidersave` | 用户文件系统（gzip 信封，含来源槽位/BUILD/导出时间） | — | 导入时重新净化并写入目标槽位 |
 | 玩家皮肤 / 模型档 | localStorage `project-mc-skin-v1`（全局，不按存档） | `skin_set` 服务器内存账本（退房即删、重连重发，不进快照） | 上传 / 用户名拉取 / 默认三来源 |
 | LAN 主机 IP | localStorage `project-mc-lan-host`（全局） | — | 主界面 LAN 状态组件持久化（Build 23） |
 | 流体流动等级 / 方块状态家族 | 随方块修改增量自然进存档（状态 = 独立方块 id，零迁移） | 同左（联机账本同格式） | Build 26–28 状态家族：流体等级、门/床/活板门朝向开合、箱子/熔炉/头颅朝向与炉火态、红石灯亮灭；旧存档单格门加载时自动补齐上半（幂等迁移）。注意 `poweredBlocks` 不持久化——重载后红石灯保持落盘时的态，直到附近红石有更新 |
@@ -122,4 +150,4 @@ serialize() {
 - `localStorage` 是同步 JSON 全量写入，超长探索存档自动保存存在单帧尖峰（已知问题，见 [Known-Pitfalls](Known-Pitfalls)）。
 - 服务器侧校验器严禁 `Number(null)` 式强转（见玩家档案一节）。
 
-> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/player/Game.js（终局状态字段）、src/core/Journal.js / Waymarks.js / RaceTracks.js / Blueprints.js / Ruins.js / Phenomena.js（B34–B37 字段序列化）源码核对；server/store.js（S2 坏档归档 / S3 原子落盘 / B34–B36 房间账本快照）、server/room.js（空气显式入账、漏斗索引、熔炉清理）源码核对；agent-notes/journal.md、waymarks.md、races.md、blueprints.md、ruins.md、phenomena.md、multiplayer.md（B36 F-1/F-2）；lan-multiplayer-design.md §2.1、§8；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23、beta-build-31 ~ 37
+> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js（`SAVE_VERSION` / `normalizeSaveData` / `exportSlotRaw` / `importData`）、src/core/SaveTransfer.js（gzip 信封 / 净化 / 32MB 上限）、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/player/Game.js（终局状态字段）、src/core/Journal.js / Waymarks.js / RaceTracks.js / Blueprints.js / Ruins.js / Phenomena.js（B34–B37 字段序列化）、src/player/TntSystem.js（点燃态不入账本）源码核对；server/store.js（S2 坏档归档 / S3 原子落盘 / B34–B36 房间账本快照）、server/room.js（空气显式入账、漏斗索引、熔炉清理、队伍会话内存）、server/stats.js（环形采样不落盘）源码核对；agent-notes/journal.md、waymarks.md、races.md、blueprints.md、ruins.md、phenomena.md、multiplayer.md（B36 F-1/F-2、B38 L2/L3、B48）；lan-multiplayer-design.md §2.1、§8；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘；B43 存档导出/导入）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23、beta-build-31 ~ 49

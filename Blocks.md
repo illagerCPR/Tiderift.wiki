@@ -1,10 +1,10 @@
 # 方块图鉴
 
-Tiderift 共注册 **222 种方块**（`BlockRegistry.all()` 运行时计数，**不含空气**——`air` 以 ID 0 隐式表示，不进注册表）。其中一大批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）、箱子 4 / 熔炉 8（4 朝向 × 点燃态）/ 凋零头颅 4 / 红石灯 2（未充能·充能）（Build 28）、**漏斗 4**（四朝向，Build 36）；另有 13 种为 Alpha Build 14–19 世界观篇章新增（见「叙事方块」），11 种为 Build 34–37 的 New Horizon 玩法新增（见「New Horizon 玩法方块」）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实测 **203** 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
+Tiderift 共注册 **223 种方块**（`BlockRegistry.all()` 运行时返回 224 项，其中 1 项是显式注册的空气 `air`（ID 0），故非空气方块为 **223** 种）。其中一大批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）、箱子 4 / 熔炉 8（4 朝向 × 点燃态）/ 凋零头颅 4 / 红石灯 2（未充能·充能）（Build 28）、**漏斗 4**（四朝向，Build 36）；另有 13 种为 Alpha Build 14–19 世界观篇章新增（见「叙事方块」），11 种为 Build 34–37 的 New Horizon 玩法新增（见「New Horizon 玩法方块」），2 种为 Build 46–48 补齐（草径 `grass_path` ID 222、TNT 点燃态 `tnt_primed` ID 223）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实测 **208** 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
 
 全部方块由程序化 16×16 SVG 像素画生成（`src/blocks/BlockDefs.js` 内联，无外部图片）。挖掘速度、掉落门控与合成用途详见 [Survival-Mechanics](Survival-Mechanics)、[Tools-Farming](Tools-Farming)、[Inventory-Crafting](Inventory-Crafting)；红石系方块的信号规则见 [Redstone](Redstone)。
 
-## 自然方块（19 种）
+## 自然方块（20 种）
 
 | 方块 | name | 获取 / 来源 |
 | --- | --- | --- |
@@ -13,7 +13,8 @@ Tiderift 共注册 **222 种方块**（`BlockRegistry.all()` 运行时计数，*
 | 草方块 | `grass_block` | 主世界地表；锄地对它使用即变耕地 |
 | 菌丝体 | `mycelium` | 蘑菇岛地表 |
 | 泥土 | `dirt` | 世界生成；挖草方块也掉泥土 |
-| 砂土 | `coarse_dirt` | 世界生成 |
+| 砂土 | `coarse_dirt` | 世界生成；手持**铲子右键**可拍成草径 |
+| 草径 | `grass_path` | Build 46 新增：**形制方块**（顶面 15/16 高，碰撞同高可站立）；创造栏「自然」页签；生存用铲子对草方块 / 泥土 / 砂土右键拍出（上方须空气）；村庄四向道路与村民出生台面已统一为草径；贴图为黄化草方块 + 2~4px 黄草唇（B47 改形） |
 | 沙子 | `sand` | 世界生成；熔炼得玻璃 |
 | 红沙 | `red_sand` | 世界生成；熔炼得玻璃 |
 | 沙砾 | `gravel` | 世界生成；**挖掘 10% 掉燧石**（特殊掉落） |
@@ -79,7 +80,7 @@ Tiderift 共注册 **222 种方块**（`BlockRegistry.all()` 运行时计数，*
 | 箱子 | `chest` | 8 木板合成；27 格存储，内容确定性生成见战利品表。**4 朝向**状态家族（Build 28）：锁扣只出现在正面，放置时正面朝玩家 |
 | 潜影盒 | `shulker_box` | 潜影壳/箱子/潜影壳 竖排合成；27 格容器，**破坏时内容跟随盒体掉落** |
 | 白色床 | `white_bed` | 3 羊毛×3 木板合成；**头尾双格半高形制（9/16，可走上）**，按朝向放置（Build 27）；右键设重生点（单机）+ 夜间入睡（见 [生存机制](Survival-Mechanics)）；下界/末地/天域睡床爆炸 |
-| TNT | `tnt` | 5 火药 + 4 沙合成 |
+| TNT | `tnt` | 工作台合成：上层 3 **火药**、其余 6 格 **沙子**。Build 48 起可**打火石右键**点燃、红石通电只点燃不当帧爆炸；点燃后变为 `tnt_primed`（技术方块，不入创造栏，挖掉仍掉 TNT），4 秒引信后爆炸。黑曜石（爆炸抗性 1200）与基岩免疫，详见[爆炸与 TNT](Explosives) |
 | 火把 | `torch` | 煤 + 木棍合成 ×4；光照 14，cross 渲染 |
 | 海晶灯 | `sea_lantern` | 结构战利品（瞭望塔等）；光照 15 |
 | 红石灯 | `redstone_lamp` | **未充能不亮**（`light 0`，Build 28 修复此前恒亮）、充能点亮（`light 15`）两态；信号驱动 |
@@ -171,6 +172,17 @@ New Horizon 四部曲新增的玩法载体方块，全部**追加在 `BlockDefs.
 
 > 三类纪念石与两块铭牌都**无配方、不自然生成、不参与地形生成**，只由解谜 / 观测奖励流程经 `inventory.add` 发放；方块 lore 已进 10 个语言包（`tests/i18n-parity.mjs` 的动态键审计会拦漏翻）。
 
+## 形制与运行期状态方块（Beta Build 46–48）
+
+这两版新增的两个方块都**追加在 `BlockDefs.js` 末尾**，既有方块 ID 零漂移：
+
+| 方块 | name / ID | 性质 |
+|---|---|---|
+| 草径 | `grass_path` / **222** | 形制方块（顶面 15/16），**声明 `transparent` 是必须的**——否则 15/16 顶面与邻格满高侧面之间的 1 像素竖缝会透空，天光也会按遮挡传播 |
+| TNT（已点燃） | `tnt_primed` / **223** | **技术方块**（`baseBlock='tnt'`，不进创造栏、被 `isTechnicalBlock` 过滤），挖掉仍掉普通 TNT；点燃态**不落存档**，区块重载时归一化回 `tnt` |
+
+草径的图标键必须显式声明为顶面（`icon: 'grass_path_top'`）——默认取侧面就等于一块泥土，这与 Build 28 耕地的陷阱同源。它不是满格立方，所以走单面平铺图标而非等轴三面。
+
 ## 流体：流动等级与相遇规则（Alpha Build 26）
 
 水与岩浆会**真实流动**（`src/core/FluidSim.js`）。源方块（`water` / `lava`）等级恒 0 且永不衰减；流动体是独立方块 id——`water_flow_1..7`（1 最强，紧邻源）与 `lava_flow_1..3`，等级随方块 id 直接进存档与联机，零迁移。
@@ -193,11 +205,13 @@ New Horizon 四部曲新增的玩法载体方块，全部**追加在 `BlockDefs.
 
 | 形制 | 规格 | 行为 |
 |---|---|---|
-| 门 | 2 格高双格薄板，厚 **3/16** 贴边；4 朝向 + 开合 | 右键开关（**铁门仅红石**）；关门挡人、开门可过；开门朝向绕固定铰链转 90°；放置时朝向贴玩家所站边，**破坏任一半连动另一半**，掉落整个门的材料 |
+| 门 | 2 格高双格薄板，厚 **3/16** 贴边；4 朝向 + 开合 | 右键开关（**铁门仅红石**）；关门挡人、**开门态门板不参与碰撞可直接穿过**（Build 48）；开门朝向绕固定铰链转 90°；放置时朝向贴玩家所站边，**破坏任一半连动另一半**，掉落整个门的材料 |
 | 活板门 | 关 = 格底水平板；开 = 竖板贴边（4 朝向） | 右键开关；红石同样驱动 |
-| 床 | 头尾双格、高 **9/16** 半高（枕头/毯子纹理），可像台阶一样走上 | 按朝向放置；睡眠玩法见 [生存机制](Survival-Mechanics) |
+| 床 | 头尾双格、高 **9/16** 半高（枕头/毯子纹理），可像台阶一样走上 | 按朝向放置；村庄民居生成头尾两格（Build 48）；睡眠玩法见 [生存机制](Survival-Mechanics) |
 
-门与活板门面板**不可 auto-jump 踏越**（原版语义，杜绝坡顶"爬门穿门"）；红石供电切换**整扇门**状态（见 [Redstone](Redstone)）。
+门与活板门面板**不可 auto-jump 踏越**（原版语义，杜绝坡顶"爬门穿门"）；红石供电切换**整扇门**状态（见 [Redstone](Redstone)）。Build 48 起，抬升 **≤0.6 格**的小台阶（草径 1/16、床 9/16）**不再受「自动跳跃」开关门控**——关掉设置也能正常进出村屋；0.6~1.0 格的整格台阶才看开关。
+
+> 实现备忘：「开门可通行」用的是方块新字段 `passable`（只跳过碰撞），`solid` 必须保持 true——它同时驱动区块面剔除、AO、体素光阻光与准星选取。爆炸免疫另用 `blastResist`（黑曜石 1200），与 `hardness < 0` 的不可破坏判定分开。
 
 ## 定向面纹理与功能方块状态家族（Alpha Build 28）
 
@@ -235,4 +249,4 @@ New Horizon 四部曲新增的玩法载体方块，全部**追加在 `BlockDefs.
 - **名称异构双注册**：方块 `redstone_torch` ↔ 物品 `redstone_torch_item`（红石火把）；物品 `bone_meal` 与 `bone_meal_item` 两个名字同为"骨粉"（历史遗留，使用交互两个名字都接受——注意 `bone_meal` 并非方块）。
 - 创造物品栏**方块优先、同名只显示一次**：`InventoryScreen.renderCreative` 先列方块（跳过 `air`），再用 `Set` 过滤同名物品（见 `src/ui/InventoryScreen.js`）。
 
-> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js、src/core/ItemCategories.js（源码枚举与实测计数：方块 222 / 纹理键 203）、docs/agent-notes/survival-items.md、fluid-sim.md、rendering-lighting.md（B28 定向面备忘）、waymarks.md / ruins.md / multiplayer.md（B34–B36 新方块）、phenomena.md（B37 铭牌）、docs/worldview.md（叙事归属）、docs/archives/new-horizon-plan-b34.md / new-horizon-plan-b35-37.md、GitHub Releases alpha-build-14 ~ 28 / beta-build-29 ~ 37
+> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js、src/core/ItemCategories.js（源码枚举与实测计数：注册表 224 项 / 非空气 **223** / 纹理键 **208**）、docs/agent-notes/survival-items.md、fluid-sim.md、rendering-lighting.md（B28 定向面 / B39 贪心合并备忘）、worldgen-structures.md（B46 草径）、waymarks.md / ruins.md / multiplayer.md（B34–B36 新方块）、phenomena.md（B37 铭牌）、docs/worldview.md（叙事归属）、docs/archives/new-horizon-plan-b34.md / new-horizon-plan-b35-37.md、GitHub Releases alpha-build-14 ~ 28 / beta-build-29 ~ 49

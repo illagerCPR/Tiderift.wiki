@@ -14,8 +14,29 @@
 | `/rebuild` | 重建当前世界 | 仅房主（host）或 op 可用；别名 `/reset`、`/regen` |
 | `/dim <维度>` | 切换维度 | 同一世界内换维度，详见下文 |
 | `/help` | 查看全部命令 | 服务器返回这份命令速查 |
+| `/msg <昵称> <文本>` | 私聊 | 只发给目标玩家，你自己也能看到回显；目标不在线会收到系统提示（Beta Build 38） |
+| `/t <文本>` | 队伍频道 | 只发给队友（含你自己的回显）；未组队时提示先组队（Beta Build 38） |
+| `/team join <队名>` | 加入 / 创建队伍 | 同名队伍存在即加入，不存在则以你为队长新建（**没有邀请制**）；上限 8 人 |
+| `/team leave` | 退出队伍 | 队长退出 = **解散队伍**（其余成员的队伍状态一并清空并收到提示） |
+| `/team list` | 查看全部队伍 | 列出房间里所有队伍与队长/队员 |
 
-输入未知的 `/xxx` 会收到「未知命令」提示；`/room`、`/dim` 不带参数时会返回用法说明。
+输入未知的 `/xxx` 会收到「未知命令」提示；`/room`、`/dim`、`/team` 不带参数时会返回用法说明。
+
+> 客户端只接管 `/msg`、`/t`、`/team` 三个前缀；**其余 `/` 开头的输入原样交给服务器**（`/rooms` `/seed` `/room` `/rebuild` `/dim` `/help` 都是服务端命令）。所以新增服务端命令不需要改客户端，反之也不要让客户端"吞掉"未识别的输入。
+
+## 队伍与私聊
+
+| 你想做的事 | 用什么 |
+|---|---|
+| 只跟一个人说话 | `/msg <昵称> <文本>` |
+| 跟同队的人说话 | `/t <文本>` |
+| 找人一起玩 | `/team join <队名>`，队友用同一个队名加入 |
+| 退队 | `/team leave` |
+
+- 队伍是**会话级**的：不落盘、不进存档，重连即清空（服务器那边是全新玩家对象）。
+- 队长离队或退房，队伍立即解散——想继续就重新建队。
+- Tab 玩家列表里会标出 ★队长 / ◆队员，不用记谁是谁（见[屏幕信息与读数](HUD)）。
+- 组队操作本身也走聊天档限速（30 次/分钟），刷队名会被丢弃。
 
 ## 换房与重建须知
 
@@ -48,6 +69,8 @@
 | 换一个完全不同的世界（接受背包重置） | `/room <新房间名>` |
 | 把当前世界推倒重来 | `/rebuild`（房主/op） |
 | 去下界/末地/天域探险（背包不动） | `/dim <维度>` |
+| 只跟某个人说悄悄话 | `/msg <昵称> <文本>` |
+| 只让队友看到 | `/team join <队名>` 后 `/t <文本>` |
 
 ## 聊天小贴士
 
@@ -57,4 +80,4 @@
 - 刷屏过快可能触发服务器限速、消息被丢弃（见 [联机已知限制](Multiplayer-Limitations)）；
 - 进房时聊天框会提示当前房间名与常用命令，忘了语法随时 `/help`。
 
-> 素材来源：README §局域网联机（游戏内命令）；docs/agent-notes/multiplayer.md（阶段 5/11、Idea-3C 备忘）；server/index.mjs `handleCommand`/`switchRoom`、server/room.js `joinRoom`/`resetWorld`/`onSwitchDimension`、src/net/NetworkManager.js
+> 素材来源：README §局域网联机（游戏内命令）；docs/agent-notes/multiplayer.md（阶段 5/11、Idea-3C 备忘、B38 L3 私聊与队伍）；server/index.mjs `handleCommand`/`switchRoom`、server/room.js `joinRoom`/`resetWorld`/`onSwitchDimension`/`leaveTeam`、src/net/NetworkManager.js、src/player/Game.js `_sendChatText`
