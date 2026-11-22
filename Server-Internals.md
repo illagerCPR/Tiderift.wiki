@@ -6,12 +6,12 @@
 
 | 文件/目录 | 职责 |
 |---|---|
-| `index.mjs` | 入口：`node:http` 监听（默认 3001，`PORT` 环境变量可覆盖）+ WebSocket upgrade（路径 `/ws`）+ 多房间生命周期（`Map<房间名, Room>`）+ 白名单/聊天命令/换房 + `/api/*` 管理接口 + `/api/skin/:用户名` Mojang 皮肤代理 + 心跳与各类 sweep 定时器 |
+| `index.mjs` | 入口：`node:http` 监听（默认 3001，`PORT` 环境变量可覆盖）+ WebSocket upgrade（路径 `/ws`）+ 多房间生命周期（`Map<房间名, Room>`）+ 白名单/聊天命令/换房 + `/api/*` 管理接口 + `/api/skin/:用户名` Mojang 皮肤代理 + 心跳与各类 sweep 定时器；Build 50 同时同源托管客户端 `dist/`（静态兜底在 `/api/*` 之后） |
 | `room.js` | `Room` 类：玩家集合、维度化方块/容器/熔炉账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物、皮肤账本（`playerSkins`）、复潮/终局状态、**房间共享账本**（游记标记/航路/赛道/蓝图/遗迹）、**会话级队伍**（`teams`，不进快照）、漏斗索引（派生） |
 | `flow.js` | Build 36 F-1：漏斗搬运的服务端薄壳——导出 `HOPPER_FACING_BY_ID`（217~220）与 `CONTAINER_BLOCK_IDS` 镜像表，并再导出客户端同一份纯函数 `tickHopperFlow` |
 | `furnace.js` | Build 36 F-2：熔炉 id → 朝向/点燃态镜像表（`FURNACE_ID_INFO`）与 `furnaceInfoOf`，供服务器对齐点燃态方块 |
-| `store.js` | 世界落盘：`server/world/<房间名>.json` 读写、玩家档案、备份（快照/列表/修剪）、坏档归档 `corrupt/` |
-| `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json`（含 `flowEnabled` / `flowIntervalMs`） |
+| `store.js` | 世界落盘：默认 `server/world/<房间名>.json` 读写；设置 `TIDERIFT_DATA_DIR` 时改为 `<数据目录>/world/`。另有玩家档案、备份（快照/列表/修剪）、坏档归档 `corrupt/` |
+| `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json`（`TIDERIFT_DATA_DIR` 存在时为 `<数据目录>/config.json`）；含 `flowEnabled` / `flowIntervalMs` |
 | `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶（**七个连接级档**：chat/block/state/join/skin/profile/ruin，另加按 IP 的 `skinFetch`） |
 | `stats.js` | Build 38 L2：每房间消息/字节速率统计——每秒一点、每房 **60 点**定长环形（入向在 `ws.on('message')` 先记再解析，出向挂在 `Room.sendTo` 这个唯一漏斗），空房回收；仅供 `GET /api/stats` 与面板折线，**不进快照、不落盘** |
 | `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG **84** 个，`PROTOCOL_VERSION = 2`） |
@@ -34,6 +34,22 @@
   7. `chat` 以 `/` 开头 → 服务器聊天命令（`/rooms` `/seed` `/room` `/rebuild` `/help`，仅回给发起者）；
   8. 其余交给 `room.handle(player, msg)` 路由。
 - 周期任务：`dropSweep`（10s 掉落物过期）、`profileSweep`（10s 档案脏刷盘）、`backupSweep`（60s 自动备份，`backupIntervalMinutes=0` 关闭）、`rateReportSweep`（10s 限速丢包聚合日志，WeakMap 增量快照防刷屏）、**`flowSweep`（200ms，Build 36）**——遍历房间依次推进漏斗搬运与熔炉烧炼（`tickFlow` / `tickFurnaces`，按 `flowIntervalMs` 门控、`flowEnabled===false` 整段短路）、**`statsTick`（1s，Build 38）**——把这一秒的流量差值压成一个点、清桶、剪到 60 点，并回收空房（判据 `roomIsActive` 与 `/api/stats` 过滤共用同一函数），随进程退出清理。
+
+### 静态站同源托管（Build 50）
+
+镜像与生产部署下，同一个 Node 进程同时服务客户端静态文件、管理面板、API 与 WebSocket。实现约束集中在 `index.mjs`：
+
+| 项 | 行为 |
+|---|---|
+| 静态根 | `process.env.TIDERIFT_STATIC_DIR`（未设置时回退 `<仓库根>/dist`）；启动时以 `index.html` 是否存在求值一次 `HAS_STATIC` |
+| 路由顺序 | `/api/skin/*` → `/admin` → `/`（有客户端时）→ `/api/*` → 静态兜底 → 404。**静态兜底不能早于 `/api/*`**，否则会抢占接口 |
+| `/admin` | 始终可用，不依赖 `HAS_STATIC`；管理面板健康检查也用它 |
+| `/` | 有 `dist/index.html` 时返回客户端；源码本地未构建时回退到管理面板（开发基线，勿改） |
+| 缓存 | `assets/*`（Vite 内容哈希）`public, max-age=31536000, immutable`；`index.html` 等 `no-cache` |
+| 路径安全 | `path.resolve(STATIC_DIR, '.' + rel)` 后做带分隔符的前缀比较；`/../package.json`、URL 编码变体均 404 |
+| 健康检查 | 容器探针请求 `/admin`。**不要用 `/api/status`**：配置管理账号后它会 401 |
+
+静态文件请求只处理 GET/HEAD；目录穿越检查必须在读取文件之前完成。`HAS_STATIC` 只在进程启动求值意味着：容器构建产物必须在启动时就位，运行期间临时出现/消失不会被重新识别。
 
 ### stats.js：消息速率统计（Build 38 L2）
 
@@ -104,7 +120,7 @@
 
 ## store.js：世界落盘
 
-- 落盘布局：内存账本 + 磁盘快照 `server/world/<房间名>.json`（方块/容器/掉落物变更即 `save()`，SIGINT 全量保存；重启后 `Room.restore` 恢复）。方块/掉落物/时间会持久化，各端本地地形由种子确定性生成，落盘**不含**玩家背包/位置（玩家档案单独保存）。
+- 落盘布局：内存账本 + 磁盘快照。源码默认直接写 `server/world/<房间名>.json`；Build 50 起设置 `TIDERIFT_DATA_DIR` 时写 `<TIDERIFT_DATA_DIR>/world/<房间名>.json`（镜像中为 `/data/world/`）。方块/容器/掉落物变更即 `save()`，SIGINT 全量保存；重启后 `Room.restore` 恢复。方块/掉落物/时间会持久化，各端本地地形由种子确定性生成，落盘**不含**玩家背包/位置（玩家档案单独保存）。
 - **原子落盘**（Build 31 批次一 S3）：先写同目录临时文件再 `rename` 替换——写入中途崩溃/掉电不会留下截断档（截断档 = 静默丢档）。
 - **坏档归档**（Build 31 批次一 S2）：解析失败或形状非法（内层 entries/containers/drops 非数组）的快照移入 `server/world/corrupt/<原名>-<毫秒ts>.json` 保留现场并告警——既不让畸形档流进 `restore` 崩服，也不静默丢档；`Room.restore` 对内层账本逐项校验，坏项告警跳过。
 - 快照结构（V2）：`{ name, seed, biomeScale, time, nextDropId, nextMobId, dimensionBlocks: {dim: [entries]}, dimensionContainers: {dim: [entries]}, dimensionFurnaces: {dim: [entries]}, drops: [...], journalMarkers: [...], nextJournalMarkerId, waymarks: [[键, {stage, byName}]], races: [...], raceRecords: [[键, ms, byName]], blueprints: [...], ruins: {键: {state, byName, at}}, ruinClaims: [[键, byId, byName, at]], savedAt }`；`roomSnapshot` 为 saveRoom 与备份导出共用，序列化**逐字段一致，勿分叉两套**。
@@ -127,7 +143,8 @@
 | `flowEnabled` / `flowIntervalMs` | `true` / `200` | Build 36：漏斗搬运总开关 / 搬运节拍毫秒（合法区间 **200–5000**，sweep 粒度即 200ms）；布尔开关只认 boolean，字符串脏值忽略 |
 | `rateLimits` | `chat:30, block:900, state:1800, join:30, skin:30, profile:60, skinFetch:30, ruin:120` | 限速档位（次/分钟，0=不限制；Build 32 由三档扩为六档 + 皮肤代理按 IP 限频，Build 35 增 `ruin`，详见 [Network-Protocol](Network-Protocol)） |
 
-- 读取：`loadConfig()` 缺失/非法字段回退默认值；旧配置（仅 `adminToken`）自动迁移为 `default` 账号。写入：`applyConfig()` 校验合并（非法字段忽略），`saveConfig()` 落盘 `server/config.json`。
+- 配置路径：默认 `server/config.json`；Build 50 起设置 `TIDERIFT_DATA_DIR` 时读写 `<数据目录>/config.json`（镜像中 `/data/config.json`），与世界数据同卷持久化。
+- 读取：`loadConfig()` 缺失/非法字段回退默认值；旧配置（仅 `adminToken`）自动迁移为 `default` 账号。写入：`applyConfig()` 校验合并（非法字段忽略），`saveConfig()` 落盘当前配置路径。
 - **热改与重启持久**：管理面板 `POST /api/config` → `applyConfig` → 替换内存 config 对象 → 各模块活读（限速/掉落 TTL/心跳/房间开关即时生效），同时落盘，重启保留。
 - 旧字段 `adminToken`/`adminTokenExpires` 是 `default` 账号的兼容接口，`applyConfig` 双向同步；口令**不回显**（接口返回与日志均掩码 `****`）。
 
@@ -190,4 +207,4 @@
 
 [Network-Protocol](Network-Protocol) · [Architecture-Overview](Architecture-Overview) · [Admin-Panel](Admin-Panel) · [Server-Hosting](Server-Hosting) · [Testing-Guide](Testing-Guide) · [Dev-Workflow](Dev-Workflow) · [Known-Pitfalls](Known-Pitfalls) · [Save-Formats](Save-Formats) · [Deterministic-Worldgen](Deterministic-Worldgen)
 
-> 素材来源：project-mc/server/index.mjs（`flowSweep` / `statsTick` / `/api/stats`）、project-mc/server/room.js（队伍会话内存 / `sendTo` 单漏斗）、project-mc/server/stats.js（60 点环形 / 空房回收）、project-mc/server/store.js（房间账本快照）、project-mc/server/config.js、project-mc/server/ratelimit.js（七档 + skinFetch）、project-mc/server/protocol.js（84 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/run-all-tests.sh（83 + 25）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 49（房间账本 / 自动化 / 速率统计）
+> 素材来源：project-mc/server/index.mjs（static 托管 / `flowSweep` / `statsTick` / `/api/stats`）、project-mc/server/room.js（队伍会话内存 / `sendTo` 单漏斗）、project-mc/server/stats.js（60 点环形 / 空房回收）、project-mc/server/store.js（房间账本快照 / `TIDERIFT_DATA_DIR`）、project-mc/server/config.js（配置路径变量）、project-mc/server/ratelimit.js（七档 + skinFetch）、project-mc/server/protocol.js（84 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/run-all-tests.sh（83 + 25）、project-mc/Dockerfile、project-mc/docker-compose.yml、project-mc/.github/workflows/docker.yml、project-mc/docs/agent-notes/docker.md（B50）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 50（房间账本 / 自动化 / 速率统计 / 一体化镜像）

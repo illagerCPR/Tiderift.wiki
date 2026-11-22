@@ -1,22 +1,25 @@
 # 服主运维
 
-面向服主的运维手册：启停服务器、`config.json` 逐项详解、世界备份与恢复、限速调优、改配置的两种途径与部署验证。管理面板的功能细节见 [服务器管理面板](Admin-Panel)。
+面向服主的运维手册：启停服务器、`config.json` 逐项详解、世界备份与恢复、限速调优、改配置的两种途径与部署验证。管理面板的功能细节见 [服务器管理面板](Admin-Panel)。长期开服推荐直接使用 **[Docker 一体化部署](Docker-Deployment)**；本页先讲源码启动与通用运维。
 
 ## 启动与停止
 
-| 系统 | 启动 | 停止 |
+| 形态 | 启动 | 停止 |
 |---|---|---|
-| Linux / macOS | `./start.sh server` | `./start.sh server-stop` |
-| Windows (PowerShell) | `.\start.cmd server` | `.\start.cmd server-stop` |
+| Linux / macOS（源码） | `./start.sh server` | `./start.sh server-stop` |
+| Windows（PowerShell，源码） | `.\start.cmd server` | `.\start.cmd server-stop` |
+| Docker / Compose（Build 50） | `docker run -d --name tiderift -p 3001:3001 -v tiderift-data:/data --restart unless-stopped ghcr.io/illagercpr/tiderift-server:latest`；或在仓库中 `docker compose up -d` | `docker stop tiderift` / `docker compose stop`（数据卷保留） |
 
-- 启动后监听 `ws://0.0.0.0:3001/ws`，同时开放管理面板 `http://<服务器IP>:3001/`。
+- 源码服务器启动后监听 `ws://0.0.0.0:3001/ws`。管理面板固定为 **`http://<服务器IP>:3001/admin`**；本地源码未构建 `dist/` 时，`http://<服务器IP>:3001/` 也回退到管理面板。
+- **Build 50 的同源托管**：存在 `dist/index.html` 时，`GET /` 返回游戏客户端，不再把管理面板放在 `/`。Docker 镜像已包含构建产物，玩家直接用 `http://<服务器IP>:3001/`。
 - **缺依赖自动安装**：脚本检测到 `server/node_modules/ws` 缺失时，自动在 `server/` 下执行 `npm install`（start.sh 与 start.cmd 行为一致）。
 - Windows 首次监听可能弹出防火墙授权，需**放行 TCP 3001**。
 - 服务器重启后，玩家需按**相同房间名**重新加入以恢复世界；断线自动重连仅在服务器运行期间有效。
+- Docker 当前固定建议映射 3001:3001；客户端 WebSocket 端口仍固定为 3001，镜像不内置 TLS。完整限制、环境变量和排障见[Docker 一体化部署](Docker-Deployment)。
 
 ## config.json 详解
 
-默认值以 `server/config.js` 为权威来源；运行时实际读写 `server/config.json`（面板改动会自动写入该文件）。
+默认值以 `server/config.js` 为权威来源。普通源码运行时读写 `server/config.json`；Build 50 起若显式设置 `TIDERIFT_DATA_DIR`，则读写 `<TIDERIFT_DATA_DIR>/config.json`，世界也改用其 `world/` 子目录。容器内该变量为 `/data`，世界与配置因此共用一卷；**未设置变量的原有路径不变**。
 
 | 名称 | 含义 | 默认值 | 合法范围 |
 |---|---|---|---|
@@ -49,13 +52,14 @@
 
 | 机制 | 说明 |
 |---|---|
-| 世界落盘 | 每房间世界保存为 `server/world/<房间名>.json`，**服务器重启不丢世界**：重启后同名进房自动恢复 |
-| 玩家档案 | `server/world/players/<房间名>.players.json`：背包/位置/生命/饥饿/经验等；客户端 15 秒上报、服务器 10 秒节流落盘（退房立即落盘）——**换设备重进不丢**；位置仅同维度恢复 |
+| 世界落盘 | 源码默认每房间 `server/world/<房间名>.json`；设置 `TIDERIFT_DATA_DIR` 后为 `<TIDERIFT_DATA_DIR>/world/<房间名>.json`（镜像中即 `/data/world/`）。**服务器重启不丢世界**：重启后同名进房自动恢复 |
+| 玩家档案 | 同一数据目录的 `world/players/<房间名>.players.json`：背包/位置/生命/饥饿/经验等；客户端 15 秒上报、服务器 10 秒节流落盘（退房立即落盘）——**换设备重进不丢**；位置仅同维度恢复 |
 | 自动备份 | 每 `backupIntervalMinutes` 分钟一次（0 = 关闭），服务器每 60 秒巡检一次；只备份**内存中已建世界**的房间；超出 `backupKeep` 的旧份自动清理；每次备份写操作日志；重启后备份计时重新开始 |
 | 手动备份 | 面板「下载房间备份」：内存有世界则直出最新快照（比磁盘存档新），否则回读磁盘存档，都没有返回 404（op 专属） |
 
-- 备份文件：`server/world/backups/<房间名>-<毫秒时间戳>.json`，与房间存档为**同一序列化格式**，列表按时间降序。
-- **恢复**：停服 → 将备份 JSON 覆盖为 `server/world/<房间名>.json` → 重启服务器后同名进房即恢复。
+- 备份文件：`<数据目录>/world/backups/<房间名>-<毫秒时间戳>.json`（源码默认 `server/world/backups/`，镜像为 `/data/world/backups/`），与房间存档为**同一序列化格式**，列表按时间降序。
+- **恢复**：停服 → 将备份 JSON 覆盖为对应数据目录的 `world/<房间名>.json`（源码 `server/world/…`、Docker 卷 `/data/world/…`）→ 重启服务器后同名进房即恢复。
+- Docker 部署可从容器外操作命名卷，但更稳妥的做法是在管理面板下载备份并保留独立副本；`docker compose down -v` 会连卷一起删除。
 - 「删除房间」会连带删除世界存档、玩家档案文件、该房全部备份与自动备份节流时间戳（Build 32 起，同名重建不会「复活」旧档案）；换/新建世界只需换一个房间名。
 
 ## 限速说明
@@ -85,7 +89,9 @@
 | 面板热改 | **修改即生效**，自动写入 `server/config.json`（重启保留；非法值忽略） | 日常调整：限速、备份、口令、房间设置等 |
 | 编辑 `config.json` 后重启服务器 | 重启后生效 | 服务器未运行、面板被锁死、批量修改 |
 
-> 锁死逃生口：口令到期后面板仍可续期/关闭鉴权（见 [服务器管理面板](Admin-Panel) §鉴权）；若面板也无法进入，编辑 `server/config.json` 清空 `adminToken` 与 `adminAccounts` 后重启服务器。
+> 路径随数据目录变化：源码默认编辑 `server/config.json`；设置 `TIDERIFT_DATA_DIR`（镜像为 `/data`）时编辑 `<该目录>/config.json`。修改后先校验 JSON 再重启。
+
+> 锁死逃生口：口令到期后面板仍可续期/关闭鉴权（见 [服务器管理面板](Admin-Panel) §鉴权）；若面板也无法进入，编辑当前配置路径（源码默认 `server/config.json`，设置了 `TIDERIFT_DATA_DIR` 时为 `<该目录>/config.json`）清空 `adminToken` 与 `adminAccounts` 后重启服务器。
 
 ## 验证部署
 
@@ -107,4 +113,4 @@
 - 服务器内部实现：[服务器内部](Server-Internals)；协议与账本：[网络协议](Network-Protocol)
 - 存档边界：[存档格式](Save-Formats)；联机限制：[联机已知限制](Multiplayer-Limitations)
 
-> 素材来源：README §局域网联机（§1/§4/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6、Idea-3C/4B/4C、B36 F-1 配置五处）、ruins.md（`ruin` 档）、server/config.js（`flowEnabled` / `flowIntervalMs` / `rateLimits.ruin`）、server/store.js、server/ratelimit.js、start.sh / start.cmd、src/player/Game.js（autoSaveInterval）；GitHub Releases beta-build-31 / 32 / 35 / 36
+> 素材来源：README §局域网联机（§1/§4/已知限制）、§Docker 部署；docs/agent-notes/multiplayer.md（阶段5/6、Idea-3C/4B/4C、B36 F-1 配置五处）、ruins.md（`ruin` 档）、docker.md（B50 数据目录与同源托管）；server/config.js（`TIDERIFT_DATA_DIR` / `flowEnabled` / `flowIntervalMs` / `rateLimits.ruin`）、server/store.js、server/ratelimit.js、server/index.mjs、Dockerfile、docker-compose.yml、start.sh / start.cmd、src/player/Game.js（autoSaveInterval）；GitHub Releases beta-build-31 / 32 / 35 / 36 / 50

@@ -8,7 +8,7 @@
 同一个项目。它先后叫过 Project-MC / Web-MC / CubeWorld，**Beta Build 29 起定名 Tiderift（中文名「裂潮」）**并转入 Beta——Build 号从 1 连续递增、不因改名重置（Build 1–28 的版本名仍写作 `CubeWorld Alpha Build X`）。GitHub 仓库也已更名 `illagerCPR/Tiderift`，旧链接自动重定向；**存档与设置不受影响**（localStorage 键名特意保留旧前缀，见[存档格式](Save-Formats)）。版号规则详见[开发工作流](Dev-Workflow)。
 
 **Q：需要什么环境？**
-Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[快速开始](Quick-Start)。
+Node.js 18 及以上（开发与 CI 以 **Node 26** 验证）与 npm，无其他依赖。若只是开服，也可以直接用官方 Docker 镜像而不装 Node。详见[快速开始](Quick-Start)与[Docker 一体化部署](Docker-Deployment)。
 
 **Q：启动后浏览器打开哪个地址？**
 开发服务器默认 `http://127.0.0.1:5173`。生产构建用 `npm run build` 后 `npm run preview`。
@@ -86,8 +86,17 @@ Node.js 18 及以上（开发用 24 验证）与 npm，无其他依赖。详见[
 
 ## 联机
 
+**Q：有没有最简单的开服方式？**
+有。Build 50 起提供官方 Docker 镜像，一条 `docker run` 即可同时开游戏、联机服务器和管理面板，不需要装 Node 或构建前端。镜像支持 amd64/arm64，数据放在挂载的 `/data` 卷。命令与环境变量见[Docker 一体化部署](Docker-Deployment)。
+
+**Q：Docker 版的玩家还要填服务器 IP 吗？**
+通常不用。没有保存过 LAN 主机时，页面会用当前访问的主机名作为服务器地址，所以玩家直接打开 `http://<主机IP>:3001/` 就能联机。若浏览器里存过旧地址（键 `project-mc-lan-host`），仍以旧值为准，可在主界面「LAN 默认服务器设置」改回部署主机。单独把客户端放 CDN 时也需手动设置。
+
+**Q：能把 Docker 版挂到 HTTPS / 反代后面吗？**
+目前不能只加证书了事。镜像不含 TLS，客户端联机地址仍硬编码 `ws://`，且端口固定 3001；在 `wss://` 支持完成前，请限制在可信局域网内使用，并在需要暴露管理面板时先配置鉴权。
+
 **Q：连不上服务器？**
-按顺序检查：① 开房机已启动房间服务器（`./start.sh server`，地址 `ws://<开房机IP>:3001/ws`）；② 加入的电脑已在主界面「LAN 默认服务器设置」里把开房机 IP **设为默认服务器**（联机页没有地址输入框，地址唯一来自这里）；③ Windows 防火墙已放行 **TCP 3001**；④ 房间名**完全一致**（同名=同一世界，不同名完全隔离）。详见[局域网联机](Multiplayer-Guide)。
+按顺序检查：① 开房机已启动房间服务器（源码 `./start.sh server` 或 Docker 容器，地址均为 `ws://<开房机IP>:3001/ws`）；② 页面与开房机同主机时 Build 50 会自动取当前主机名，无需填 IP；页面在别的机器/CDN，或浏览器存过旧地址时，到主界面「LAN 默认服务器设置」把开房机 IP **设为默认服务器**（联机页没有地址输入框）；③ Windows 防火墙已放行 **TCP 3001**；④ 房间名**完全一致**（同名=同一世界，不同名完全隔离）。详见[局域网联机](Multiplayer-Guide)。
 
 **Q：服务器重启后世界还在吗？**
 在。世界按房间名落盘到 `server/world/`，重启后进**相同房间名**自动恢复；换世界只需换一个房间名。
@@ -159,4 +168,7 @@ Build 47 给飞行前倾加了阻尼：起飞与松手都有过渡（单帧最�
 **Q：怎么才能看到自己的皮肤袖子？**
 第一人称手臂在 Build 46 起支持第二层皮肤（袖子）。**默认皮肤的第二层是全透明的**，所以默认外观没有袖子——这是原版语义，不是 bug；换成带 overlay 像素的皮肤就能看到。
 
-> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Web-Deploy / License）提炼。
+**Q：工业 / 魔法内容可以选吗？**
+暂时不能。Build 50 之后的规划稿（`docs/extra-content-master-plan.md`）提出在世界创建前分别选择工业/魔法、默认双关、建议按 Build 51–56 推进，但**尚未修改任何游戏实现、未升版本**。当前可玩内容仍以 Build 50 为准；开工取舍确认后会先出现在版本历史里，而不是提前写进玩法页。
+
+> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Web-Deploy / Docker-Deployment / License / Changelog）与项目规划稿 `docs/extra-content-master-plan.md`（仅规划，未实施）提炼。

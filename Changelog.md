@@ -4,6 +4,7 @@
 
 | 版本 | 发布日期 | tag | 主题 |
 |---|---|---|---|
+| Tiderift Beta Build 50 | 2026-11-19 | `beta-build-50` | Docker 一体化镜像与 GHCR 多架构自动发布（客户端/联机/管理面板同端口） |
 | Tiderift Beta Build 49 | 2026-11-06 | `beta-build-49` | F3 调试信息屏（无背景框）+ 手持物品时隐藏手臂 |
 | Tiderift Beta Build 48 | 2026-11-06 | `beta-build-48` | TNT 激活·引信·爆炸 + 村庄双格床 + 开门可通行（工程侧：AGPL-3.0 与 GitHub Pages 已随 B40 上线） |
 | Tiderift Beta Build 47 | 2026-11-06 | `beta-build-47` | 类原版死亡动画 + 创造飞行前倾过渡 + 草径改形（发黄的草方块） |
@@ -53,6 +54,26 @@
 | CubeWorld Alpha Build 3 | 2026-09-13 | `alpha-build-3` | 信标 + 玩家 buff 系统（Idea-2D-③） |
 | CubeWorld Alpha Build 2 | 2026-09-13 | `alpha-build-2` | 凋灵 Boss（Idea-2D-②） |
 | CubeWorld Alpha Build 1 | 2026-09-13 | `alpha-build-1` | 确立版本号规则，首次正式发布 |
+
+## Tiderift Beta Build 50 —— Docker 一体化镜像与 GHCR 多架构发布
+
+发布于 **2026-11-19**，tag `beta-build-50`。这一版主要改变分发与部署方式，**不增加玩法方块、物品或联机消息常量**。
+
+- **一个容器提供完整游戏**：`ghcr.io/illagercpr/tiderift-server` 内含前端生产产物、Node 房间服务器与管理面板。`GET /` 是客户端，`GET /admin` 是管理面板，`/api/*` 与 `WS /ws` 保持原行为，默认单端口 3001。
+- **静态站由服务器同源托管**：`index.html` 不缓存，带哈希的 `assets/` 使用一年 immutable 长缓存；`path.resolve` + 前缀比对拦目录穿越。无构建产物时源码开发服务器仍在 `/` 回退管理面板，`/admin` 恒可用。
+- **玩家省去手填 IP**：http(s) 页面没有旧 LAN 主机保存值时，`defaultLanHost()` 推导为 `location.hostname`。皮肤候选链也把同源 `/api/skin/<用户名>` 放到最前，可直接取得 slim 标记；已存 `project-mc-lan-host` 继续保持优先。
+- **数据目录可外置**：`TIDERIFT_DATA_DIR` 同时改变世界与配置的位置；容器内为 `/data`，世界放 `/data/world/`、配置为 `/data/config.json`，一个卷即可完整保留。非容器默认仍为 `server/world/` 与 `server/config.json`。
+- **官方多架构镜像**：Dockerfile 三阶段构建，builder/deps 固定 `$BUILDPLATFORM`，runtime 零 `RUN` 并全部 `COPY --chown=node:node`；非 root 用户运行，支持 `linux/amd64` + `linux/arm64`。Build 50 发布说明记录约 260 MB。提供 `docker-compose.yml`、持久卷、健康检查与日志轮转。
+- **GHCR 自动发布**：新增独立 `.github/workflows/docker.yml`。push master 推 `:master` 与 `:sha-<短哈希>`；push `beta-build-*` 或发布 Release 推版本 tag 与 `:latest`；PR 只构建。冒烟任务验证客户端、管理面板、API、目录穿越、WebSocket 握手及容器重启后的数据卷。
+- **当前限制**：自动推导的是主机名，WebSocket 端口仍固定 3001；`lanWsUrl()` 仍硬编码 `ws://`，镜像不内置 TLS，HTTPS / `wss://` 需另行改造。另把客户端单独部署到 CDN 时不能享受同源自动填地址。
+- **回归与核心数字不变**：两套既有测试扩展并本地通过——`build41-skin-candidates` 现为 **17 断言**、`build23-menu-lan` 现为 **126 断言**；测试总量仍为 **83 纯 node + 25 服务端**。方块注册表 224 项（含空气，非空气 223）、物品 140、en 678 键、MSG 84、`PROTOCOL_VERSION=2`。
+- 操作、标签与排障详见 **[Docker 一体化部署](Docker-Deployment)**。
+
+### Build 50 之后的规划（提交 `c735242`，2026-11-22，不升版本）
+
+新增 `docs/extra-content-master-plan.md`：规划在创建前分别选择**工业 / 魔法**两个额外内容，默认双关，创建后随世界固定；单独启用时各自形成完整闭环，双开只有非强制联动。工业方向为燃料 + 桶装水驱动的潮压机械，魔法方向为不改地形、不跨维瞬移的四潮回响。建议按 Build 51–56 六阶段推进（开工若已前进则顺延）。
+
+**这不是已经发布的 Build 51–56，也没有在本提交修改游戏实现。** 当前总纲、现状诊断与验收红线仍待用户确认关键取舍后开工；本 Wiki 其他页面继续以 Build 50 的实际代码为准。完整状态见[开发工作流](Dev-Workflow)与[常见问题](FAQ)。
 
 ## Tiderift Beta Build 49 —— F3 调试信息屏 + 手持物品隐藏手臂
 

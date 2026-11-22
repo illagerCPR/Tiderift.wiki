@@ -71,7 +71,7 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 
 | 文件 | 职责 |
 |---|---|
-| `server/index.mjs` | 入口：http 管理面板 + WebSocket `/ws`，多房间管理 + `/api` 接口 |
+| `server/index.mjs` | 入口：http 管理面板 + WebSocket `/ws`，多房间管理 + `/api` 接口；Build 50 起同源托管客户端 `dist/`（`GET /`）、管理面板固定在 `/admin`，静态兜底排在 `/api/*` 之后 |
 | `server/room.js` | 房间：玩家集合、方块/容器/熔炉账本、掉落物账本、消息路由、世界恢复、踢人/清掉落物、玩家档案校验、房间共享账本（游记/航路/赛道/蓝图/遗迹） |
 | `server/store.js` | 世界落盘 + 快照备份（`server/world/<房间名>.json`）、玩家档案读写、坏档归档 `corrupt/`（详见 [Save-Formats](Save-Formats)） |
 | `server/flow.js` / `server/furnace.js` | Build 36：漏斗搬运与熔炉烧炼的服务端薄壳（id 镜像表 + 共享纯函数再导出，见 [Server-Internals](Server-Internals)） |
@@ -118,6 +118,19 @@ Build 36 引入本项目**第一次由服务器持续模拟物品流**，与既�
 
 > 这条边界是 B36 的核心：**"谁在模拟"必须在协议层可知**——客户端不能因为本地也有一份算法就自行推进，否则两条路径会互相覆盖。
 
+## 部署形态（Build 50）
+
+同一份服务器代码有两种入口，但**默认路径与测试基线不变**：
+
+| 形态 | 客户端由谁提供 | 服务器数据位置 | 主要约束 |
+|---|---|---|---|
+| 源码开发 / 自建 | Vite 5173 与手工 `npm run build`；未构建时 `/` 回退管理面板 | `server/world/` + `server/config.json` | 本页所述客户端/服务器分进程形态 |
+| Docker 一体化镜像 | 服务器同源提供构建后的 `dist/`（`GET /`），管理面板固定在 `/admin` | 挂载卷 `/data/world/` + `/data/config.json`（由 `TIDERIFT_DATA_DIR` 推导） | 单端口 3001、非 root、不内置 TLS，`ws://` 尚未支持 `wss://` |
+
+- `HAS_STATIC` 在进程启动时求值一次；静态兜底必须排在 `/api/*` 之后，路径经 `path.resolve` 前缀校验防目录穿越。
+- 前端与服务器仍共享 `server/protocol.js` 等纯模块；镜像的 builder 阶段要拷协议文件，runtime 阶段要完整拷 `src/`（服务器直接 import 这些纯逻辑）。
+- Docker 不改变 thin-host 权威边界，也不引入新的协议消息；详见 [Docker 一体化部署](Docker-Deployment)。
+
 ## 相关页面
 | 主题 | 页面 |
 |---|---|
@@ -129,4 +142,4 @@ Build 36 引入本项目**第一次由服务器持续模拟物品流**，与既�
 | 体素光照 / 渲染 | [Lighting-Engine](Lighting-Engine) / [Rendering-Pipeline](Rendering-Pipeline) |
 | 开发与测试流程 | [Dev-Workflow](Dev-Workflow) / [Testing-Guide](Testing-Guide) |
 
-> 素材来源：README §项目结构、§架构要点、§局域网联机；lan-multiplayer-design.md §2.1-2.2、§3；agent-notes/ui-misc.md（CubeWorld 改造节、新建型 UI 惯例）；agent-notes/worldgen-structures.md（T5 批次备忘）；agent-notes/journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md、multiplayer.md（B36 F-1/F-2 权威面）；docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md、lan-stage12-plan-b38.md、render-greedy-plan-b39.md、render-greedy-fix-b40.md、soul-skin-plan-b41.md、save-transfer-plan-b43.md、plan-b48.md；src/ 与 server/ 源码实测（Game.js 约 3000 行、MSG **84**、套件 **83+25**）
+> 素材来源：README §项目结构、§架构要点、§局域网联机、§Docker 部署；lan-multiplayer-design.md §2.1-2.2、§3；agent-notes/ui-misc.md（CubeWorld 改造节、新建型 UI 惯例）；agent-notes/worldgen-structures.md（T5 批次备忘）；agent-notes/journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md、multiplayer.md（B36 F-1/F-2 权威面）、docker.md（B50）；Dockerfile、docker-compose.yml、server/index.mjs、src/net/lanStatus.js、src/entity/PlayerSkin.js；docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md、lan-stage12-plan-b38.md、render-greedy-plan-b39.md、render-greedy-fix-b40.md、soul-skin-plan-b41.md、save-transfer-plan-b43.md、plan-b48.md；src/ 与 server/ 源码实测（Game.js 约 3000 行、MSG **84**、套件 **83+25**）

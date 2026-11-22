@@ -12,6 +12,8 @@
 | 联机世界 | 服务器磁盘 | `server/world/<房间名>.json` | 方块账本 / 掉落物 / 时间 |
 | 联机玩家档案 | 服务器磁盘 | `server/world/players/<房间名>.players.json` | 背包 / 位置 / 生命饥饿经验等（按房间+昵称） |
 
+**Build 50 容器路径**：设置 `TIDERIFT_DATA_DIR` 时，上表中的默认 `server/world` 改为 `<TIDERIFT_DATA_DIR>/world`，默认配置 `server/config.json` 改为 `<TIDERIFT_DATA_DIR>/config.json`。官方镜像设为 `/data`，因此所有持久数据共用一个卷；**未设置这个变量的源码开发与测试仍用原路径**。详见 [Docker 一体化部署](Docker-Deployment)。
+
 ## 单机存档（`src/core/SaveSystem.js`）
 
 - localStorage 多槽位，key 前缀 `project-mc-save-`，`MAX_SAVE_SLOTS = 6`，`SAVE_VERSION = 2`。
@@ -150,4 +152,4 @@ serialize() {
 - `localStorage` 是同步 JSON 全量写入，超长探索存档自动保存存在单帧尖峰（已知问题，见 [Known-Pitfalls](Known-Pitfalls)）。
 - 服务器侧校验器严禁 `Number(null)` 式强转（见玩家档案一节）。
 
-> 素材来源：README §架构要点、§已知限制（联机）；src/core/SaveSystem.js（`SAVE_VERSION` / `normalizeSaveData` / `exportSlotRaw` / `importData`）、src/core/SaveTransfer.js（gzip 信封 / 净化 / 32MB 上限）、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/player/Game.js（终局状态字段）、src/core/Journal.js / Waymarks.js / RaceTracks.js / Blueprints.js / Ruins.js / Phenomena.js（B34–B37 字段序列化）、src/player/TntSystem.js（点燃态不入账本）源码核对；server/store.js（S2 坏档归档 / S3 原子落盘 / B34–B36 房间账本快照）、server/room.js（空气显式入账、漏斗索引、熔炉清理、队伍会话内存）、server/stats.js（环形采样不落盘）源码核对；agent-notes/journal.md、waymarks.md、races.md、blueprints.md、ruins.md、phenomena.md、multiplayer.md（B36 F-1/F-2、B38 L2/L3、B48）；lan-multiplayer-design.md §2.1、§8；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘；B43 存档导出/导入）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23、beta-build-31 ~ 49
+> 素材来源：README §架构要点、§已知限制（联机）、§Docker 部署；src/core/SaveSystem.js（`SAVE_VERSION` / `normalizeSaveData` / `exportSlotRaw` / `importData`）、src/core/SaveTransfer.js（gzip 信封 / 净化 / 32MB 上限）、src/player/Inventory.js、src/core/Settings.js（`language` 字段与白名单清洗）、src/entity/PlayerSkin.js（skin prefs）、src/player/Game.js（终局状态字段）、src/core/Journal.js / Waymarks.js / RaceTracks.js / Blueprints.js / Ruins.js / Phenomena.js（B34–B37 字段序列化）、src/player/TntSystem.js（点燃态不入账本）源码核对；server/store.js（S2 坏档归档 / S3 原子落盘 / B34–B36 房间账本快照 / B50 `TIDERIFT_DATA_DIR`）、server/config.js（B50 配置目录同源）、server/room.js（空气显式入账、漏斗索引、熔炉清理、队伍会话内存）、server/stats.js（环形采样不落盘）源码核对；agent-notes/journal.md、waymarks.md、races.md、blueprints.md、ruins.md、phenomena.md、multiplayer.md（B36 F-1/F-2、B38 L2/L3、B48）、docker.md（B50 数据卷）；lan-multiplayer-design.md §2.1、§8；agent-notes/ui-misc.md（CubeWorld 改造节：localStorage 前缀兼容面、ItemDefs 注册名兼容面；JEI 批次备忘；Build 5 i18n 批次备忘；B43 存档导出/导入）；agent-notes/dimensions-portals.md（复潮持久化三路）；GitHub Releases alpha-build-14 / 18 / 19 / 23、beta-build-31 ~ 50

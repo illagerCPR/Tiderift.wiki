@@ -1,11 +1,11 @@
 # 踩坑备忘集
 
-> 本页从 `docs/agent-notes/` 全部 7 篇批次备忘中提炼**可跨任务复用的教训**，按主题分组检索，供改代码前自查与 code review 引用。
+> 本页从 `docs/agent-notes/` 全部 **17 篇**批次备忘（Build 50 起含 `docker.md`）中提炼**可跨任务复用的教训**，按主题分组检索，供改代码前自查与 code review 引用。
 >
-> - 每条格式：**现象 → 原因 → 正确做法**，括号内为出处笔记；系统设计本身见对应页面（[Rendering-Pipeline](Rendering-Pipeline)、[Network-Protocol](Network-Protocol)、[Deterministic-Worldgen](Deterministic-Worldgen) 等）。
+> - 每条格式：**现象 → 原因 → 正确做法**，括号内为出处笔记；系统设计本身见对应页面（[Rendering-Pipeline](Rendering-Pipeline)、[Network-Protocol](Network-Protocol)、[Docker-Deployment](Docker-Deployment) 等）。
 > - 素材没写的结论本页不收录；条目中的"勿回退"均有过实际翻车记录，改动相关代码前先读本页对应条目。
 >
-> **分组索引**：1 确定性 / Worker 与模块注册 · 2 渲染与 WebGL · 3 Vite 开发与验证探针 · 4 UI 子系统与生命周期 · 5 联机协议与同步 · 6 服务器与测试 · 7 世界生成参数 · 8 生存交互与物理 · 9 音频 · 10 Windows 与运维工具
+> **分组索引**：1 确定性 / Worker 与模块注册 · 2 渲染与 WebGL · 3 Vite 开发与验证探针 · 4 UI 子系统与生命周期 · 5 联机协议与同步 · 6 服务器与测试 · 7 世界生成参数 · 8 生存交互与物理 · 9 音频 · 10 Windows、容器与运维工具
 
 ## 1. 确定性 / Worker 与模块注册
 
@@ -295,9 +295,18 @@
   → 怪物语音 `_gate('voice', 0.3)` **只门 idle**——受击/死亡反馈音必须即时；怪 vs 怪（`mobAttackMob` 链）不播受击音（防混战噪音，防回退勿加）。（ui-misc）
 - **新存档开局"闹鬼"（继承上一局环境音相位）** → `audio.resetAmbient()` 漏调 → 必须在 `Game.start` 调（sky.time 重置旁）。（ui-misc）
 
-## 10. Windows 与运维工具
+## 10. Windows、容器与运维工具
 
 - **设置口令过期时间后立刻过期/偏差 8 小时** → PowerShell `Get-Date -UFormat %s` 的 epoch 受时区影响偏约 8 小时 → 用 `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()`。（multiplayer）
 - **Windows 首次启动联机服务器被拦截** → 防火墙授权 → 首次监听需放行 TCP 3001（README 运维提示）。（README）
+- **Docker 里静态兜底抢了 API / 客户端打开正常但管理接口 404** → 静态文件处理排在 `/api/*` 之前时，`/api/...` 会被当成静态路径 → 路由顺序固定为 `/api/skin/*` → `/admin` → `/` → `/api/*` → 静态兜底 → 404，`GET /admin` 与 API 不能被 `HAS_STATIC` 门控。（B50）
+- **镜像启动后 `/` 仍是管理面板** → `HAS_STATIC` 在进程启动时只求值一次，而构建产物未进镜像或路径错误 → Dockerfile 必须把 builder 的 `/app/dist` 拷到 `TIDERIFT_STATIC_DIR`；本地未构建时 `/` 回退管理面板是**正确开发行为**，不要为此让运行时动态切换。（B50）
+- **容器内读取未加载路径 / 目录穿越拿到仓库文件** → 用 `path.join(STATIC_DIR, rel)` 并不限制 `../` → 必须以 `path.resolve` 解析后与带 `path.sep` 的根做前缀比较；`docker.yml` 冒烟用 `/../package.json` 断言 404。（B50）
+- **单独挂载 `config.json` 后服务器抛 `EISDIR`** → 宿主机文件不存在时 Docker 会创建同名目录 → 统一挂 `/data` 目录，并让 `store.js` / `config.js` 都从 `TIDERIFT_DATA_DIR` 派生；不要单独 bind mount 尚不存在的文件。（B50）
+- **arm64 构建在本地 `exec format error`** → runtime 阶段的 `RUN` 会在目标架构执行，而本地没有 QEMU binfmt → 把 `npm ci` / 构建放到 `$BUILDPLATFORM` 的 builder/deps 阶段，runtime 只做 `COPY`，且每一份都带 `--chown=node:node`；漏 chown 会以非 root 用户启动后 `EACCES`。（B50）
+- **镜像里服务器启动报 `ERR_MODULE_NOT_FOUND`** → `server/room.js` / `flow.js` / `furnace.js` 直接 import `../src/...`，依赖闭包达 33 个文件且随功能增长 → runtime 必须整体 `COPY src ./src`；前端构建还必须单独拷 `server/protocol.js`，否则 Vite 解析失败。（B50）
+- **容器一直显示不健康，面板 API 却正常** → 探针用了 `/api/status`，开启管理口令后返回 401 → 健康检查与 compose 都改用恒可用的 `/admin`；同理 `GET /api/skin/` 是公开接口而其它管理 API 可能要鉴权。（B50）
+- **匿名 `docker pull` GHCR 镜像 401** → 包首次发布后可见性默认可能不是 Public，而 workflow 无法代改 → 到仓库 Packages 包设置确认 Public；不要反复用 `docker login` 掩盖可见性问题。（B50）
+- **Docker 版玩家连到自己的 127.0.0.1** → `getLanHost()` 曾直接返回常量默认主机 → Build 50 起无保存值时用 `location.hostname`（`http(s)`），无 `location` 或 `file:` 才回退 `127.0.0.1`；旧持久化值仍优先，调试“自动地址不对”先查 `project-mc-lan-host`。客户端端口仍是 3001、WS 仍为 `ws://`，改端口或挂 HTTPS 不能只改反向代理。（B50）
 
-> 素材来源：project-mc `docs/agent-notes/` 全部 **16** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`；Build 38–49 增补条目出自 multiplayer.md（B38 L1/L2/L3、B48）、rendering-lighting.md（B39/B40/B41/B49）、ui-misc.md（B38 L1、B41、B43、B45、B49）、animation.md（B44–B47）、survival-items.md（B42/B48）、worldgen-structures.md（B46/B48）与 `docs/archives/lan-stage12-plan-b38.md`、`render-greedy-plan-b39.md`、`render-greedy-fix-b40.md`、`soul-skin-plan-b41.md`、`save-transfer-plan-b43.md`、`plan-b48.md`，套件实跑核对（tests/ 83 套 + server/ 25 套）
+> 素材来源：project-mc `docs/agent-notes/` 全部 **17** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena、docker 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`；Build 38–49 增补条目出自 multiplayer.md（B38 L1/L2/L3、B48）、rendering-lighting.md（B39/B40/B41/B49）、ui-misc.md（B38 L1、B41、B43、B45、B49）、animation.md（B44–B47）、survival-items.md（B42/B48）、worldgen-structures.md（B46/B48）与 `docs/archives/lan-stage12-plan-b38.md`、`render-greedy-plan-b39.md`、`render-greedy-fix-b40.md`、`soul-skin-plan-b41.md`、`save-transfer-plan-b43.md`、`plan-b48.md`；Build 50 增补条目出自 `docs/agent-notes/docker.md`、`Dockerfile`、`.dockerignore`、`.github/workflows/docker.yml`、`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js` 源码核对，套件实跑（tests/ 83 套 + server/ 25 套；B50 两个扩展套件 17 + 126 断言）

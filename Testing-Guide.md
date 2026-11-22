@@ -88,7 +88,7 @@
 | `build20-fixes.mjs` | 石碑四格/中键取物/创造不可激怒/F5 三视角/永昼泄漏等七连修复 153 断言 |
 | `build21-skins.mjs` | 皮肤：partRects/双层 overlay/`skin_set` 协议/Mojang 代理/回退链 391 断言 |
 | `build22-fixes.mjs` | Build 22 修复批次回归（overlay 对齐/体素光染色等） |
-| `build23-menu-lan.mjs` | 主界面 LAN 状态组件/皮肤输入框自适应/跑批自动清理 83 断言 |
+| `build23-menu-lan.mjs` | 主界面 LAN 状态组件/皮肤输入框自适应/跑批自动清理 **126 断言**；Build 50 扩入 `defaultLanHost()` 同源推导（http/https、file: 与无 location 回退） |
 | `build24-fixes.mjs` | Build 24 回归 71 断言：LAN 默认服务器设置（UI 引脚/存储键兼容/编辑不落盘与设为默认绊线/联机页地址输入框移除）、积雪针叶林树修复（双 seed 行为级 + surfaceY 扫描绊线）、i18n +4 键 ×10 包 |
 | `build25-fixes.mjs` | Build 25 回归 36 断言：全景单机位（独立机位移除绊线）、树让位结构（`footprintsNear`/margin 3/守卫位于 rand 之后）、村庄农田原版化（行为级）、光照增强默认完整档 |
 | `build26-fluid.mjs` | Build 26 流体 88 断言：注册家族与等级语义/扰动触发与静态海洋不流/供给重算与消退升级/相遇固化三条/桶仅舀源/联机批量通道/部分水位几何级断言 |
@@ -138,7 +138,7 @@
 | `build41-skin-uv.mjs` | B41 皮肤六面 5 断言：144 个角色空间角点对拍 skinview3d 参考表 + 旧翻转负控（回退时不一致全部落在 T/B/Bk） |
 | `build41-legacy-skin.mjs` | B41 legacy 64×32 11 断言：左肢镜像补位、overlay 直拷、hat 不被顶替、无空洞、只有 64×32 判为 legacy、算子顺序 |
 | `build41-fp-arm-uv.mjs` | B41 第一人称手臂 9 断言：六面各就各位、长轴 Y、旋转后手在远端、正面朝上、面表与 `partRects` 键集一致、负控 |
-| `build41-skin-candidates.mjs` | B41 取皮肤候选链 13 断言：Pages 不再试 3001、镜像顺序（minotar → mc-heads）、去重、URL 编码、混合内容约束 |
+| `build41-skin-candidates.mjs` | B41 取皮肤候选链 **17 断言**（B50 扩 ④ 条）：同源 origin 优先与同址去重、HTTPS 无混合内容、无 origin 不生成同源项、Pages 不再试 3001、镜像顺序（minotar → mc-heads）、URL 编码、混合内容约束 |
 | `build41-soul-camera.mjs` | B41 灵魂出窍 22 断言：位姿分离、相机跟随、穿墙、退出复原、viewMode 复原、六处收口幂等、门控与**身体区块常驻**绊线 |
 | `build42-panel-settings.mjs` | B42 面板与设置 80 断言：三段式布局与不可压缩项、矮视口整块滚动、自动跳跃开关（只对玩家生效 / 怪物恒开 / 水中助推不受控）、更名与 i18n 绊线 |
 | `build43-save-transfer.mjs` | B43 存档导出/导入 **621 断言**（全套件最大）：gzip 往返、magic 三分支、裸档兼容、V1 迁移、跨版本拒绝、六类脏数据净化、原型污染、解压炸弹 32MB、文件名、`SaveSystem` 读写与配额、菜单接线、i18n 10 包 |
@@ -171,6 +171,10 @@ CI 与本地共用的同一入口，**任何套件失败整体退出 1**。套�
 5. 依次跑 **25** 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim → test-reconnect → test-skinlog → test-hardening-net → test-hardening-edge → test-hardening-store → test-journal → test-waymark → test-race → test-blueprint → test-ruin → test-flow → test-furnace → test-stage12）；
 6. `./start.sh server-stop` 停服；全部通过输出 `RESULT: ALL PASS`；
 7. 收尾**自动清除**鉴权账号与测试世界（API 级 + 文件级 `rm server/config.json` + `rm -rf server/world/`，恢复默认无鉴权；Alpha Build 23）。
+
+### Docker 镜像冒烟（独立于回归套件）
+
+`.github/workflows/docker.yml` 的 `smoke` job 在 amd64 上真实构建并起容器，检查：`GET /` 返回客户端、`GET /admin` 返回管理面板、`GET /api/status` 返回 JSON、目录穿越返回 404、`/ws` 完成 `hello → welcome` 握手，以及 `docker restart` 后服务仍可用。它验证的是**镜像装配与同源托管**，不替代 `run-all-tests.sh`；镜像本身不包含 `tests/`、`server/test-*.mjs` 或运行数据，不能在容器里跑回归。详见[Docker 一体化部署](Docker-Deployment)。
 
 ## 重要注意事项
 
@@ -205,4 +209,4 @@ CI 与本地共用的同一入口，**任何套件失败整体退出 1**。套�
 - [联机指南](Multiplayer-Guide) / [服务器搭建](Server-Hosting) —— 手动联机验证环境
 - [已知陷阱](Known-Pitfalls) —— 各批次踩坑速查
 
-> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`（`PURE_NODE_SUITES` 数组 **83** 项 + 服务器套件循环 **25** 项）；`server/test-*.mjs`（25 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（**83 个纯 node 套件本地实跑 PASS**；B34–B37 九个逐条核对：journal 129 / waymarks 53 / race 97 / blueprint 58 / ruin 206 / ruin-reward 204 / hopper 61 / furnace 112 / phenomena 95；**B38–B49 新增 22 个逐条核对：build39 11 / build40 6 / build41-skin-uv 5 / legacy-skin 11 / fp-arm-uv 9 / skin-candidates 13 / soul-camera 22 / build42 80 / build43 621 / build44-anim-humanoid 46 / anim-fp-hand 35 / mob-rig 50 / build45-slot-backdrop 18 / mob-turn 30 / build46-grass-path 52 / fp-arm-overlay 47 / build47-mob-death 39 / fly-lean 25 / grass-path-tex 23 / build48-bed-door 78 / tnt 81 / build49-debug-hand 101**；B32 段：build30 42 / leak-guards 51 / version-pin 7 / framework-guard 8 / room-persist-replay 45 / net-message-guard 18 / ray-sphere 740 / world-mod-index 359 / mob-ray-select 2310 / cw1-mesh-stability 34 / ui-audio-smoke 91 / game-behavior 218 / net-block-ledger 9 / net-reconnect 13）；`tests/harness.mjs` / `server/test-lib.mjs` / `tests/lib/game-env.mjs`；`docs/agent-notes/multiplayer.md`（B38 L2/L3）、`ui-misc.md`（B43/B45/B49）、`animation.md`（B44–B47）、`journal.md` / `waymarks.md` / `races.md` / `ruins.md` / `blueprints.md` / `phenomena.md`；`.github/workflows/ci.yml`；GitHub Releases alpha-build-20 ~ 28 / beta-build-29 ~ 49（新增套件断言数）
+> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`（`PURE_NODE_SUITES` 数组 **83** 项 + 服务器套件循环 **25** 项）；`server/test-*.mjs`（25 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（**83 个纯 node 套件本地实跑 PASS**；B34–B37 九个逐条核对：journal 129 / waymarks 53 / race 97 / blueprint 58 / ruin 206 / ruin-reward 204 / hopper 61 / furnace 112 / phenomena 95；**B38–B49 新增 22 个逐条核对：build39 11 / build40 6 / build41-skin-uv 5 / legacy-skin 11 / fp-arm-uv 9 / skin-candidates 13 / soul-camera 22 / build42 80 / build43 621 / build44-anim-humanoid 46 / anim-fp-hand 35 / mob-rig 50 / build45-slot-backdrop 18 / mob-turn 30 / build46-grass-path 52 / fp-arm-overlay 47 / build47-mob-death 39 / fly-lean 25 / grass-path-tex 23 / build48-bed-door 78 / tnt 81 / build49-debug-hand 101**；B50 本地实跑：build41-skin-candidates **17**、build23-menu-lan **126**；B32 段：build30 42 / leak-guards 51 / version-pin 7 / framework-guard 8 / room-persist-replay 45 / net-message-guard 18 / ray-sphere 740 / world-mod-index 359 / mob-ray-select 2310 / cw1-mesh-stability 34 / ui-audio-smoke 91 / game-behavior 218 / net-block-ledger 9 / net-reconnect 13）；`tests/harness.mjs` / `server/test-lib.mjs` / `tests/lib/game-env.mjs`；`docs/agent-notes/multiplayer.md`（B38 L2/L3）、`ui-misc.md`（B43/B45/B49）、`animation.md`（B44–B47）、`docker.md`（B50 镜像冒烟）、`journal.md` / `waymarks.md` / `races.md` / `ruins.md` / `blueprints.md` / `phenomena.md`；`.github/workflows/ci.yml`、`.github/workflows/docker.yml`；GitHub Releases alpha-build-20 ~ 28 / beta-build-29 ~ 50（新增套件断言数）

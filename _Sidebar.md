@@ -37,6 +37,7 @@
 
 ### 联机指南
 - [局域网联机](Multiplayer-Guide)
+- [Docker 一体化部署](Docker-Deployment)
 - [聊天命令](Chat-Commands)
 - [服务器管理面板](Admin-Panel)
 - [服主运维](Server-Hosting)

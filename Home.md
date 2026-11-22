@@ -1,6 +1,6 @@
 # Tiderift Wiki
 
-**Tiderift**（中文名**裂潮**；原 Project-MC / Web-MC / CubeWorld）是网页版 3D 体素沙盒游戏：基于 **Vite 5 + Three.js 0.160** 的纯前端体素游戏，支持**单机存档**与**局域网联机**（thin-host 架构，Node 房间服务器 + 各端同种子确定性生成）。当前版本 **Tiderift Beta Build 49**（Build 29 起定名 Tiderift 并进入 Beta，Build 数连续不重置），版本历史见[版本历史](Changelog)。
+**Tiderift**（中文名**裂潮**；原 Project-MC / Web-MC / CubeWorld）是网页版 3D 体素沙盒游戏：基于 **Vite 5 + Three.js 0.160** 的纯前端体素游戏，支持**单机存档**与**局域网联机**（thin-host 架构，Node 房间服务器 + 各端同种子确定性生成）。当前版本 **Tiderift Beta Build 50**（Build 29 起定名 Tiderift 并进入 Beta，Build 数连续不重置），版本历史见[版本历史](Changelog)。
 
 亮点一览：
 
@@ -14,6 +14,7 @@
 - 体素光照（天光/方块光 BFS + 平滑光照/AO）、粒子系统、程序化音频（无音频文件）
 - 11 种界面语言（简中/繁中/英/法/德/日/韩/阿/俄/西/葡）即选即存，玩家皮肤系统（含线上按用户名拉取），手持物为像素挤出 3D 模型
 - 局域网联机：方块/掉落物/怪物/箭矢/红石/流体/容器/熔炉同步、伺服权威的漏斗搬运、多房间、世界落盘、断线重连跨维度恢复、管理面板（含消息速率折线）、鉴权与八档限速
+- **[Docker 一体化部署](Docker-Deployment)**（Build 50）：GHCR 官方镜像，客户端、联机服务器与管理面板共用 3001 端口；`linux/amd64` / `linux/arm64` 双架构，数据卷持久化
 - **[在线试玩](Web-Deploy)**（GitHub Pages 单机版）：<https://www.illageraris.dpdns.org/Tiderift/>；源码以 **AGPL-3.0** 开源，见[开源协议](License)
 
 ## 导航
@@ -23,7 +24,7 @@
 | **玩家手册** | [快速开始](Quick-Start) · [游戏模式](Game-Modes) · [操作与键位](Controls) · [界面与多语言](Interface-Language) · [屏幕信息与读数](HUD) · [背包与合成](Inventory-Crafting) · [生存机制](Survival-Mechanics) · [工具与耕种](Tools-Farming) · [红石](Redstone) · [爆炸与 TNT](Explosives) · [动作与动画](Animation) · [方块图鉴](Blocks) · [物品图鉴](Items) · [命令面板](Commands-Panel) |
 | **世界与生物** | [世界观](Worldview) · [世界生成](World-Generation) · [生物群系](Biomes) · [自然洞穴](Caves) · [结构总览](Structures) · [村庄与村民](Villages-Villagers) · [维度与传送门](Dimensions-Portals) · [下界](Nether) · [末地](The-End) · [生物图鉴](Mobs) |
 | **探索与建造** | [四界游记](Journal) · [潮候现象](Phenomena) · [御风竞速](Racing) · [建筑蓝图](Blueprints) · [自动化生产](Automation) |
-| **联机指南** | [局域网联机](Multiplayer-Guide) · [聊天命令](Chat-Commands) · [服务器管理面板](Admin-Panel) · [服主运维](Server-Hosting) · [联机已知限制](Multiplayer-Limitations) |
+| **联机指南** | [局域网联机](Multiplayer-Guide) · **[Docker 一体化部署](Docker-Deployment)** · [聊天命令](Chat-Commands) · [服务器管理面板](Admin-Panel) · [服主运维](Server-Hosting) · [联机已知限制](Multiplayer-Limitations) |
 | **开发者文档** | [架构总览](Architecture-Overview) · [确定性世界生成](Deterministic-Worldgen) · [光照引擎](Lighting-Engine) · [渲染管线](Rendering-Pipeline) · [实体与怪物 AI](Entity-AI) · [音频引擎](Audio-Engine) · [网络协议](Network-Protocol) · [服务器内部](Server-Internals) · [存档格式](Save-Formats) · [测试指南](Testing-Guide) · [开发工作流](Dev-Workflow) · [踩坑备忘集](Known-Pitfalls) |
 | **杂项** | [在线试玩与部署](Web-Deploy) · [常见问题](FAQ) · [版本历史](Changelog) · [开源协议与素材声明](License) · [致谢](Credits) |
 

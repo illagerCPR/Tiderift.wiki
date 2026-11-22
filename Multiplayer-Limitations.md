@@ -73,6 +73,17 @@ Tiderift 联机采用 thin-host 架构：服务器只做权威账本与消息中
 | 单机存档里的整炉内容不会随存档迁进联机账本 | 服务器只认自己的账本；进联机后需要重新放料 |
 | 联机下潮候现象的倒计时两端可能差一两帧 | 各端本地推进 `sky.time`，服务器只在 host 改时间/换天时广播；不影响判定与记录 |
 
+## 部署与容器（Build 50）
+
+| 现象 | 为什么这么设计 |
+|---|---|
+| Docker 一体化只解决了「客户端与服务器同源」，没有改变 thin-host 权威模型 | 镜像仍是同一个 Node 房间服务器加静态产物；方块仲裁、玩家档案和各端本地模拟的边界一条没变，所以本页其它限制全部继续适用 |
+| 自动填服务器地址只覆盖「页面与服务器同主机」，且端口固定 3001 | `defaultLanHost()` 只推导 `location.hostname`，`LAN_PORT` 仍固定 3001；单独把客户端放 CDN 或把游戏映射到 3002 都需要手动设置主机/另行改端口链路 |
+| 镜像不内置 TLS，HTTPS 部署不能只加反向代理 | `lanWsUrl()` 仍硬编码 `ws://`，尚无服务端 TLS 与 `wss://` 推导；在解决这一点前，不建议把管理接口/联机暴露到公网 |
+| 管理面板在 `/admin`，默认仍无鉴权 | 容器包含客户端后 `/` 是游戏而不再是面板；默认开放是局域网信任语义，对外暴露前必须配置管理账号 |
+| 数据卷持久化不等于自动备份 | 世界与配置落在 `/data`，删容器不丢，但删卷（如 `docker compose down -v`）会丢；重要世界应另下载备份 |
+| 镜像不包含测试与文档 | 回归在 CI/源码仓运行，容器只携带运行所需文件；镜像内的冒烟验证不替代全套件 |
+
 ## 管理与安全
 
 | 现象 | 为什么这么设计 |
@@ -88,4 +99,4 @@ Tiderift 联机采用 thin-host 架构：服务器只做权威账本与消息中
 
 这些边界的共同来源是同一个决定：服务器不重复模拟世界，各端用相同种子本地确定性生成 + 只同步增量。想深挖协议与实现，见 [联机协议](Network-Protocol)、[架构概览](Architecture-Overview)、[确定性世界生成](Deterministic-Worldgen) 与 [服务器内部实现](Server-Internals)。
 
-> 素材来源：README §已知限制（联机）；docs/agent-notes/multiplayer.md（阶段 10/11、Idea-2B/4B、B36 F-1/F-2 批次备忘）、journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 已知边界）；GitHub Releases beta-build-34 ~ 37
+> 素材来源：README §已知限制（联机）、§Docker 部署；docs/agent-notes/multiplayer.md（阶段 10/11、Idea-2B/4B、B36 F-1/F-2 批次备忘）、journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 已知边界）、docker.md（B50 同源与容器边界）；Dockerfile、docker-compose.yml、src/net/lanStatus.js；GitHub Releases beta-build-34 ~ 37 / beta-build-50

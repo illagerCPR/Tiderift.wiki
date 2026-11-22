@@ -4,6 +4,25 @@ Tiderift 是网页版 3D 沙盒游戏（Web 版我的世界），基于 Vite 5 +
 
 > 不想装环境？**在线试玩**：<https://www.illageraris.dpdns.org/Tiderift/>（GitHub Pages 单机版，联机仍需自建服务器）。详见[在线试玩与部署](Web-Deploy)。
 
+## 不装 Node：Docker 开服（Build 50）
+
+已有 Docker 的机器可以直接启动官方镜像。它会同时提供单机页面与联机房间服务器，玩家打开同一个 3001 端口即可，不需要再分别启动 Vite：
+
+```bash
+docker run -d --name tiderift \
+  -p 3001:3001 \
+  -v tiderift-data:/data \
+  --restart unless-stopped \
+  ghcr.io/illagercpr/tiderift-server:latest
+```
+
+- 游戏：`http://<主机IP>:3001/`；管理面板：`http://<主机IP>:3001/admin`。
+- 未保存过 LAN 主机时，服务器地址自动推导为当前页面所在主机；已有保存值仍需在「LAN 默认服务器设置」中调整。
+- `/data` 卷保存世界、玩家档案与服务器配置，删除容器不会自动清掉这份数据；不要对重要数据使用 `docker compose down -v`。
+- 当前客户端 WebSocket 端口固定 3001、且硬编码 `ws://`，HTTPS / `wss://` 仍需另行改造，详细限制与解决方案见 **[Docker 一体化部署](Docker-Deployment)**。
+
+下面是**源码开发/自行构建**的路线，不是 Docker 用户的必经步骤。
+
 ## 60 秒开玩（单机）
 
 1. 安装 Node.js 18+ 与 npm（推荐 Node 26，与 CI 一致）。
@@ -78,8 +97,9 @@ npm run preview   # 预览构建产物
 
 ## 下一步
 
+- [Docker 一体化部署](Docker-Deployment) —— 官方镜像、compose、数据卷与生产排障
 - [操作与键位](Controls) —— 移动、挖掘放置、背包、聊天等全部按键
 - [游戏模式](Game-Modes) —— 创造 / 生存 / 旁观三种模式的区别
 - [联机指南](Multiplayer-Guide) —— 局域网开房、加入房间与服务器管理
 
-> 素材来源：project-mc/README.md §快速开始/§局域网联机、project-mc/start.sh、project-mc/start.cmd
+> 素材来源：project-mc/README.md §快速开始/§局域网联机/§Docker 部署、project-mc/start.sh、project-mc/start.cmd、Dockerfile、docker-compose.yml、docs/agent-notes/docker.md；GitHub Release beta-build-50

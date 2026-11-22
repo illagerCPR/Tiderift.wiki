@@ -21,11 +21,11 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 
 | 素材 | 位置 | 主要滋养板块 |
 |---|---|---|
-| README（268 行） | `project-mc/README.md` | 全站骨架：特性总览、快速开始、联机教程、操作键位、项目结构、架构要点、已知限制 |
+| README（225 行） | `project-mc/README.md` | 全站骨架：特性总览、快速开始、联机教程、Docker 部署、操作键位、已知限制 |
 | 局域网联机设计文档（648 行） | `docs/lan-multiplayer-design.md` | 联机指南（§4 运行形态）、网络协议、服务器内部、架构总览 |
-| 各子系统批次踩坑备忘（16 篇约 2600 行） | `docs/agent-notes/`（ui-misc / survival-items / dimensions-portals / rendering-lighting / worldgen-structures / mobs-entities / multiplayer / animation / journal / waymarks / races / blueprints / ruins / phenomena / fluid-sim / world-ledger） | 对应特性页的实现细节 + Known-Pitfalls 踩坑集 |
-| AGENTS.md | `project-mc/AGENTS.md` | 开发工作流、提交与交付约定、版本发布纪律、Pages 部署策略 |
-| 许可证与部署配置 | `LICENSE`、`THIRD-PARTY-NOTICES.md`、`.github/workflows/ci.yml`、`.github/workflows/deploy-pages.yml`、`vite.config.js` | License 页、Web-Deploy 页、Dev-Workflow |
+| 各子系统批次踩坑备忘（17 篇约 2800 行） | `docs/agent-notes/`（ui-misc / survival-items / dimensions-portals / rendering-lighting / worldgen-structures / mobs-entities / multiplayer / animation / journal / waymarks / races / blueprints / ruins / phenomena / fluid-sim / world-ledger / docker） | 对应特性页的实现细节 + Known-Pitfalls 踩坑集 |
+| AGENTS.md | `project-mc/AGENTS.md` | 开发工作流、提交与交付约定、版本发布纪律、Pages 与 Docker 部署策略 |
+| 许可证与部署配置 | `LICENSE`、`THIRD-PARTY-NOTICES.md`、`.github/workflows/ci.yml`、`.github/workflows/deploy-pages.yml`、`.github/workflows/docker.yml`、`Dockerfile`、`docker-compose.yml`、`.dockerignore`、`vite.config.js` | License 页、Web-Deploy 页、Docker 部署页、Dev-Workflow |
 | 确定性测试（83 个） | `project-mc/tests/*.mjs` | 世界生成/结构/群系页面的行为佐证、Testing-Guide |
 | 服务器回归套件（25 个） | `server/test-*.mjs` + `run-all-tests.sh` | Testing-Guide、协议页消息清单 |
 | 世界观定稿与已交付计划（叙事/设计素材） | `docs/worldview.md`（一潮三分总纲，核对至 Build 23）、`docs/archives/aether-storyline.md`（天域篇）、`docs/archives/whale-barrow-design.md`、`docs/archives/new-horizon-plan-b34.md`、`docs/archives/new-horizon-plan-b35-37.md` | Worldview 页、Nether / The-End / Structures / Mobs 叙事段、Journal / Racing / Blueprints / Automation / Phenomena |
@@ -34,7 +34,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 
 ## 3. 页面规划（信息架构）
 
-命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 51 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
+命名规范：文件名用英文连字符（GitHub Wiki 惯例），页面首行给中文标题；链接一律 `[中文显示](Page-Name)`（gollum 与 GitHub Wiki 双端兼容）。共 52 个内容页 + 4 个导航页，`*` 标记本计划落定后即建的占位页。
 
 ### 板块 A · 首页与导航
 | 页面 | 内容要点 | 主要素材 |
@@ -87,7 +87,8 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 ### 板块 D · 联机指南（玩家与服主）
 | 页面 | 内容要点 | 主要素材 |
 |---|---|---|
-| `Multiplayer-Guide` * | thin-host 一句话概念（玩家视角）、开房/加入步骤、防火墙、断线重连 | README §局域网联机 |
+| `Multiplayer-Guide` * | thin-host 一句话概念（玩家视角）、开房/加入步骤、防火墙、断线重连、Docker 开服入口 | README §局域网联机、§Docker 部署 |
+| `Docker-Deployment` | 一体化部署（B50）：GHCR 镜像与标签、单端口路由与同源地址/皮肤推导、`/data` 持久卷、compose、环境变量、验证排障、GHCR 多架构发布流程、TLS 与自定义端口限制 | README §Docker 部署、Dockerfile、docker-compose.yml、docker.yml、docker.md、server/index.mjs、lanStatus.js、PlayerSkin.js |
 | `Chat-Commands` * | T 聊天命令：`/rooms` `/seed` `/room` `/rebuild` `/help` | README 联机节 |
 | `Admin-Panel` * | 管理面板全功能：状态/配置/广播/踢人/世界管理/白名单/多账号/鉴权/日志 | README §管理面板、multiplayer 笔记 |
 | `Server-Hosting` * | 服主运维：启动/停止、config.json 项详解、备份与恢复、性能注意 | server/config.js、Idea-4 笔记 |
@@ -127,7 +128,7 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | **批次 0 · 骨架**（已完成） | 建 `_Sidebar`/`_Footer`/Home 改版/全部占位页（每页含标题 + 一句现状 + TODO 标记）+ `preview.sh` | 39 页可导航骨架 | gollum 中侧边栏全链接可点，无红链 |
 | **批次 1 · 玩家上手** | 板块 B 全部 10 页 | 玩家可照页开玩 | 快速开始命令逐条可执行；键位表与 README 一致 |
 | **批次 2 · 世界与生物** | 板块 C 全部 9 页 | 图鉴类页面成型 | 生物/结构清单与 tests/、笔记交叉核对无出入 |
-| **批次 3 · 联机与服主** | 板块 D 全部 5 页 | 服主可照页开房管服 | 管理面板功能清单与 admin.html/README 一致 |
+| **批次 3 · 联机与服主** | 板块 D 全部 6 页 | 服主可照页开房管服 | 管理面板功能清单与 admin.html/README 一致；Docker 页命令与镜像配置可执行 |
 | **批次 4 · 开发者文档** | 板块 E 全部 12 页（最重） | 协议表、踩坑集、测试指南齐备 | Network-Protocol 消息表与 protocol.js 对账；Known-Pitfalls 覆盖 7 篇笔记全部条目 |
 | **批次 5 · 打磨** | FAQ、Changelog、Credits、全站交叉链接、双端渲染检查 | 全站收口 | 无红链、无 TODO(核对源码) 残留、gollum 与 GitHub Wiki 渲染一致 |
 | **批次 6 · Build 5–7 增量更新**（已完成） | Alpha Build 5/6/7 发布后回查素材：新增界面与多语言页，Changelog 补 3 版，修订 Controls / Inventory-Crafting / Rendering-Pipeline / Save-Formats / Mobs / Commands-Panel / Credits / Redstone / Known-Pitfalls / FAQ / Home 与导航 | 1 新页 + 14 页修订 | Release 说明与源码（src/i18n/、HeldItemMesh.js、Settings.js）对账；版本引用无旧 Build 残留；无红链 |
@@ -138,8 +139,9 @@ Wiki 是项目的**权威文档站**，服务于三类读者：
 | **批次 11 · Build 30–33 增量更新**（已完成，素材截止 `beta-build-33` / commit `a14547a`） | 4 版增量：Changelog 补 4 版；Survival-Mechanics（B30 氧气原版口径 15 秒·溺水 2 血每秒 + 新增「水中行动」节：贴岸上浮助推/陆上台阶不变；B33 床重生点跨维保留）；Blocks / Items / Tools-Farming（B32 空桶舀取流体源修复，B26「流动不可舀」语义不变）；Network-Protocol（MSG 47→**49**：`world_ready`/`world_resumed`；`PROTOCOL_VERSION` v2 版本协商；空气方块显式入账；远端修改写本地账本；重连「先恢复后开放」节；限速三档→**六档** + skinFetch 按 IP；心跳热生效）；Server-Internals（B31 S1–S5 加固 / S2 坏档归档 / S3 原子落盘 / S7 皮肤端点 / S10 删房清理 / S11 / S12 / 套件 13→**17**）；Testing-Guide（38→**52** 纯 node 套件全注册，新套件 14 个逐条断言数实跑核对；跑批 52+17；npm test）；Architecture-Overview（i18n/2·src/core 补全、域门面委托节、server 表更新）；Dev-Workflow（npm test / version-pin / CI 步骤名防漂移 / README 出仓 / tiderift-server）；Save-Formats（原子落盘 / 坏档归档 / 空气入账 / bedSpawn）；Known-Pitfalls（+13 条）/ Multiplayer-Guide / Admin-Panel / Server-Hosting / FAQ / Home | 17 页修订 | Release 说明与源码对账（方块 211 / 物品 140 / en 414 键 / MSG 49 常量实测 / 52 纯 node 套件本地实跑全绿：build30 42、leak-guards 51、version-pin 7、framework-guard 8、room-persist-replay 45、net-message-guard 18、ray-sphere 740、world-mod-index 359、mob-ray-select 2310、cw1-mesh-stability 34、ui-audio-smoke 91、game-behavior 218、net-block-ledger 9、net-reconnect 13；服务端 17 套件以 CI 绿为准）；「氧气每秒扣 1 / 三档限速 / 45 常量 / 38 套件」等旧行为表述零残留；无红链 |
 | **批次 12 · Build 34–37 增量更新**（已完成，素材截止 `beta-build-37` / commit `9dba810`） | 4 版增量 + **New Horizon 四部曲**：**新建 5 页**（Journal 四界游记 / Phenomena 潮候现象 / Racing 御风竞速 / Blueprints 建筑蓝图 / Automation 漏斗与生产链，并新增侧栏「探索与建造」组）；Changelog 补 4 版 + 4 详细节；Structures（旧航路三阶段修复 + 三种机关房：潮闸/烬火回路/构件架 + 速览两条）；Blocks（211→**222**，新增「New Horizon 玩法方块 11 种」节，纹理键 203）；Controls（N/G/B 三键 + 互斥说明）；Redstone（烬火回路房机关）；Inventory-Crafting（`race_post`/`hopper` 两个新配方）；Game-Modes（竞速 assisted 不计最佳）；Network-Protocol（MSG 49→**80**：5 套房间账本 31 条消息 + `container_deny`/`furnace_*`；「房间共享账本」通用模式节；限速六档→**七连接级档 + skinFetch**）；Server-Internals（`flow.js`/`furnace.js`、`flowSweep` 200ms、房间账本对象字段、快照结构与鲁棒性、配置 3 项、24 套件）；Architecture-Overview（src/core 九个新模块、player/render/ui 新件、server 两文件、新增「服务器固定节拍权威」横向约定）；Testing-Guide（52→**61** 纯 node、17→**24** 服务端，九个新套件断言数**实跑核对**）；Dev-Workflow（多里程碑一 Build 节奏 / 发布授权 / docs/archives 归档约定 / agent-notes 14 篇）；Save-Formats（6 个新字段 + 7 行边界表 + 房间账本落盘形状）；Known-Pitfalls（+22 条跨 4/5/6/7/8 节）；Interface-Language（en 414→**633** 键）；Admin-Panel / Server-Hosting（重置遗迹、`flowEnabled`/`flowIntervalMs`/`rateLimits.ruin`）；Multiplayer-Guide / Multiplayer-Limitations / FAQ / Home / _Sidebar / _Plan | 5 新页 + 20 页修订 | Release 说明与源码对账（方块 **222** / 物品 **140** / en **633** 键 / names 301×11 / MSG **80** 常量实测 / PROTOCOL_VERSION 仍为 2 / 纯 node **61** + 服务端 **24** 套件；九个新套件本地实跑全绿：journal 129、waymarks 53、race 97、blueprint 58、ruin 206、ruin-reward 204、hopper 61、furnace 112、phenomena 95；服务端 7 个新账本套件以 CI 绿为准）；「49 常量 / 六档限速 / 52 套件 / 17 套件 / 211 方块 / 414 键」等旧表述零残留；无红链 |
 | **批次 13 · Build 38–49 增量更新 + 开源协议与 Pages 部署**（已完成，素材截止 `beta-build-49` / commit `0cb6267`） | 12 版增量：**新建 5 页**（Animation 动作与动画 / Explosives 爆炸与 TNT / HUD 屏幕信息与读数 / Web-Deploy 在线试玩与部署 / License 开源协议与素材声明）；Changelog 补 12 版 + 12 详细节；Home（版本 49、223 方块、F3/Tab/动作/TNT/存档迁移/在线试玩亮点、导航表）；Blocks（**222→223**：草径 ID 222、TNT 点燃态 223，纹理键 **208**，`passable`/`blastResist` 新字段，修正空气入册口径）；Rendering-Pipeline（贪心合并 B39/B40 + 整帧渲染统计 B49 + 皮肤六面纠偏 B41）；Save-Formats（`normalizeSaveData` 单点、`.tidersave` gzip 信封、32MB 上限、六类净化）；Network-Protocol（MSG 80→**84**：`TEAM_*`/`TEAMS`，`CHAT.ch/to`、`player_state.rtt`/`sprint`、`/api/stats`）；Server-Internals（`stats.js` 环形采样、队伍会话内存、25 套件）；Testing-Guide（61→**83** 纯 node、24→**25** 服务端，22 个新套件断言数实跑核对）；Controls（Tab/F3/P、自动跳跃设置）；Commands-Panel（Build 42 三段式布局、灵魂出窍卡）；Game-Modes（飞行前倾、灵魂出窍、自动跳跃）；Survival-Mechanics（开门 passable、小台阶 0.6、双格床）；Inventory-Crafting（创造栏 271 项、盔甲槽空槽纹样）；Interface-Language（en 633→**678** 键）；Multiplayer-Guide / Chat-Commands（/msg /t /team）；Admin-Panel（速率折线 + `/api/stats`）；Multiplayer-Limitations；Mobs / Entity-AI（骨架与转向）；Villages-Villagers（草径路面、双格床）；Redstone（TNT 只点燃）；Audio-Engine（爆炸音）；Architecture-Overview（新模块地图）；Dev-Workflow（Pages 触发、AGPL、Node 26、多里程碑节奏）；Known-Pitfalls（+33 条跨 2/4/5/6/8 节）；FAQ / Credits / Quick-Start / _Sidebar / _Plan | 5 新页 + 29 页修订 | Release 说明与源码对账（方块 **223**（注册表 224 含空气）/ 物品 **140** / en **678** 键 / names 302×11 / MSG **84** 常量实测 / `PROTOCOL_VERSION` 仍为 2 / 纯 node **83** + 服务端 **25** 套件 / 创造栏 **271** 项·技术方块过滤 **89** / 纹理键 **208**）；22 个新套件本地实跑全绿：build39 11、build40 6、build41-skin-uv 5、legacy-skin 11、fp-arm-uv 9、skin-candidates 13、soul-camera 22、build42 80、build43 621、build44-anim 46+35+50、build45 18+30、build46 52+47、build47 39+25+23、build48 78+81、build49 101；服务端 `test-stage12` 以 CI 绿为准；「222 方块 / 61 套件 / 24 套件 / 633 键 / 80 常量 / 270 项」等旧表述零残留；无红链 |
+| **批次 14 · Build 50 与额外内容规划**（已完成，素材截止 `beta-build-50` / commit `c735242`） | 1 版增量 + 规划对账：**新建 Docker-Deployment**（GHCR 镜像与标签、单端口同源路由、同源地址/皮肤推导、`/data` 卷、compose、环境变量、GHCR 多架构发布、TLS/端口限制、排障）；Changelog（B50 详细节 + Build 51–56 规划说明）；Home（版本 50、Docker 亮点与导航）；Quick-Start（Docker 快速入口与源码路线分流）；Multiplayer-Guide（容器开服、同源默认主机、皮肤候选链）；Server-Hosting（镜像启停、`TIDERIFT_DATA_DIR`、备份恢复路径）；Save-Formats（数据目录覆盖路径）；Web-Deploy（Pages 与 Docker 两种形态、Pages 同源皮肤尝试）；Architecture-Overview（部署形态与 Dockerfile）；Server-Internals（静态路由、缓存、目录穿越、数据目录）；Testing-Guide（`build23` 126 / `skin-candidates` 17、镜像冒烟）；Dev-Workflow（Docker 工作流、README 225 行、17 篇备忘、规划稿纪律）；Known-Pitfalls（+9 条 Docker/静态托管/镜像构建，§10）；FAQ / Multiplayer-Limitations / _Sidebar / _Plan | 1 新页 + 16 页修订 | Release 与源码对账（`BUILD=50` / 方块注册 **224**（非空气 **223**）/ 物品 **140** / en **678** 键 / MSG **84** / `PROTOCOL_VERSION=2` / 测试仍 **83 + 25** 套；`build41-skin-candidates` 17、`build23-menu-lan` 126 断言本地实跑 PASS；Docker Image 工作流在 `8d1a990`、`8a8f408` 与 Release 均成功）；明确区分已交付的 B50 与尚未实施、不升版本的 B51–56 规划；无红链 |
 
-预估总工作量：6-7 个编撰日；批次 4 占一半，可再按 E 板块页拆成 4a（架构/协议/服务器）与 4b（引擎细节/测试/工作流）两批。批次 12 起进入「跟着 Build 走」的常态增量节奏，单批 4–12 个版本。
+预估总工作量：6-7 个编撰日；批次 4 占一半，可再按 E 板块页拆成 4a（架构/协议/服务器）与 4b（引擎细节/测试/工作流）两批。批次 12 起进入「跟着 Build 走」的常态增量节奏，单批 1–12 个版本，规划稿单独成批且注明未实施。
 
 ## 5. 写作规范
 
