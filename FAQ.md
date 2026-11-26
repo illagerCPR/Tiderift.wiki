@@ -191,7 +191,4 @@ Build 47 给飞行前倾加了阻尼：起飞与松手都有过渡（单帧最�
 **Q：怎么才能看到自己的皮肤袖子？**
 第一人称手臂在 Build 46 起支持第二层皮肤（袖子）。**默认皮肤的第二层是全透明的**，所以默认外观没有袖子——这是原版语义，不是 bug；换成带 overlay 像素的皮肤就能看到。
 
-**Q：工业 / 魔法内容可以选吗？**
-暂时不能。Build 50 之后的规划稿（`docs/extra-content-master-plan.md`）提出在世界创建前分别选择工业/魔法、默认双关、建议按 Build 51–56 推进，但**尚未修改任何游戏实现、未升版本**。当前可玩内容仍以 Build 50 为准；开工取舍确认后会先出现在版本历史里，而不是提前写进玩法页。
-
 > 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Web-Deploy / Docker-Deployment / License / Changelog）与项目规划稿 `docs/extra-content-master-plan.md`（仅规划，未实施）提炼。

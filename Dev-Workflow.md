@@ -66,7 +66,7 @@
 - **修复轮次可以留在同一 Build**：同一批里若出现回归（如 B48 轮 1 的村庄床与门、B40 的贴图拉伸修复），修复提交保留在**下一个** Build 里一起发——B40 就是"B39 的贪心合并回归 + AGPL/Pages 工程侧"同一 Release 上线；不要为了赶修复提前单独升版本。
 - **已交付的计划/审计稿归档**：用 `git mv` 移入 `docs/archives/`（只读留档，不再续写），归档后同步改完仓库内所有引用路径（含 `src/` 注释里的文档引用）。活文档不进归档：`README.md`、`AGENTS.md`、`docs/TODO.md`、`docs/bug.md`、`docs/development.md`、`docs/worldview.md`、`docs/lan-multiplayer-design.md`、`docs/agent-notes/` 与在办计划。
 - **发布授权（2026-10-23 起）**：只要本轮计划文件已明确写出该 Release（如 `docs/archives/new-horizon-plan-b34.md` 写明发布 `beta-build-34`），CI 全绿后即直接 `git tag -s` + push tag + `gh release create`，**无需再逐次向用户确认**；计划未提及发布时才先问。
-- **规划稿不等于已交付**：新增总纲/路线图（如 Build 50 之后的 `docs/extra-content-master-plan.md`）可以独立提交，但要明确标注“只规划、不实施、不升版本”；在功能真正进入代码并发布前，不得把计划中的模块写成现有能力，也不得为规划稿递增 `BUILD`。
+- **规划稿不等于已交付**：新增总纲/路线图（如 `docs/archives/extra-content-master-plan.md`，B51–56 已按期交付并归档）可以独立提交，但要明确标注“只规划、不实施、不升版本”；在功能真正进入代码并发布前，不得把计划中的模块写成现有能力，也不得为规划稿递增 `BUILD`。
 
 ## 版本发布 checklist
 
