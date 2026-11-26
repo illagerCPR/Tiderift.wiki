@@ -56,15 +56,15 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 | `src/main.js` | 入口：创建单个 `Game` 实例 + `MenuScreen` + `NetworkManager`，`window.game` 全局暴露 |
 | `src/version.js` | 版本常量（`BUILD` / `VERSION_LABEL`，主界面与 HUD 左下角引用） |
 | `src/i18n/` | 本地化核心（`t` / `setLocale` / `onLocaleChange`）、10 语言包 `locales/`（简中为零字典原文）、方块/物品/怪物名称 11 语字典 `names.js`（Alpha Build 5 起） |
-| `src/player/` | `Game`（中枢与主循环，每帧驱动物理/怪物/红石/方块/UI，约 3000 行）、`Player`、`Controls`、`Physics`（含水中上岸助推）、`Inventory`、`Raycast`（含共享球体射线 `raySphereHit`）、`constants.js`（移动常量集中）、`PhenomenaView`（潮候表现与观测，Build 37）、`SoulView`（灵魂出窍的相机位姿，B41）、`TntSystem`（点燃态/引信/爆炸结算，B48）；**域门面**（Build 32 轮 8 起）：`Summoning`（召唤）、`GlideWind`（滑翔/风）、`Endgame`（终局）、`Projectiles`（弹射物）、`Beacon`（信标）、`PortalSystem`（传送门）、`Placement`（放置/容器/漏斗与熔炉 tick）、`AetherFinale`（天域终局/复潮）、`InteractionController`（点击消费协议） |
+| `src/player/` | `Game`（中枢与主循环，每帧驱动物理/怪物/红石/方块/UI，约 3000 行）、`Player`、`Controls`、`Physics`（含水中上岸助推）、`Inventory`、`Raycast`（含共享球体射线 `raySphereHit`）、`constants.js`（移动常量集中）、`PhenomenaView`（潮候表现与观测，Build 37）、`SoulView`（灵魂出窍的相机位姿，B41）、`TntSystem`（点燃态/引信/爆炸结算，B48）、`IndustrySystem`（潮工单机 tick 与交互，B51）、`MagicSystem`（施法 / 弹道 / 缓降 / 回响 HUD，B51）；**域门面**（Build 32 轮 8 起）：`Summoning`（召唤）、`GlideWind`（滑翔/风）、`Endgame`（终局）、`Projectiles`（弹射物）、`Beacon`（信标）、`PortalSystem`（传送门）、`Placement`（放置/容器/漏斗与熔炉 tick）、`AetherFinale`（天域终局/复潮）、`InteractionController`（点击消费协议） |
 | `src/world/` | 地形生成（SimplexNoise、`TerrainGenerator`）、生物群系；`structures/` 下 `tide_sluice` / `ember_circuit` / `frame_rack` 三种机关房（Build 35） |
 | `src/blocks/` `src/items/` | 方块/物品定义 + SVG 程序化纹理（模块顶层执行注册，属副作用导入，见下文 Worker 一节） |
-| `src/core/` | `World`、`Chunk`、`RedstoneSystem`、`Crafting`、`SaveSystem`、`LightEngine`、`Settings`、`BlockRegistry`/`ItemRegistry`、`FluidSim`（流体模拟）、`AirSupply`（氧气/溺水纯函数，Build 30）、`ModifiedBlocks`（账本与分桶索引）、`Portals`、`ItemCategories`；**New Horizon 新增的纯数据/纯函数模块**：`Journal`（游记，B34）、`Waymarks`（航路，B34）、`RaceTracks`/`RaceRun`（赛道与计时，B34）、`Blueprints`（蓝图与 RLE，B35）、`Ruins`（机关推导与判定，B35）、`HopperFlow`（搬运纯算法，B36）、`FurnaceTick`/`Smelting`（烧炼权威 tick，B36）、`Phenomena`（现象时间推导，B37）；**手感与表现批次新增**：`DebugInfo`（F3 调试屏纯逻辑：朝向/区块/时钟/行组装，B49）、`Explosion`（爆炸衰减与免疫纯数学，B48）、`SaveTransfer`（`.tidersave` gzip 信封与净化，B43） |
+| `src/core/` | `World`、`Chunk`、`RedstoneSystem`、`Crafting`、`SaveSystem`、`LightEngine`、`Settings`、`BlockRegistry`/`ItemRegistry`、`FluidSim`（流体模拟）、`AirSupply`（氧气/溺水纯函数，Build 30）、`ModifiedBlocks`（账本与分桶索引）、`Portals`、`ItemCategories`；**New Horizon 新增的纯数据/纯函数模块**：`Journal`（游记，B34）、`Waymarks`（航路，B34）、`RaceTracks`/`RaceRun`（赛道与计时，B34）、`Blueprints`（蓝图与 RLE，B35）、`Ruins`（机关推导与判定，B35）、`HopperFlow`（搬运纯算法，B36）、`FurnaceTick`/`Smelting`（烧炼权威 tick，B36）、`Phenomena`（现象时间推导，B37）；**额外内容批次（B51–B56）**：`ExtraContent`（清单规范化 / 归属元数据 / 门控判定，`src/content/` 另有 `industry/defs.js` 与 `magic/defs.js` 两张单点真值表）、`Industry`（拓扑分量 / 供需效率 / 锅炉与机器推进，纯算法）、`Magic`（回响钳制 / 施法五关 / 落点裁剪 / 生命周期表）；**手感与表现批次新增**：`DebugInfo`（F3 调试屏纯逻辑：朝向/区块/时钟/行组装，B49）、`Explosion`（爆炸衰减与免疫纯数学，B48）、`SaveTransfer`（`.tidersave` gzip 信封与净化，B43） |
 | `src/render/` | `Renderer`、`ChunkMesh`、`Sky`、`SVGTextures`、粒子/后处理/手持物/主菜单全景/远端快捷栏、`BlockIcon`（方块图标统一入口）；`GhostPreview`（蓝图幽灵预览，B35）、`fpHandPose`（第一人称手部姿态纯数学，B44）；Build 39 起 `ChunkMesh` 含实体方块贪心合并（`aUvTile` 图集平铺），Build 49 起 `Renderer` 提供 `resetStats()` / `stats` 整帧渲染统计 |
 | `src/entity/` | `Mob`、`MobManager`、`RemotePlayer`（远端玩家）、`WitherAI`/`DragonAI`（Boss AI）、`PlayerSkin`（双层皮肤与六面 UV）；**`src/entity/anim/`（B44–B47）**：`HumanoidAnimator`（玩家动作器）、`MobRig`/`MobAnimator`（怪物骨架与六种体型模板）、`YawTurn`（转身限速）、`DeathPose`（类原版侧倒） |
 | `src/audio/` | `AudioEngine`（WebAudio 程序化合成音效/BGM/怪物语音，模块级单例，零音频资产） |
 | `src/workers/` | `TerrainWorker`(+`TerrainWorkerClient`)、`MeshWorker`(+`MeshWorkerClient`)——地形生成与网格构建下沉 Worker 线程 |
-| `src/ui/` | `MenuScreen`、`HUD`、`Hotbar`、`InventoryScreen`、`ChatBox`、`VideoSettings`、`CommandPanel`、`ChestScreen` 等；New Horizon 新增 `JournalScreen`、`WaymarkScreen`、`RaceScreen`/`RaceHud`、`BlueprintScreen`、`FurnaceScreen`（B34–B36）；**B38–B49 新增**：`PlayerListScreen`（Tab 玩家列表，B38）、`DebugScreen`（F3 调试屏，B49）、`slotBackdrop`（槽位底纹单一入口，B45） |
+| `src/ui/` | `MenuScreen`、`HUD`、`Hotbar`、`InventoryScreen`、`ChatBox`、`VideoSettings`、`CommandPanel`、`ChestScreen` 等；New Horizon 新增 `JournalScreen`、`WaymarkScreen`、`RaceScreen`/`RaceHud`、`BlueprintScreen`、`FurnaceScreen`（B34–B36）；**B38–B49 新增**：`PlayerListScreen`（Tab 玩家列表，B38）、`DebugScreen`（F3 调试屏，B49）、`slotBackdrop`（槽位底纹单一入口，B45）；**B51–B56 新增**：`ExtraContentScreen`（世界创建前的模块选择，B51）、`MachineScreen`（潮工机器界面：槽位/配方/供需/进度/停转原因，B52） |
 | `src/net/` | `NetworkManager`（联机客户端网络层，含各房间账本的 pending 缓存与 `onWorldStarted` 冲掉时序）、`playerColor`（玩家配色） |
 
 ## 服务器模块地图（`server/`）
@@ -75,13 +75,14 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 | `server/room.js` | 房间：玩家集合、方块/容器/熔炉账本、掉落物账本、消息路由、世界恢复、踢人/清掉落物、玩家档案校验、房间共享账本（游记/航路/赛道/蓝图/遗迹） |
 | `server/store.js` | 世界落盘 + 快照备份（`server/world/<房间名>.json`）、玩家档案读写、坏档归档 `corrupt/`（详见 [Save-Formats](Save-Formats)） |
 | `server/flow.js` / `server/furnace.js` | Build 36：漏斗搬运与熔炉烧炼的服务端薄壳（id 镜像表 + 共享纯函数再导出，见 [Server-Internals](Server-Internals)） |
+| `server/industry.js` / `server/magic.js` | Build 51：潮工与魔法的服务端薄壳——方块/法术 id 镜像表、归属查表、施法形状与频率硬约束、冷却记账、PvP 封顶，算法与客户端共用同一份纯函数 |
 | `server/config.js` | 服务器配置（默认值 + 读写 `server/config.json`，面板改配置即生效并持久化） |
 | `server/stats.js` | Build 38：每房间消息/字节速率（每秒一点、60 点环形、空房回收，仅内存） |
 | `server/ratelimit.js` | 令牌桶限速（七连接级档 + 皮肤代理按 IP 限频，热生效） |
-| `server/protocol.js` | 消息类型常量（**84** 个）与 `PROTOCOL_VERSION = 2`（浏览器与服务器共用，见 [Network-Protocol](Network-Protocol)） |
+| `server/protocol.js` | 消息类型常量（**91** 个）与 `PROTOCOL_VERSION = 2`（浏览器与服务器共用，见 [Network-Protocol](Network-Protocol)） |
 | `server/admin.html` | 服务器管理面板页面（房间/玩家/配置/世界/白名单/账号管理/重置遗迹） |
 | `server/client-sim.mjs` | 双端验证模拟客户端 |
-| `server/test-*.mjs` + `run-all-tests.sh` | **25** 个服务端回归套件与 CI 同款一键跑批入口（另有 `tests/` **83** 个纯 node 套件，见 [Testing-Guide](Testing-Guide)） |
+| `server/test-*.mjs` + `run-all-tests.sh` | **30** 个服务端回归套件与 CI 同款一键跑批入口（另有 `tests/` **104** 个纯 node 套件，见 [Testing-Guide](Testing-Guide)） |
 
 ## 关键横向约定
 
@@ -118,6 +119,18 @@ Build 36 引入本项目**第一次由服务器持续模拟物品流**，与既�
 
 > 这条边界是 B36 的核心：**"谁在模拟"必须在协议层可知**——客户端不能因为本地也有一份算法就自行推进，否则两条路径会互相覆盖。
 
+### 5. 额外内容的归属闸门（Build 51 起）
+
+「工业 / 魔法」两个可选模块横跨方块、物品、配方、结构生成、物理 tick 与网络六个面，它们的**唯一开关是世界清单**（`World.extraContent`，冻结对象），而不是任何模块级「当前世界配置」：
+
+| 约定 | 内容 |
+|---|---|
+| 注册永远全量 | 方块/物品/配方/结构定义在任何世界里都注册，数字 ID 一律尾部追加；开关只决定「生成 / 获取 / 放置 / 交互 / 模拟 / 网络」是否启用。**绝不按开关条件注册**（否则 ID 会漂移、旧存档全错位） |
+| 清单显式传递 | `World` 构造时把同一份清单写进生成器（结构闸口与 Worker 同源）；换维重建与存档读出都必须**显式透传**，漏传会悄悄变成双关 |
+| 五道闸 | 注册 / 获取（创造栏、配方查询、合成与烧炼）/ 放置与交互 / 生成（`StructureManager.typeActive`）/ 模拟与网络（tick 早退、服务器拒绝写入并回滚） |
+| fail-closed | 归属写错内容 ID 的定义**永不启用**（不会被意外放行）；清单缺失 = 双关、未知 schema = 拒绝，不静默降级 |
+| 单点真值表 | 工业数值只在 `content/industry/defs.js`、法术数值只在 `content/magic/defs.js`；界面、算法与服务器都从这两张表读，**不要写第二份数字** |
+
 ## 部署形态（Build 50）
 
 同一份服务器代码有两种入口，但**默认路径与测试基线不变**：
@@ -142,4 +155,4 @@ Build 36 引入本项目**第一次由服务器持续模拟物品流**，与既�
 | 体素光照 / 渲染 | [Lighting-Engine](Lighting-Engine) / [Rendering-Pipeline](Rendering-Pipeline) |
 | 开发与测试流程 | [Dev-Workflow](Dev-Workflow) / [Testing-Guide](Testing-Guide) |
 
-> 素材来源：README §项目结构、§架构要点、§局域网联机、§Docker 部署；lan-multiplayer-design.md §2.1-2.2、§3；agent-notes/ui-misc.md（CubeWorld 改造节、新建型 UI 惯例）；agent-notes/worldgen-structures.md（T5 批次备忘）；agent-notes/journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md、multiplayer.md（B36 F-1/F-2 权威面）、docker.md（B50）；Dockerfile、docker-compose.yml、server/index.mjs、src/net/lanStatus.js、src/entity/PlayerSkin.js；docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md、lan-stage12-plan-b38.md、render-greedy-plan-b39.md、render-greedy-fix-b40.md、soul-skin-plan-b41.md、save-transfer-plan-b43.md、plan-b48.md；src/ 与 server/ 源码实测（Game.js 约 3000 行、MSG **84**、套件 **83+25**）
+> 素材来源：README §项目结构、§架构要点、§局域网联机、§Docker 部署；lan-multiplayer-design.md §2.1-2.2、§3；agent-notes/ui-misc.md（CubeWorld 改造节、新建型 UI 惯例）；agent-notes/worldgen-structures.md（T5 批次备忘）；agent-notes/journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md、multiplayer.md（B36 F-1/F-2 权威面）、docker.md（B50）；Dockerfile、docker-compose.yml、server/index.mjs、src/net/lanStatus.js、src/entity/PlayerSkin.js；docs/archives/extra-content-master-plan.md、docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md、lan-stage12-plan-b38.md、render-greedy-plan-b39.md、render-greedy-fix-b40.md、soul-skin-plan-b41.md、save-transfer-plan-b43.md、plan-b48.md；src/ 与 server/ 源码实测（Game.js 约 3000 行、MSG **91**、套件 **104+30**）；docs/agent-notes/extra-content.md（B51–B56 归属五道闸与两条主线的分层）

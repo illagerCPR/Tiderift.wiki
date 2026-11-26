@@ -29,6 +29,7 @@ docker run -d --name tiderift \
 2. 在项目根目录执行 `npm install` 安装依赖。
 3. 启动开发服务器：Linux/macOS 运行 `./start.sh start`，Windows（PowerShell）运行 `.\start.cmd start`。
 4. 浏览器打开 `http://127.0.0.1:5173`，即可开始单机游戏。
+5. 想玩 Build 51–56 的**额外内容**？在「创建新世界」前先点「额外内容: … 选择…」，分别勾选**工业**与**魔法**（默认全关）——**创建后不可更改**，旧存档永远保持原始体验。见[工业：潮工](Industry)、[魔法：四潮回响](Magic)。
 
 ## 环境要求
 

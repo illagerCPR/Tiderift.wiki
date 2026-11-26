@@ -11,7 +11,7 @@
 | 服务器依赖 | `npm install --prefix server ws`；`./start.sh server` 缺依赖时会自动在 `server/` 下 npm install |
 | 技术栈 | Vite 5 + Three.js 0.160，纯 vanilla JS（ESM 原生导入）；无 TypeScript、无 lint、无 typecheck、无测试框架（server 包名 `tiderift-server`） |
 | 平台 | 双平台对标：Windows（PowerShell 5.1，`start.cmd`）与 Linux/macOS（bash，`start.sh`） |
-| 文档分工 | README 只留用户向内容（Build 31 批次四出仓；Build 40 `348d79a` 再精简到 146 行，后续补回至 Build 50 的 **225 行**，新增 Docker 部署节）；开发者四节（含开发命令与回归明细）在 `docs/development.md` |
+| 文档分工 | README 只留用户向内容（Build 31 批次四出仓；Build 40 `348d79a` 再精简到 146 行，后续补回至 Build 56 的 **354 行**，新增 Docker 部署节）；开发者四节（含开发命令与回归明细）在 `docs/development.md` |
 | 许可证 | **AGPL-3.0**（`package.json` 的 `license` 字段 + 根目录 `LICENSE`）；第三方组件声明在 `THIRD-PARTY-NOTICES.md`。见[开源协议](License) |
 
 ## 开发命令
@@ -91,6 +91,7 @@ gh release create beta-build-<X> --repo illagerCPR/Tiderift \
 
 ## 批次备忘制度
 
+- 额外内容（工业 / 魔法）的任何改动前**必读** `docs/agent-notes/extra-content.md`：注册永远全量、清单显式传递、五道归属闸口、单点真值表（`content/industry/defs.js` / `content/magic/defs.js`）四条纪律违反即回退。
 - 改动某子系统前**必须先读** `docs/agent-notes/` 对应主题文件（索引表见 `AGENTS.md`「批次备忘索引」）：`worldgen-structures.md`（地形/结构/群系/loot）、`dimensions-portals.md`（维度/传送门/下界/末地）、`survival-items.md`（生存/工具/合成）、`mobs-entities.md`（怪物/AI/建模）、`rendering-lighting.md`（渲染/光照/材质）、`multiplayer.md`（联机协议/管理面板/漏斗与熔炉）、`ui-misc.md`（菜单/UI/音频/存档迁移/槽位底纹/调试屏）、`animation.md`（动作/骨架/转身/死亡/手臂分层）、New Horizon 的 `journal.md`（游记）、`waymarks.md`（旧航路）、`races.md`（赛道）、`blueprints.md`（蓝图）、`ruins.md`（机关房）、`phenomena.md`（潮候）、`docker.md`（Build 50 镜像、同源静态托管、`TIDERIFT_DATA_DIR` 与多架构构建），以及 `fluid-sim.md`（流体）与 `world-ledger.md`（账本索引）；共 **17 篇**；
 - 新批次的踩坑备忘**追加到对应主题文件**，并同步更新 `AGENTS.md` 索引表；**禁止**直接追加到 `AGENTS.md`（全局级陷阱除外）；
 - **`AGENTS.md` 预算 65536 字节**：会话注入超限会被**静默截断**——因此备忘原文一律搬移到 `docs/agent-notes/` 控制体积，`AGENTS.md` 只保留每轮会话必需内容与索引表；

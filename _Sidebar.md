@@ -35,6 +35,10 @@
 - [建筑蓝图](Blueprints)
 - [自动化生产](Automation)
 
+### 额外内容（魔幻现实）
+- [工业：潮工](Industry)
+- [魔法：四潮回响](Magic)
+
 ### 联机指南
 - [局域网联机](Multiplayer-Guide)
 - [Docker 一体化部署](Docker-Deployment)

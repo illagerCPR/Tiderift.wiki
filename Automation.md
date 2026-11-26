@@ -1,5 +1,7 @@
 # 自动化：漏斗与生产链
 
+> **Build 51 起，自动化分两条线**：本页讲的是**基础搬运**（漏斗与熔炉，任何世界都可用）；开启「工业」模块的世界还多出一整套**潮工生产网络**（潮压锅炉 / 传动轴 / 切割机 / 离合闸 / 压力表 / 分拣漏斗 / 收割机），见[工业：潮工](Industry)。两套共用同一份 200ms 权威节拍与「服务器在算、客户端只显示」的边界。
+
 Build 36 把「基地自动化」的地基打完了：物品第一次能在**服务器权威节拍**下自己流动，熔炉内容第一次进联机账本。你可以在基地里搭一条最简生产链——**箱子 → 漏斗 → 熔炉 → 漏斗 → 仓库**——然后走开去挖矿。
 
 ## 漏斗
@@ -73,7 +75,8 @@ Build 36 把「基地自动化」的地基打完了：物品第一次能在**服
 - [方块图鉴](Blocks) —— 漏斗与熔炉的方块条目
 - [背包与合成](Inventory-Crafting) —— 漏斗配方与箱子
 - [服务器管理面板](Admin-Panel) —— `flowEnabled` / `flowIntervalMs`
-- [网络协议](Network-Protocol) —— `container_set` / `container_deny` / `furnace_*`
+- [工业：潮工](Industry) —— 潮工生产网络（需开启工业模块）
+- [网络协议](Network-Protocol) —— `container_set` / `container_deny` / `furnace_*` / `hopper_filter` / `harvest_output`
 - [服务器内部](Server-Internals) —— 搬运 tick 与账本
 
 > 素材来源：project-mc/docs/agent-notes/multiplayer.md（B36 F-1 / F-2 两节）、docs/archives/new-horizon-plan-b35-37.md §六、src/core/HopperFlow.js、src/core/FurnaceTick.js、server/flow.js、server/furnace.js、server/config.js、src/core/Crafting.js（`hopper` 配方）、tests/hopper-unit.mjs（57）、tests/furnace-unit.mjs（112）、server/test-flow.mjs（16）、server/test-furnace.mjs（18）、GitHub Release beta-build-36

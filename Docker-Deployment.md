@@ -157,6 +157,7 @@ Dockerfile 采用 **builder / deps / runtime 三阶段**：前两阶段固定 `$
 |---|---|
 | **不内置 TLS，尚未实现 `wss://` 推导** | `lanWsUrl()` 当前硬编码 `ws://`；在 HTTPS 反向代理后不能只改证书就宣称联机可用，需另行改造 WebSocket URL 与部署配置 |
 | 自动地址不含自定义端口 | 当前推荐保留 3001 端口映射，见上文 |
+| 镜像的服务器文件清单是回归守着的 | runtime 必须完整拷贝 `server/` 与它 import 的 `src/` 纯逻辑闭包（B51 起新增 `server/industry.js` / `server/magic.js`）——漏拷会在容器里报 `ERR_MODULE_NOT_FOUND`，`tests/docker-image-files.mjs`（18 断言）专门守这条 |
 | 镜像不包含测试、文档或运行时数据 | `docker run ... npm test` 不是镜像内支持的验证方式；用 CI 或源码仓做全量回归 |
 | 一体化不等于强权威游戏服务器 | 仍是 thin-host：各端同种子本地模拟，服务器负责账本、房间、时间与部分定点权威模拟；没有增加反作弊能力 |
 | 管理面板默认无鉴权 | 暴露到非信任网络前必须配置管理账号/口令，限制来源，并先解决 TLS 与 WebSocket 部署问题 |

@@ -1,6 +1,6 @@
 # 方块图鉴
 
-Tiderift 共注册 **223 种方块**（`BlockRegistry.all()` 运行时返回 224 项，其中 1 项是显式注册的空气 `air`（ID 0），故非空气方块为 **223** 种）。其中一大批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）、箱子 4 / 熔炉 8（4 朝向 × 点燃态）/ 凋零头颅 4 / 红石灯 2（未充能·充能）（Build 28）、**漏斗 4**（四朝向，Build 36）；另有 13 种为 Alpha Build 14–19 世界观篇章新增（见「叙事方块」），11 种为 Build 34–37 的 New Horizon 玩法新增（见「New Horizon 玩法方块」），2 种为 Build 46–48 补齐（草径 `grass_path` ID 222、TNT 点燃态 `tnt_primed` ID 223）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实测 **208** 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
+Tiderift 共注册 **239 种方块**（`BlockRegistry.all()` 运行时返回 240 项，其中 1 项是显式注册的空气 `air`（ID 0），故非空气方块为 **239** 种）。其中一大批是**状态家族**——每个状态各计 1 种：`wheat_crop_0..7` 八个生长阶段、流体流动等级 `water_flow_1..7` / `lava_flow_1..3`（Build 26）、门 32 / 活板门 8 / 床 8 的朝向与开合状态（Build 27）、箱子 4 / 熔炉 8（4 朝向 × 点燃态）/ 凋零头颅 4 / 红石灯 2（未充能·充能）（Build 28）、**漏斗 4**（四朝向，Build 36）；另有 13 种为 Alpha Build 14–19 世界观篇章新增（见「叙事方块」），11 种为 Build 34–37 的 New Horizon 玩法新增（见「New Horizon 玩法方块」），2 种为 Build 46–48 补齐（草径 `grass_path` ID 222、TNT 点燃态 `tnt_primed` ID 223），**16 种为 Build 51–56 的「魔幻现实」额外内容**（潮工机器 10 种含 8 个朝向变体、魔法仪台 1 种、联动压印机 1 种，见「潮工与回响方块」）。README 中"60+ 方块材质"为**材质纹理口径**（方块纹理键实测 **237** 个，多面方块按 top/side/bottom 拆分），与方块种数不是同一统计——两者冲突时以源码注册数为准。
 
 全部方块由程序化 16×16 SVG 像素画生成（`src/blocks/BlockDefs.js` 内联，无外部图片）。挖掘速度、掉落门控与合成用途详见 [Survival-Mechanics](Survival-Mechanics)、[Tools-Farming](Tools-Farming)、[Inventory-Crafting](Inventory-Crafting)；红石系方块的信号规则见 [Redstone](Redstone)。
 
@@ -183,6 +183,27 @@ New Horizon 四部曲新增的玩法载体方块，全部**追加在 `BlockDefs.
 
 草径的图标键必须显式声明为顶面（`icon: 'grass_path_top'`）——默认取侧面就等于一块泥土，这与 Build 28 耕地的陷阱同源。它不是满格立方，所以走单面平铺图标而非等轴三面。
 
+## 潮工与回响方块（16 种，Beta Build 51–56）
+
+「魔幻现实」两个额外内容模块的方块，全部**追加在 `BlockDefs.js` 末尾**（224–239），既有方块 ID 零漂移。它们只在对应模块开启的世界里才**能获取、能放置、会 tick**；注册本身永远全量。
+
+| 方块 | name / ID | 归属 | 说明 |
+|---|---|---|---|
+| 潮压锅炉 | `tide_boiler` / **224** | 工业 | 燃料 + 桶装水 → 潮压（供给 4/台） |
+| 传动轴 | `drive_shaft` / **225** | 工业 | 六邻接组成机械网络 |
+| 碎石机 | `crusher` / **226** | 工业 | 圆石→砾石→沙（需求 2） |
+| 回响仪台 | `resonance_table` / **227** | 魔法 | 右键消耗 1 级经验调谐 25 点回响 |
+| 潮压切割机 | `tide_cutter` / **228** | 工业 | 原木→6 板、骨→骨粉、石→石砖（需求 3） |
+| 离合闸 | `drive_clutch` / **229** | 工业 | 网络闸门；**红石信号优先**，断开 = 锯断轴 |
+| 分拣漏斗 | `filter_hopper` / **230–233** | 工业 | 四朝向；最后一格是过滤槽（仍是 27 格容器） |
+| 收割机 | `harvester` / **234–237** | 工业 | 四朝向（`facingAway`）：刀口朝前、产物进背面容器 |
+| 潮压表 | `pressure_gauge` / **238** | 工业 | 只读仪表：供需/效率/节点数/断路位置 |
+| 刻纹压印机 | `rune_press` / **239** | 联动 | 基础焦点 + 残片 → 进阶焦点（5 秒/支） |
+
+**朝向与状态家族**：分拣漏斗与收割机各占 4 个 ID（四朝向），与门/漏斗同源走状态家族注册；机器本身**不按状态再拆 id**（点燃态、离合闸通断都是运行期状态，不进 id 表）。功能方块分别带 `industryKind` / `magicKind` 元数据供算法与界面共用。
+
+> 新方块的**纹理键新增 29 个**（208 → 237），每个方块至少带 top/side/bottom 三面；新增方块全部带 11 语显示名与创造栏条目（关闭模块时被归属闸口过滤）。
+
 ## 流体：流动等级与相遇规则（Alpha Build 26）
 
 水与岩浆会**真实流动**（`src/core/FluidSim.js`）。源方块（`water` / `lava`）等级恒 0 且永不衰减；流动体是独立方块 id——`water_flow_1..7`（1 最强，紧邻源）与 `lava_flow_1..3`，等级随方块 id 直接进存档与联机，零迁移。
@@ -249,4 +270,4 @@ New Horizon 四部曲新增的玩法载体方块，全部**追加在 `BlockDefs.
 - **名称异构双注册**：方块 `redstone_torch` ↔ 物品 `redstone_torch_item`（红石火把）；物品 `bone_meal` 与 `bone_meal_item` 两个名字同为"骨粉"（历史遗留，使用交互两个名字都接受——注意 `bone_meal` 并非方块）。
 - 创造物品栏**方块优先、同名只显示一次**：`InventoryScreen.renderCreative` 先列方块（跳过 `air`），再用 `Set` 过滤同名物品（见 `src/ui/InventoryScreen.js`）。
 
-> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js、src/core/ItemCategories.js（源码枚举与实测计数：注册表 224 项 / 非空气 **223** / 纹理键 **208**）、docs/agent-notes/survival-items.md、fluid-sim.md、rendering-lighting.md（B28 定向面 / B39 贪心合并备忘）、worldgen-structures.md（B46 草径）、waymarks.md / ruins.md / multiplayer.md（B34–B36 新方块）、phenomena.md（B37 铭牌）、docs/worldview.md（叙事归属）、docs/archives/new-horizon-plan-b34.md / new-horizon-plan-b35-37.md、GitHub Releases alpha-build-14 ~ 28 / beta-build-29 ~ 49
+> 素材来源：src/blocks/BlockDefs.js、src/core/FluidSim.js、src/core/blockShape.js、src/core/BlockRegistry.js、src/core/ItemCategories.js、src/content/industry/defs.js、src/content/magic/defs.js（源码枚举与实测计数：注册表 **240** 项 / 非空气 **239** / 纹理键 **237**；B51–56 新增 16 种全部带 `requiresExtras` 归属元数据）、docs/agent-notes/survival-items.md、fluid-sim.md、rendering-lighting.md（B28 定向面 / B39 贪心合并备忘）、worldgen-structures.md（B46 草径）、waymarks.md / ruins.md / multiplayer.md（B34–B36 新方块）、phenomena.md（B37 铭牌）、extra-content.md（§7.2 / §10.1 / §11.1–11.4 / §14.1 方块 ID 与归属）、docs/worldview.md（叙事归属）、docs/archives/new-horizon-plan-b34.md / new-horizon-plan-b35-37.md、GitHub Releases alpha-build-14 ~ 28 / beta-build-29 ~ 56

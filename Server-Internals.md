@@ -10,14 +10,16 @@
 | `room.js` | `Room` 类：玩家集合、维度化方块/容器/熔炉账本、掉落物账本、消息路由与仲裁、世界恢复、踢人/清掉落物、皮肤账本（`playerSkins`）、复潮/终局状态、**房间共享账本**（游记标记/航路/赛道/蓝图/遗迹）、**会话级队伍**（`teams`，不进快照）、漏斗索引（派生） |
 | `flow.js` | Build 36 F-1：漏斗搬运的服务端薄壳——导出 `HOPPER_FACING_BY_ID`（217~220）与 `CONTAINER_BLOCK_IDS` 镜像表，并再导出客户端同一份纯函数 `tickHopperFlow` |
 | `furnace.js` | Build 36 F-2：熔炉 id → 朝向/点燃态镜像表（`FURNACE_ID_INFO`）与 `furnaceInfoOf`，供服务器对齐点燃态方块 |
+| `industry.js` | Build 51 R3：潮工的服务端薄壳——方块 id → 机器种类镜像表（224–239，含 B52–B56 追加的切割机/离合闸/压力表/压印机）与 `industryAllowedIn(id, manifest)` 归属查表（普通潮工 = `['industry']`，联动 = 两个都要），共享纯函数 `Industry.js` 再导出 |
+| `magic.js` | Build 51 R4：魔法的服务端薄壳——法术形状/频率硬约束（`sanitizeCast`：法术 ID 合法、方向归一化、起点 ≤12 格、落点跨度上限）、每玩家每法术独立冷却记账、`MAGIC_PVP_DAMAGE_CAP`（按烬矢满蓄 10 点封顶）、风压超载四重校验（双开关 → 目标机器 → 距离 → 该网络已过载 → 维度预算） |
 | `store.js` | 世界落盘：默认 `server/world/<房间名>.json` 读写；设置 `TIDERIFT_DATA_DIR` 时改为 `<数据目录>/world/`。另有玩家档案、备份（快照/列表/修剪）、坏档归档 `corrupt/` |
 | `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json`（`TIDERIFT_DATA_DIR` 存在时为 `<数据目录>/config.json`）；含 `flowEnabled` / `flowIntervalMs` |
 | `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶（**七个连接级档**：chat/block/state/join/skin/profile/ruin，另加按 IP 的 `skinFetch`） |
 | `stats.js` | Build 38 L2：每房间消息/字节速率统计——每秒一点、每房 **60 点**定长环形（入向在 `ws.on('message')` 先记再解析，出向挂在 `Room.sendTo` 这个唯一漏斗），空房回收；仅供 `GET /api/stats` 与面板折线，**不进快照、不落盘** |
-| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG **84** 个，`PROTOCOL_VERSION = 2`） |
+| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG **91** 个，`PROTOCOL_VERSION = 2`） |
 | `admin.html` | 自包含管理面板页面（房间/玩家/配置/世界/账号/备份/重置遗迹） |
 | `client-sim.mjs` | 模拟第二玩家客户端（临时联机验证工具，配合浏览器 host） |
-| `test-*.mjs` | **25** 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store/journal/waymark/race/blueprint/ruin/flow/furnace/stage12） |
+| `test-*.mjs` | **30** 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store/journal/waymark/race/blueprint/ruin/flow/furnace/stage12/extra-content/industry/magic/extra-synergy/extra-matrix） |
 | `run-all-tests.sh` | 一键回归入口（纯 node 套件 → 清状态 → 起服 → 跑服务端套件 → 停服 → 自动清除测试世界与鉴权账号，Build 23） |
 | `world/` | 落盘目录：`<房间名>.json` 世界快照、`players/` 玩家档案、`backups/` 世界备份、`corrupt/` 坏档归档 |
 
@@ -93,6 +95,9 @@
 | `ruins / ruinClaims` | B35-D 遗迹解开账本与全房一次性领取记录，上限 96 |
 | `dimensionFurnaces` | B36-F2 熔炉账本 `Map<dim, Map("x,y,z" -> {input,fuel,output,burnTime,burnMax,cookTime})>`，上限跨维度合计 256 |
 | `dimensionHoppers` | B36-F1 漏斗索引（**纯派生**：按方块账本维护，恢复时重建、不进快照），上限跨维度合计 64 |
+| `extraContent` | B51 世界规则清单 `{schema:1, industry, magic}`（冻结）；首次 `create_room` 固定，`/room` 继承、`/rebuild` 保留；未知 schema 置 `extraBroken` 并**拒绝任何加入** |
+| `dimensionIndustry` | B51 潮工账本 `Map<dim, Map("x,y,z" -> {slots, progress, ...})>`；只含槽位与进度，拓扑纯派生；跨维度合计每房间 **512** 个潮工方块、单网络 **128** 节点 |
+| `overloads` | B56 风压超载账本 `Map<dim, Map("x,y,z" -> {left, rate})>`——**按被点的那一格记**，不自造网络 ID（拓扑每次方块变化都重建）；每维最多 8 条、不进快照 |
 
 ### 房间级参数：首次创建即固定
 
@@ -115,6 +120,10 @@
 | `trackHopperBlock` / `tickFlow`（B36-F1） | 方块变动时维护 `dimensionHoppers`；`tickFlow` 用共享纯函数推进，内容变化以 `container_set {by:0}` 按容器合并广播 |
 | `onFurnaceSet` / `tickFurnaces` / `dropFurnaceAt`（B36-F2） | 熔炉内容 last-write-wins；服务器按 dt（钳到 1s）推进烧炼并广播进度；方块不再是熔炉时清账本并按权威散落 |
 | `resetRuins`（B35-D） | op 入口：重置单处或全房遗迹账本与领取记录（管理面板按钮同源） |
+| `tickIndustrySweep` / `onIndustryAction`（B51–B52） | 每 200ms 按维度推进潮工网络（`dt` 钳到 ≤1 秒，**不追赶离线生产**）；槽位变化即时广播、进度 500ms 节流、静置机器零消息；动作按槽位归属校验，`industry_open` 定向回权威状态与网络摘要 |
+| `onBlockSet` / `onBlockSetBatch` 的潮工分支（B51–B53） | 关闭工业（或联动缺模块）时拒绝写入并回滚该格旧值 + 系统提示；`dropIndustryAt` 在每条方块消失路径上清账，漏一处就留幽灵机器 |
+| `onMagicCast` / `onOverloadCast`（B51–B56） | 校验房间启用魔法与法术合法性后**只转发表现**给同维他人（不扣回响、不判伤害）；`gale_overload` 分流到双开关 → 目标机器 → 距离 → 网络未过载 → 维度预算的五重检查 |
+| `onHopperFilter` / `onHarvestOutput`（B53） | 分拣漏斗过滤格单开消息（容器本体仍服务器独占）；收割产物由主机权威上报，服务器核对「该格是容器 + 旁边机器朝外开刀」后写权威账本 |
 
 **多房间隔离与同名共享**：`index.mjs` 持 `Map<房间名, Room>`——同名房间共享同一世界（不同连接进同名房即同图），不同房间世界完全隔离互不可见；房间名即世界的持久化键。
 
@@ -198,13 +207,13 @@
   2. 确认 3001 空闲（被占用直接报错退出）；
   3. **清状态**：`rm -rf server/world` + `rm -f server/config.json`（测试非幂等：遗留快照/账号会污染跑批）；
   4. `./start.sh server` 后台起服，轮询等待 3001 就绪（最多 10 秒）；
-  5. 依次跑 **25** 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store test-journal test-waymark test-race test-blueprint test-ruin test-flow test-furnace test-stage12`），任一失败累计；
+  5. 依次跑 **30** 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store test-journal test-waymark test-race test-blueprint test-ruin test-flow test-furnace test-stage12 test-extra-content test-industry test-magic test-extra-synergy test-extra-matrix`），任一失败累计；
   6. `./start.sh server-stop` 停服，汇总 `ALL PASS` / `FAILED`（退出码 1）。
 
-> 完整跑批 = **83 个纯 node 套件 + 25 个服务端套件**（合计 **108**）（`PURE_NODE_SUITES` 数组 + server 循环，清单以脚本为准，勿在文档写死数量以外的口径）；`npm test` 即 `bash server/run-all-tests.sh`。
+> 完整跑批 = **104 个纯 node 套件 + 30 个服务端套件**（合计 **134**，Build 56 本地实跑全绿）（`PURE_NODE_SUITES` 数组 + server 循环，清单以脚本为准，勿在文档写死数量以外的口径）；`npm test` 即 `bash server/run-all-tests.sh`。
 
 ## 相关页面
 
 [Network-Protocol](Network-Protocol) · [Architecture-Overview](Architecture-Overview) · [Admin-Panel](Admin-Panel) · [Server-Hosting](Server-Hosting) · [Testing-Guide](Testing-Guide) · [Dev-Workflow](Dev-Workflow) · [Known-Pitfalls](Known-Pitfalls) · [Save-Formats](Save-Formats) · [Deterministic-Worldgen](Deterministic-Worldgen)
 
-> 素材来源：project-mc/server/index.mjs（static 托管 / `flowSweep` / `statsTick` / `/api/stats`）、project-mc/server/room.js（队伍会话内存 / `sendTo` 单漏斗）、project-mc/server/stats.js（60 点环形 / 空房回收）、project-mc/server/store.js（房间账本快照 / `TIDERIFT_DATA_DIR`）、project-mc/server/config.js（配置路径变量）、project-mc/server/ratelimit.js（七档 + skinFetch）、project-mc/server/protocol.js（84 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/run-all-tests.sh（83 + 25）、project-mc/Dockerfile、project-mc/docker-compose.yml、project-mc/.github/workflows/docker.yml、project-mc/docs/agent-notes/docker.md（B50）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 50（房间账本 / 自动化 / 速率统计 / 一体化镜像）
+> 素材来源：project-mc/server/index.mjs（static 托管 / `flowSweep` / `statsTick` / `/api/stats` / `tickIndustrySweep`）、project-mc/server/room.js（队伍会话内存 / `sendTo` 单漏斗 / `extraContent` / `dimensionIndustry` / `overloads` / `onMagicCast`）、project-mc/server/stats.js（60 点环形 / 空房回收）、project-mc/server/store.js（房间账本快照 / `TIDERIFT_DATA_DIR`）、project-mc/server/config.js（配置路径变量）、project-mc/server/ratelimit.js（七档 + skinFetch）、project-mc/server/protocol.js（91 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/industry.js、project-mc/server/magic.js、project-mc/server/run-all-tests.sh（104 + 30）、project-mc/Dockerfile、project-mc/docker-compose.yml、project-mc/.github/workflows/docker.yml、project-mc/docs/agent-notes/docker.md（B50）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、agent-notes/extra-content.md（B51–B56 全六轮）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 56（房间账本 / 自动化 / 速率统计 / 一体化镜像 / 额外内容与潮工魔法）

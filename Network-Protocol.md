@@ -5,7 +5,7 @@
 ## 传输与消息封装
 
 - 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
-- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **84** 个常量）。`PROTOCOL_VERSION` 自 Build 32 起为 **2**，Build 33–49 的新增字段与消息全部按"旧端忽略未知字段"的方式追加，未再升版本。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **91** 个常量）。`PROTOCOL_VERSION` 自 Build 32 起为 **2**，Build 33–56 的新增字段与消息全部按"旧端忽略未知字段"的方式追加，未再升版本。
 - 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
 - **协议版本协商**（Build 32）：`hello` 携带数字协议版本 `version`（`PROTOCOL_VERSION`，当前 **2**）。服务器校验：`version` 缺省按旧客户端放行并在 `welcome` 回 `legacy: true` 标记；版本号不一致则回 `kicked`（提示刷新页面）并断开，客户端停止自动重连。`welcome` 同时回 `protocol` 字段。Build 33 因新增重连握手消息把版本从 1 升至 2；**Build 34–37 只新增消息类型，不改变既有消息语义，协议版本保持 2**。
 - `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
@@ -18,9 +18,9 @@
 
 | 消息名（`t`） | 载荷要点 | 触发场景 |
 |---|---|---|
-| `hello` | `name, version`（Build 32 起 `version` = 数字协议版本 `PROTOCOL_VERSION`，用于版本协商，见上文；昵称截断 16 字符） | 连接建立后首条 |
-| `create_room` | `seed, mode, room?, biomeScale?, restart?`；`seed` 是世界种子的唯一来源 | 主菜单开房；换房到不存在房间时客户端自动走此分支 |
-| `join_room` | `room?`（缺省 `default`；同名房间共享同一世界） | 加入指定房间 |
+| `hello` | `name, version`（Build 32 起 `version` = 数字协议版本 `PROTOCOL_VERSION`，用于版本协商，见上文；昵称截断 16 字符）；Build 51 起另含可选 `extras: {schema, ids}` 声明客户端支持的额外内容模块 | 连接建立后首条 |
+| `create_room` | `seed, mode, room?, biomeScale?, restart?, extraContent?`；`seed` 是世界种子的唯一来源；`extraContent`（Build 51）是建房草稿 `{schema, industry, magic}`，**只在首次创建时固定**，重复建房不覆盖 | 主菜单开房；换房到不存在房间时客户端自动走此分支 |
+| `join_room` | `room?`（缺省 `default`；同名房间共享同一世界）；加入**已存在**房间时 `extraContent` 草稿被完全忽略（房间清单由建房者固定） | 加入指定房间 |
 | `leave_room` | 无 | 主动退出（服务器移出房间并关闭连接） |
 | `switch_room` | `room` | 世界内换房（保持连接，`/room <名>` 命令） |
 | `world_reset` | 无 | 重建当前房间世界（仅 host/op 采纳，`/rebuild`） |
@@ -66,6 +66,11 @@
 | `blueprint_delete` | `id` | 删除共享蓝图（创建者或 `operator`） |
 | `furnace_open` | `x, y, z`（Build 36-F2） | 打开熔炉时请求权威状态（只回本人一条） |
 | `furnace_set` | `x, y, z, input, fuel, output` | 玩家改动熔炉三个内容槽；**进度字段一律以服务器为准**，客户端发什么都不采信 |
+| `industry_action` | `x, y, z, op`（`insert` / `extract` / `signal` / `turn`）+ `slot?`（机器槽）与 `inv?`（背包槽）（Build 51–52） | 潮工机器投料/取物、离合闸拨杆与红石信号上报。服务器校验槽位归属，**不属于这台机器的槽位直接拒**（不回落到输出槽） |
+| `industry_open` | `x, y, z`（Build 52） | 打开机器界面时请求权威状态与网络摘要；服务器**定向**回一条 `industry_state`（无 `res`，带 `net`），之后约每秒刷新 |
+| `hopper_filter` | `x, y, z, name`（Build 53） | 设置分拣漏斗的过滤格（漏斗容器本体仍归服务器，`container_set` 对它继续整箱拒绝） |
+| `harvest_output` | `x, y, z, name, count`（Build 53） | 收割机产物上报：服务器核对「该格是容器 + 旁边那台机器朝外开刀」后写权威账本并广播，装不下的部分转掉落物 |
+| `magic_cast` | `spell, dim?, dx,dy,dz?, tx,ty,tz?`（Build 51–55） | 施法表现上报。服务器只做硬约束（房间启用魔法、法术 ID 合法、方向归一化、起点在本人附近 ≤12 格、每玩家每法术独立冷却、落点跨度 ≤22 格），**不扣回响、不判伤害**；`tx,ty,tz` 是折步落点（B54 可选字段，B56 起也承载风压超载的目标机器格） | 
 
 ### 服务器 → 客户端（S2C）
 
@@ -127,6 +132,8 @@
 | `blueprint_deny` | `id, reason` | 保存/删除被拒 |
 | `container_deny` | `x, y, z, items, d, by:0`（Build 36-F1） | 该容器正被服务器漏斗搬运管理时，拒绝客户端改写并回**权威内容**，客户端据此回滚本地并把打开的箱子界面刷新为服务器内容 |
 | `furnace_set` | `x, y, z, d, by, input, fuel, output, burnTime, burnMax, cookTime`（与 C2S 同名双向） | 熔炉内容或进度广播；内容变化即时发，进度按 **500ms** 节拍只同步正在烧的炉子 |
+| `industry_state` | `x, y, z, d, kind, slots, progress, reason, net?`（Build 51–52） | 机器权威状态与网络摘要（`net` 含 supply/demand/efficiency/nodes/boilers/machines/cuts/overload）。动作回执带 `res` 只发发起者；`industry_open` 与约每秒刷新只发界面持有者；槽位变化即时广播，进度按 500ms 节流，**静置机器零消息** |
+| `magic_effect` | `id, spell, x, y, z, dx, dy, dz?, x2, y2, z2?`（Build 51–55） | 施法表现广播（**只发给同维度其他玩家**，不含发起者）。远端只播弹道球与水汽/尘，不扣回响、不结算伤害；折步落点三点必须齐全且在 16→22 格内才透传，非法则整字段丢弃 |
 
 ## 账本与同步模型
 
@@ -185,6 +192,21 @@
 - 方块/容器账本按维度分桶（`dimensionBlocks` / `dimensionContainers`：`dim -> Map("x,y,z" -> ...)`），同坐标跨维度互不干扰。
 - 方块/容器/掉落物/怪物/红石/弹道/`player_state` 等全部经 `broadcastDim` **只转发给同维度在线玩家**；跨维度拾取一律拒绝。
 - 换维流程：`switch_dimension` → 全体广播 `player_dimension` → 向切换者下发 `dimension_world`（目标维度方块/容器账本全量）+ 同维度掉落物回放 + 同维度 `player_join` 回放。维度地形由种子确定性生成（见 [Dimensions-Portals](Dimensions-Portals)、[Deterministic-Worldgen](Deterministic-Worldgen)）。
+
+### 额外内容清单：能力协商与房间权威（Build 51–56）
+
+「工业 / 魔法」两个可选模块的清单**不是随时可切的设置，而是房间的世界规则**，因此它和 seed / biomeScale 走同一套生命周期：
+
+| 环节 | 消息 / 字段 | 语义 |
+|---|---|---|
+| 能力声明 | `hello.extras = {schema, ids}` | 客户端支持的模块列表。**旧客户端不报**（缺 `extras`）= 只支持双关房间 |
+| 建房草稿 | `create_room.extraContent` / `join_room.extraContent` | 首次创建时固定；**重复建房不覆盖**；加入已存在房间**完全忽略草稿**；隐式创建（加入不存在的房间）采用该请求的草稿 |
+| 房间权威 | `world_info.extraContent` | 进房 / 换房 restart / 重连三处携带，客户端据此落地 |
+| 拒绝 | `kicked` | 房间启用了客户端不支持的内容 → 踢出并**点名缺失模块**；双关房间旧客户端照常可进 |
+| 房间操作 | `/room` 与 `/rebuild` | 换到新房间**继承当前房间清单**（不重置）；`/rebuild` 保留清单、只换种子 |
+| 快照 | `store.roomSnapshot.extraContent` | 未知 schema 会让该房间**拒绝任何加入**（`extraBroken`，不静默降级） |
+
+清单形状固定为 `{schema: 1, industry: boolean, magic: boolean}`，只认严格 `=== true`；缺字段 = 双关，未知 schema = 拒绝。**它是冻结对象**，换维重建与 `Game.start` 必须显式透传同一份，漏传会让换维后的世界悄悄变成双关。
 
 ### 房间共享账本（Build 34–36）
 
@@ -268,4 +290,4 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 
 > 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
-> 素材来源：project-mc/server/protocol.js（**84** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息，Build 38 新增 `team_*` / `teams`）、project-mc/server/room.js（队伍会话内存 / `player.rtt` 透传 / `sendTo` 单一出向漏斗）、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep` / B38 `GET /api/stats`）、project-mc/server/stats.js（60 点环形缓冲 / 空房回收）、project-mc/server/ratelimit.js（七连接级档 + skinFetch）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/src/player/TntSystem.js（B48 点燃与合批）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、journal.md、waymarks.md、races.md、ruins.md、blueprints.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 49（新消息）
+> 素材来源：project-mc/server/protocol.js（**91** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息，Build 38 新增 `team_*` / `teams`，Build 51–53 新增 `industry_*` / `magic_cast` / `magic_effect` / `hopper_filter` / `harvest_output`）、project-mc/server/room.js（队伍会话内存 / `player.rtt` 透传 / `sendTo` 单一出向漏斗 / 额外内容权威清单 / `tickIndustrySweep` / `onMagicCast`）、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep` / B38 `GET /api/stats`）、project-mc/server/stats.js（60 点环形缓冲 / 空房回收）、project-mc/server/ratelimit.js（七连接级档 + skinFetch）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/server/industry.js、server/magic.js（B51 起两端共用纯函数）、project-mc/src/content/ExtraContent.js（清单规范化与能力协商）、project-mc/src/player/TntSystem.js（B48 点燃与合批）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、extra-content.md（§6.4 LAN 权威、§10.3 `INDUSTRY_OPEN`、§12.1 落点字段、§14.2 超载目标格）、journal.md、waymarks.md、races.md、ruins.md、blueprints.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 56（新消息）

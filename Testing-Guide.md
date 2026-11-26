@@ -6,15 +6,15 @@
 
 | 类别 | 位置 | 数量 | 依赖 | 进 CI |
 |---|---|---|---|---|
-| 服务器回归套件 | `server/test-*.mjs` | 25 | 真实 LAN 服务器（`test-store` / `test-journal` / `test-waymark` / `test-race` / `test-blueprint` / `test-ruin` / `test-flow` / `test-furnace` 中部分纯 node 直跑） | 是 |
-| 客户端确定性测试 | `tests/*.mjs` | 83 | 无（纯 node 直跑） | 是 |
+| 服务器回归套件 | `server/test-*.mjs` | 30 | 真实 LAN 服务器（`test-store` / `test-journal` / `test-waymark` / `test-race` / `test-blueprint` / `test-ruin` / `test-flow` / `test-furnace` / `test-extra-content` / `test-industry` / `test-magic` / `test-extra-synergy` / `test-extra-matrix` 为纯 node 直跑或 `Room` 直接实例化） | 是 |
+| 客户端确定性测试 | `tests/*.mjs` | 104 | 无（纯 node 直跑） | 是 |
 | 浏览器手工 + eval 探针 | 无固定文件 | — | Vite dev server（5173）等真实页面环境 | 否 |
 
 三类测试分工：确定性测试锁**世界生成与内容表**的确定性（联机各端一致的地基）；服务器套件锁**联机协议与管理面板**行为；浏览器验证覆盖**渲染/音频/UI** 等只能在真实页面观察的部分。
 
-## 服务器回归套件（25 个）
+## 服务器回归套件（30 个）
 
-逐套件运行前先启动服务器（`node server/index.mjs` 或 `./start.sh server`），**`test-store` 与 B34–B36 新增的账本套件**无需服务器，可直接跑：
+逐套件运行前先启动服务器（`node server/index.mjs` 或 `./start.sh server`），**`test-store`、B34–B36 的账本套件、以及 B51–B56 的额外内容 / 工业 / 魔法 / 联动 / 矩阵套件**无需服务器，可直接跑（部分直接实例化 `Room`）：
 
 | 套件 | 覆盖 | 需要服务器 |
 |---|---|---|
@@ -43,12 +43,17 @@
 | `node server/test-flow.mjs` | B36-F1 漏斗 16 项：服务器真搬货 + `by:0` 广播、客户端改写被拒并回滚、第 65 个漏斗被拒并提示 | 否 |
 | `node server/test-stage12.mjs` | B38 三件套 37 项：`stats.js` 纯模块（定长环形 / 总量累加 / 空房回收 / 脏值丢弃）、`/api/stats` 端到端计数与采样、viewer 可读而非 GET 仍 403；私聊与队伍分流（未组队提示不外泄、`TEAMS` 广播、双人队伍、离线私聊提示、退队后收不到、队长退队解散、满 8 人拒绝第 9 人） | 是 |
 | `node server/test-furnace.mjs` | B36-F2 熔炉 18 项：`furnace_open` 权威回执、改动按 `by` 广播、服务器产出恰好一份、点燃态方块对齐、漏斗取产物送仓库、挖毁清理与散落 | 否 |
+| `node server/test-extra-content.mjs` | B51 R1/R2 额外内容基石 **27 项**：`hello.extras` 能力协商、`create_room`/`join_room` 草稿、`world_info` 权威清单、旧档缺字段回落双关、未知 schema 拒绝加入、换房继承与 `/rebuild` 保留 | 否 |
+| `node server/test-industry.mjs` | B51 R3 潮工最小闭环 **42 项**（B52 扩第七段、B53 扩第八段）：关闭工业拒绝写入并回滚、投料/取物权威回执、服务器真的产出、两人同抢不复制、拆机器散落与账本清理、快照落盘与重启恢复、`INDUSTRY_OPEN` 权威状态与指定槽位、切割机产出、离合闸红石优先、128 节点网络读数与超限拒绝 | 否 |
+| `node server/test-magic.mjs` | B51 R4 魔法最小闭环 **19 项**（B54/B55 扩展）：关闭魔法拒绝写入与施法、表现只广播给同维他人、冷却内重复丢弃、起点过远拒绝、非法法术/方向拒绝、回响随档案恢复、进阶法术 ID 与越界落点清洗、PvP 封顶仍按基础烬矢满蓄 | 否 |
+| `node server/test-extra-synergy.mjs` | B56 R1/R2 双开联动 **41 项**：单开房间拒绝压印机写入与丢弃联动法术；双开房间写入、广播、计时不重置、够不着/指着轴拒绝、4.2 秒内出货、拆机散落、两人同抢不复制 | 否 |
+| `node server/test-extra-matrix.mjs` | B56 R3 四组合世界规则矩阵 **48 项**：四种清单的创建与能力协商、缺模块客户端被点名拒绝、旧客户端只在双关房间放行、联动写入判定、换房继承、重建保留清单换种子、离开重进从落盘恢复 | 否 |
 
 > 上表来自 README §回归测试，已逐一核对 `server/test-*.mjs` 文件实际存在。
 
-## 客户端确定性测试（83 个）
+## 客户端确定性测试（104 个）
 
-全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用，83 个全部注册进 `PURE_NODE_SUITES` 数组——**清单以脚本内数组为准，新增套件只加一行**）。断言方式统一：经 `tests/harness.mjs`（Build 32 起唯一框架，`framework-guard` 元断言保证无第二份 runner 样板）逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`；Game.js 级套件另配 `tests/lib/game-env.mjs` 假环境（见下表）。下表按 `run-all-tests.sh` 的执行顺序列出：
+全部位于 `tests/`，node 直跑无需服务器（CI 经 `run-all-tests.sh` 调用，104 个全部注册进 `PURE_NODE_SUITES` 数组——**清单以脚本内数组为准，新增套件只加一行**）。断言方式统一：经 `tests/harness.mjs`（Build 32 起唯一框架，`framework-guard` 元断言保证无第二份 runner 样板）逐条打印 `PASS`，任一断言失败打印 `FAIL` 并 `process.exit(1)`；Game.js 级套件另配 `tests/lib/game-env.mjs` 假环境（见下表）。下表按 `run-all-tests.sh` 的执行顺序列出：
 
 | 文件 | 断言内容 |
 |---|---|
@@ -156,6 +161,32 @@
 | `build48-tnt.mjs` | B48 TNT 81 断言：方块表 223、衰减与免疫（基岩/黑曜石）、4 秒引信帧率无关、幂等（重复点燃不重置）、区块未加载冻结、连锁错峰、红石只点燃、归一化、怪物伤害、接线 |
 | `build49-debug-hand.mjs` | B49 调试屏与手臂 101 断言：朝向/区块/时钟/帧率计/大数字与定点小数、文本行组装、**无背景框与无边框源码绊线**、真 `FirstPersonHand` 手臂显隐、`resetForWorld` 三项复位 |
 
+**Beta Build 51 – 56 新增（21 个，全部本地实跑核对断言数）**：
+
+| 文件 | 断言内容 |
+|---|---|
+| `extra-content-unit.mjs` | B51 R1 额外内容基石 98 断言：清单规范化与旧形态回落、未知 schema 拒绝、归属元数据清洗与 fail-closed、配方（合成 + 烧炼）闸口、结构闸口与维度过滤同点、`World` 清单同源、无全局串状态、**全关基线夹具**（种子 20251123 的 9 区块采样滚动哈希） |
+| `docker-image-files.mjs` | 镜像服务器文件清单 18 断言：入口 import 闭包 ⊆ runtime `COPY` 列表、`COPY src` 红线、负控（清单外的文件会被抓到） |
+| `industry-unit.mjs` | B51 R3 潮工最小闭环 74 断言：方块 ID 钉值（224–226）、归属与配方、拓扑分量与 128 超限、锅炉点火与空桶回收、供需效率降速、槽位动作、`dt` 钳制与确定性、状态清洗、存档与导入净化、接线绊线 |
+| `magic-unit.mjs` | B51 R4 四潮回响最小闭环 70 断言：仪台与焦点 ID 钉值（227 / 141–143）、11 语名字、配方归属、回响钳制与调谐、施法五关真值表、风步落点裁剪、冷却、形状校验、存档与档案清洗、接线绊线 |
+| `build52-industry-unit.mjs` | B52 R1 潮工生产网络 132 断言：228/229 ID 钉值、切割/碎石配方类型互不回退、网络闸门与环路与跨维、副产物确定性、指定槽位、机器状态原因、清洗与存档、纹理键 |
+| `build52-machine-ui.mjs` | B52 R2 机器界面 112 断言：停转原因与槽位文案全覆盖、界面数据与算法同源、右键与潜行分流、`INDUSTRY_OPEN` 与槽位归属校验、生命周期接线 |
+| `build52-network.mjs` | B52 R3 网络不变量 34 断言：离合闸红石观察纯函数、断开保温不丢料、两线并行、拆轴只影响子网、接线绊线 |
+| `build53-filter-hopper.mjs` | B53 R1 分拣漏斗 124 断言：230–233 ID 钉值、27 槽不变量、过滤只认同名/空滤全通、过滤格不流动、满箱回退、26 格缓冲、熔炉两向、守恒与确定性、`World` 索引、接线绊线 |
+| `build53-harvester.mjs` | B53 R2 收割机 119 断言：234–237 ID 钉值、前后几何、只收成熟作物、产物同源手割、三种安全停止、原子入箱、一拍一格、`World` 索引、接线绊线 |
+| `build53-gauge-limits.mjs` | B53 R3 压力表与两道上限 72 断言：238 ID 钉值、读数含锅炉·机器·断路位置、五种表状态、并网规模（含断闸口径）、512/128 常量、文案覆盖、预检与权威回滚绊线 |
+| `build53-workshop.mjs` | B53 R4 潮工断坊 76 断言：注册与工业门控、残墙/火把/箱子、断坊碑四行、四格形制、箱子三向 + loot 桶保底、确定性、旧结构随机流不变、布局无工业方块 |
+| `build53-soak.mjs` | B53 R4 长时 soak 19 断言：切割机 64 原木精确守恒（消耗 ×6 = 产出）、断网期间进度保温、槽满即停；12000 步整线扰动不变量与确定性 |
+| `build54-four-tides.mjs` | B54 R1 四潮齐备 198 断言：144/145 ID 钉值、11 语名字、创造分类、魔法配方只认 magic 且不含工业件、四支法术真值表、`planMend` 不溢出/满血拒绝、`resolveBlinkTarget` 最远可站立点与不越墙不落未加载、落点形状校验、失败不扣回响绊线 |
+| `build54-charge-feedback.mjs` | B54 R2 蓄力与反馈统一 253 断言：蓄力插值（0→上限/中点取整/脏值钳制）、费用与冷却不涨、四系都有蓄力收益、9 个失败码的文案与 HUD 脉冲分路、10 个语言包逐个覆盖、蓄力通道与暂停作废绊线、`boltDamage` 真值表（**只有一处取伤害**） |
+| `build54-lifecycle-split.mjs` | B54 R3 死亡/换维规则与四类分流 65 断言：生命周期表（死亡/换维都留回响与冷却、清蓄力弹道缓降防护）、冷却清洗、自我效果只作用本人、怪物伤害单点一次、PvP 走既有闸门且墙后不打、远端只表现、换维冷却挂在 `loadData` 顶层的绊线 |
+| `build55-echo-ruins.mjs` | B55 R1 四维回响遗迹 348 断言：四类 cell/salt/维度/归属、关魔法零生成、维度隔离、标志材质、水盆恰好 9 格、碑位四格、箱子三向一致、**记录真的写进真实区块**、四表确定性、残片 `FORCED` 且无配方、旧结构随机流不变、残片 ID 146 与十语 lore |
+| `build55-advanced-tides.mjs` | B55 R2 四潮进阶 246 断言：四支 handler 复用、费用冷却均高于基础、蓄力只插值 `charged`、ID 147–150、十语 lore、落点上限 22、冷却清洗认进阶、溅射真值表（最近优先/越界剔除/dead 跳过）、**唯一玩家伤害入口**、溅射排除直击目标四条绊线 |
+| `build55-echo-narrative.mjs` | B55 R3 回响碑/游记/蓝图 334 断言：四章追加在表尾且旧章不动、十语 16 键、四格碑四向一致、`blueprintFromBlocks` 合法/确定/体素对拍/非法输入、读碑记图接线、游记「回响遗迹」段 |
+| `extra-synergy-unit.mjs` | B56 R1/R2 双开联动 338 断言：压印机 id 钉值（239）、双模块归属与单开拒绝、槽位路由、1:1 守恒、缺残片/缺压/产物满、风压超载真值表/账本有界与到期/1.5 倍速且潮压不变、idle 回退不受影响、协议目标格、接线绊线、10 语文案 |
+| `extra-matrix.mjs` | B56 R3 四组合世界规则矩阵 137 断言：四种清单各自的创建/读取/导入导出/屏幕与配方可见性/门控真值表/换维透传/无串扰 |
+| `build56-perf.mjs` | B56 R4 性能与资源收尾 39 断言：全关世界零常驻、满预算 512 方块的 tick 与拓扑重建预算、过载线性扫描、弹体池上限 24 与粒子池 1600、`dispose()` 与机器界面释放 |
+
 ## 一键跑批
 
 ```bash
@@ -164,11 +195,11 @@
 
 CI 与本地共用的同一入口，**任何套件失败整体退出 1**。套件清单不写死数量——纯 node 套件即脚本顶部 `PURE_NODE_SUITES` 数组（新增只加一行），服务器套件即下方循环列表。流程：
 
-1. 先跑全部 **83** 个确定性测试（纯 node，放最前避免占用 3001 端口检查）；
+1. 先跑全部 **104** 个确定性测试（纯 node，放最前避免占用 3001 端口检查）；
 2. 检查 3001 端口空闲（被占用则报错退出，需先 `./start.sh server-stop`）；
 3. 清空 `server/world/` 与 `server/config.json`，保证干净状态；
 4. `./start.sh server` 起真实服务器，等 3001 就绪（最多 10 秒，超时退出）；
-5. 依次跑 **25** 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim → test-reconnect → test-skinlog → test-hardening-net → test-hardening-edge → test-hardening-store → test-journal → test-waymark → test-race → test-blueprint → test-ruin → test-flow → test-furnace → test-stage12）；
+5. 依次跑 **30** 个服务器套件（test-mp → test-store → test-admin → test-stage5 → test-stage6 → test-stage10 → test-stage11 → test-idea2 → test-profile → test-idea4 → test-t5 → test-dim → test-reconnect → test-skinlog → test-hardening-net → test-hardening-edge → test-hardening-store → test-journal → test-waymark → test-race → test-blueprint → test-ruin → test-flow → test-furnace → test-stage12 → test-extra-content → test-industry → test-magic → test-extra-synergy → test-extra-matrix）；
 6. `./start.sh server-stop` 停服；全部通过输出 `RESULT: ALL PASS`；
 7. 收尾**自动清除**鉴权账号与测试世界（API 级 + 文件级 `rm server/config.json` + `rm -rf server/world/`，恢复默认无鉴权；Alpha Build 23）。
 
@@ -209,4 +240,4 @@ CI 与本地共用的同一入口，**任何套件失败整体退出 1**。套�
 - [联机指南](Multiplayer-Guide) / [服务器搭建](Server-Hosting) —— 手动联机验证环境
 - [已知陷阱](Known-Pitfalls) —— 各批次踩坑速查
 
-> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`（`PURE_NODE_SUITES` 数组 **83** 项 + 服务器套件循环 **25** 项）；`server/test-*.mjs`（25 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（**83 个纯 node 套件本地实跑 PASS**；B34–B37 九个逐条核对：journal 129 / waymarks 53 / race 97 / blueprint 58 / ruin 206 / ruin-reward 204 / hopper 61 / furnace 112 / phenomena 95；**B38–B49 新增 22 个逐条核对：build39 11 / build40 6 / build41-skin-uv 5 / legacy-skin 11 / fp-arm-uv 9 / skin-candidates 13 / soul-camera 22 / build42 80 / build43 621 / build44-anim-humanoid 46 / anim-fp-hand 35 / mob-rig 50 / build45-slot-backdrop 18 / mob-turn 30 / build46-grass-path 52 / fp-arm-overlay 47 / build47-mob-death 39 / fly-lean 25 / grass-path-tex 23 / build48-bed-door 78 / tnt 81 / build49-debug-hand 101**；B50 本地实跑：build41-skin-candidates **17**、build23-menu-lan **126**；B32 段：build30 42 / leak-guards 51 / version-pin 7 / framework-guard 8 / room-persist-replay 45 / net-message-guard 18 / ray-sphere 740 / world-mod-index 359 / mob-ray-select 2310 / cw1-mesh-stability 34 / ui-audio-smoke 91 / game-behavior 218 / net-block-ledger 9 / net-reconnect 13）；`tests/harness.mjs` / `server/test-lib.mjs` / `tests/lib/game-env.mjs`；`docs/agent-notes/multiplayer.md`（B38 L2/L3）、`ui-misc.md`（B43/B45/B49）、`animation.md`（B44–B47）、`docker.md`（B50 镜像冒烟）、`journal.md` / `waymarks.md` / `races.md` / `ruins.md` / `blueprints.md` / `phenomena.md`；`.github/workflows/ci.yml`、`.github/workflows/docker.yml`；GitHub Releases alpha-build-20 ~ 28 / beta-build-29 ~ 50（新增套件断言数）
+> 素材来源：README §回归测试/§开发命令；`server/run-all-tests.sh`（`PURE_NODE_SUITES` 数组 **104** 项 + 服务器套件循环 **30** 项）；`server/test-*.mjs`（30 个，已核对存在）；`tests/*.mjs` 头注释与实跑输出（**104 个纯 node + 30 个服务端本地实跑全绿，`RESULT: ALL PASS`**；B34–B37 九个逐条核对：journal 129 / waymarks 53 / race 97 / blueprint 58 / ruin 206 / ruin-reward 204 / hopper 61 / furnace 112 / phenomena 95；**B38–B49 新增 22 个逐条核对：build39 11 / build40 6 / build41-skin-uv 5 / legacy-skin 11 / fp-arm-uv 9 / skin-candidates 13 / soul-camera 22 / build42 80 / build43 621 / build44-anim-humanoid 46 / anim-fp-hand 35 / mob-rig 50 / build45-slot-backdrop 18 / mob-turn 30 / build46-grass-path 52 / fp-arm-overlay 47 / build47-mob-death 39 / fly-lean 25 / grass-path-tex 23 / build48-bed-door 78 / tnt 81 / build49-debug-hand 101**；**B51–B56 新增 21 个实测断言数：extra-content-unit 98 / docker-image-files 18 / industry-unit 74 / magic-unit 70 / build52-industry-unit 132 / build52-machine-ui 112 / build52-network 34 / build53-filter-hopper 124 / build53-harvester 119 / build53-gauge-limits 72 / build53-workshop 76 / build53-soak 19 / build54-four-tides 198 / build54-charge-feedback 253 / build54-lifecycle-split 65 / build55-echo-ruins 348 / build55-advanced-tides 246 / build55-echo-narrative 334 / extra-synergy-unit 338 / extra-matrix 137 / build56-perf 39；服务端新增：test-extra-content 27 / test-industry 42 / test-magic 19 / test-extra-synergy 41 / test-extra-matrix 48**；B50 本地实跑：build41-skin-candidates **17**、build23-menu-lan **126**；B32 段：build30 42 / leak-guards 51 / version-pin 7 / framework-guard 8 / room-persist-replay 45 / net-message-guard 18 / ray-sphere 740 / world-mod-index 359 / mob-ray-select 2310 / cw1-mesh-stability 34 / ui-audio-smoke 91 / game-behavior 218 / net-block-ledger 9 / net-reconnect 13；`i18n-parity` 现为 **33994 断言**（master 665 = 静态 440 + 动态 225））；`tests/harness.mjs` / `server/test-lib.mjs` / `tests/lib/game-env.mjs`；`docs/agent-notes/multiplayer.md`（B38 L2/L3）、`ui-misc.md`（B43/B45/B49）、`animation.md`（B44–B47）、`docker.md`（B50 镜像冒烟）、`extra-content.md`（B51–B56 全六轮）、`journal.md` / `waymarks.md` / `races.md` / `ruins.md` / `blueprints.md` / `phenomena.md`；`.github/workflows/ci.yml`、`.github/workflows/docker.yml`；GitHub Releases alpha-build-20 ~ 28 / beta-build-29 ~ 56（新增套件断言数）

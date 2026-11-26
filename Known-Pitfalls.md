@@ -1,6 +1,6 @@
 # 踩坑备忘集
 
-> 本页从 `docs/agent-notes/` 全部 **17 篇**批次备忘（Build 50 起含 `docker.md`）中提炼**可跨任务复用的教训**，按主题分组检索，供改代码前自查与 code review 引用。
+> 本页从 `docs/agent-notes/` 全部 **18 篇**批次备忘（Build 50 起含 `docker.md`，Build 56 起含 `extra-content.md`）中提炼**可跨任务复用的教训**，按主题分组检索，供改代码前自查与 code review 引用。
 >
 > - 每条格式：**现象 → 原因 → 正确做法**，括号内为出处笔记；系统设计本身见对应页面（[Rendering-Pipeline](Rendering-Pipeline)、[Network-Protocol](Network-Protocol)、[Docker-Deployment](Docker-Deployment) 等）。
 > - 素材没写的结论本页不收录；条目中的"勿回退"均有过实际翻车记录，改动相关代码前先读本页对应条目。
@@ -309,4 +309,23 @@
 - **匿名 `docker pull` GHCR 镜像 401** → 包首次发布后可见性默认可能不是 Public，而 workflow 无法代改 → 到仓库 Packages 包设置确认 Public；不要反复用 `docker login` 掩盖可见性问题。（B50）
 - **Docker 版玩家连到自己的 127.0.0.1** → `getLanHost()` 曾直接返回常量默认主机 → Build 50 起无保存值时用 `location.hostname`（`http(s)`），无 `location` 或 `file:` 才回退 `127.0.0.1`；旧持久化值仍优先，调试“自动地址不对”先查 `project-mc-lan-host`。客户端端口仍是 3001、WS 仍为 `ws://`，改端口或挂 HTTPS 不能只改反向代理。（B50）
 
-> 素材来源：project-mc `docs/agent-notes/` 全部 **17** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena、docker 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`；Build 38–49 增补条目出自 multiplayer.md（B38 L1/L2/L3、B48）、rendering-lighting.md（B39/B40/B41/B49）、ui-misc.md（B38 L1、B41、B43、B45、B49）、animation.md（B44–B47）、survival-items.md（B42/B48）、worldgen-structures.md（B46/B48）与 `docs/archives/lan-stage12-plan-b38.md`、`render-greedy-plan-b39.md`、`render-greedy-fix-b40.md`、`soul-skin-plan-b41.md`、`save-transfer-plan-b43.md`、`plan-b48.md`；Build 50 增补条目出自 `docs/agent-notes/docker.md`、`Dockerfile`、`.dockerignore`、`.github/workflows/docker.yml`、`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js` 源码核对，套件实跑（tests/ 83 套 + server/ 25 套；B50 两个扩展套件 17 + 126 断言）
+## 11. 额外内容（工业 / 魔法，Build 51–56）
+
+- **按开关条件注册方块** → 数字 ID 由注册顺序决定，条件注册会让不同世界的 ID 错位、旧存档全部读错 → **注册永远全量**，开关只决定「生成/获取/放置/交互/模拟/网络」是否启用。（B51）
+- **用模块级「当前世界开关」代替清单传递** → 换维、重载、联机加入时两份世界规则会打架 → 清单由 `World.extraContent` 持有、构造时写进生成器，换维与 `Game.start` **必须显式透传**；漏传的典型症状是"换维后变成双关"。（B51）
+- **未知 schema 静默降级成双关** → 会悄悄丢掉这个世界的内容规则 → `normalizeExtraContent` 返回 `null`，由调用方拒绝加载/加入；存档侧错误码 `bad-extra-content`。（B51）
+- **UI 文案表 + `t(table[key])` 动态键** → `i18n-parity` 扫不到静态键，10 个语言包全漏、界面静默回落中文（B51 的机器回执文案就这么漏过）→ UI 文案一律写成 `switch` 里的字面量 `t('…')`；只有"表由别处导出且在 parity 测试里登记"的动态键才允许。（B52）
+- **两块配方表合并** → 切割机与碎石机是**两张表**：`processorRecipeFor(kind, name)` 按机器种类选表，碎石机拿原木 = 无配方（进度回退）→ 别写成"合并成一张大表"。（B52）
+- **用「删掉闸门节点」实现断开** → 界面节点数会对不上、拓扑重建语义也不同 → 断开的离合闸**留在网内但不导流**（`conducts()` 早退），两侧自然成为两个连通分量。（B52）
+- **给分拣漏斗多加一格** → 会撞 `length === 27` 的一串校验（存档/联机/容器界面全部按 27 格）→ 最后一格被**征用**为过滤槽，缓冲只剩 26 格。（B53）
+- **收割机放不下时塞一半** → 会吞掉作物 → 用副本干跑 + 整批原子写入（`insertAllOrNothing`），只塞一半也拒绝，作物留在田里。（B53）
+- **新增停转原因码忘了加 `reasonText` case** → B52 的「原因文案不重复」绊线会立刻抓到，否则该码显示成「待机」（B53 的 `cut` 就这样被抓住）。（B53）
+- **只测定义表的蓄力插值** → 不算测通过：效果链路上任何"回表"都可能把插值结果丢掉（满蓄烬矢曾只打 6 点而不是 10 点）→ 伤害在**发射时钉在弹体上**，推进阶段统一走 `boltDamage`，并补"只有一处取伤害"的绊线。（B54）
+- **把换维冷却塞进 `playerData`** → `start()` 读不到，表现为"换维后冷却清零"（实测复现过）→ 冷却必须挂在 `loadData` **顶层** `magicCooldowns`。（B54）
+- **溅射按半径挑「活的」目标** → 直击目标没死就会被再打一次（僵尸 20 → 3 应为 8）→ `attackMob` 命中时记 `lastHitMob`，溅射把它作为 exclude 并即时清空。（B55）
+- **`slowFallVy` 写成死字段** → 定义表里改了但 `Physics` 一直用常量 −3 → 缓降上限必须由法术给（`entity.slowFallVy` 优先、缺省回落 `SLOW_FALL_MAX`），死亡/换维/换档清零。（B55）
+- **风压超载只在 `castHeld` 里实现** → 右键链是分段顺序判定，机器界面排在焦点通道之前，真实右键永远被界面吃掉 → 必须在机器界面分支里**预判**（`canOverloadAt → beginCharge`）。（B56）
+- **机器界面沿用「点名台词」的临时 ID 记账** → 拓扑每次方块变化都会重建，自造网络 ID 会失效 → 过载账本按**被点的那一格**记（`"x,y,z" -> {left, rate}`），`evaluateNetworks` 时贴成 `comp.overload`；拆轴后只有含该格的子网继续过载。（B56）
+- **按 `children.length` 数创造栏搜索结果** → 无结果时会塞一个 `…` 占位 div，会把"没找到"数成 1 → 统计必须过滤占位节点。（B56）
+
+> 素材来源：project-mc `docs/agent-notes/` 全部 **18** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena、docker、extra-content 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 51–56 增补条目出自 `docs/agent-notes/extra-content.md`（§6–§14 各轮的防回退纪律与两个实玩真 bug）；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`；Build 38–49 增补条目出自 multiplayer.md（B38 L1/L2/L3、B48）、rendering-lighting.md（B39/B40/B41/B49）、ui-misc.md（B38 L1、B41、B43、B45、B49）、animation.md（B44–B47）、survival-items.md（B42/B48）、worldgen-structures.md（B46/B48）与 `docs/archives/lan-stage12-plan-b38.md`、`render-greedy-plan-b39.md`、`render-greedy-fix-b40.md`、`soul-skin-plan-b41.md`、`save-transfer-plan-b43.md`、`plan-b48.md`；Build 50 增补条目出自 `docs/agent-notes/docker.md`、`Dockerfile`、`.dockerignore`、`.github/workflows/docker.yml`、`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js` 源码核对，套件实跑（tests/ 83 套 + server/ 25 套；B50 两个扩展套件 17 + 126 断言）
