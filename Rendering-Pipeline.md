@@ -105,7 +105,9 @@
 
 ## 主菜单全景
 
-`src/render/Panorama.js` 播放 `res/panorama/{px,nx,py,ny,pz,nz}.jpg`（512² 六面 90°，~280KB）：BoxGeometry(BackSide) 内壁天空盒自转 + 动态云层（`makeCloudTexture` 从 Sky.js 导出，offset 漂移）。烘焙工具 `src/render/PanoramaBake.js`（URL `?bake-panorama=1` 触发；Build 24/25 两度重写：机位从六面独立群系收敛为**单一机位**——`pickPanoramaSpot` 按群系多样性探针选址多群系交界带，六面共享中心连续拍摄消除 cubemap 接缝；逐面生命周期加载→拍→释放控内存峰值；烘焙世界经 `StructureManager.disabled` **禁用结构生成**，画面零建筑；完整光照增强档烘焙）。**勿回退实时渲染小世界**：构建等待 2-4s、机位难控、无头验证困难。激活期画布 CSS `blur(4px)+brightness(0.9)`，进入游戏必须清除。
+`src/render/Panorama.js` 播放 `res/panorama/{px,nx,py,ny,pz,nz}.jpg`（512² 六面 90°，~280KB）：BoxGeometry(BackSide) 内壁天空盒自转 + 动态云层（`makeCloudTexture` 从 Sky.js 导出，offset 漂移）。烘焙工具 `src/render/PanoramaBake.js`（URL `?bake-panorama=1` 触发；Build 24/25 两度重写：机位从六面独立群系收敛为**单一机位**，六面共享中心连续拍摄消除 cubemap 接缝；逐面生命周期加载→拍→释放控内存峰值；完整光照增强档烘焙）。**勿回退实时渲染小世界**：构建等待 2-4s、机位难控、无头验证困难。
+
+**Build 57 起全景改为额外内容展示**：烘焙世界开启 `{ industry: true, magic: true }` 双清单并**恢复结构生成**（B25 的「禁结构、画面零建筑」作废，回归断言已同步）。种子 193 下潮工断坊 `(168,152)` 与主世界回响遗迹 `(168,136)` 只隔 16 格，`pickExtraShowcase` 取最近的一对、机位放在两处连线中点的侧向（约 48° 夹角、15~30 格），六面仍从**同一 center** 拍摄保证 cubemap 连续；找不到成对结构时退回 B25 的 `pickPanoramaSpot`（多群系交界）。产物仍是 `res/panorama/{px,nx,py,ny,pz,nz}.jpg`（512²，py 为天空面、压缩后体积天然偏小）。激活期画布 CSS `blur(4px)+brightness(0.9)`，进入游戏必须清除。
 
 ## 天空系统（Sky.js）
 
@@ -187,4 +189,4 @@
 - 主线程只做装配：新增大计算量渲染准备优先下沉 Worker，保持"收集纯数据、主线程装配"分层。
 - 验证口径：视觉断言用 `gl.readPixels` 数值差分（开/关各取一帧比 >6/255 像素占比），肉眼 JPEG 对比太粗；headless 软渲染 FPS 绝对值无意义但 A/B 相对值可信；对持续渲染的 WebGL 画布，无头截图可能冻结在旧帧，以 `readPixels` 帧缓冲导出为准；eval 与 RAF 循环竞速时切档/改 uniform 后须 sleep ≥1s 再断言。
 
-> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出、B39 贪心合并、B40 u/v 轴修复、B41 皮肤六面/legacy/第一人称手臂、B49 渲染统计）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘、Build 10 掉落物批次备忘、B41 皮肤来源链）；docs/agent-notes/animation.md（B46 手臂二层皮肤）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/ChunkMesh.js、src/render/HeldItemMesh.js、src/entity/PlayerSkin.js 结构抽查；GitHub Releases alpha-build-10 / 21 / 22、beta-build-39 ~ 49
+> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出、B39 贪心合并、B40 u/v 轴修复、B41 皮肤六面/legacy/第一人称手臂、B49 渲染统计）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘、Build 10 掉落物批次备忘、B41 皮肤来源链）、docs/agent-notes/worldgen-structures.md（B57 全景改为额外内容展示）；docs/agent-notes/animation.md（B46 手臂二层皮肤）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/ChunkMesh.js、src/render/HeldItemMesh.js、src/entity/PlayerSkin.js 结构抽查；GitHub Releases alpha-build-10 / 21 / 22、beta-build-39 ~ 49

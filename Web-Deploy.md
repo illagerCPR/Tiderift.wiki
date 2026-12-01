@@ -64,4 +64,20 @@ gh workflow run deploy-pages.yml --repo illagerCPR/Tiderift --ref master
 
 完整的提交、签名与版本纪律见[开发工作流](Dev-Workflow)。
 
-> 素材来源：README.md §在线试玩/§Docker 部署、.github/workflows/ci.yml、.github/workflows/deploy-pages.yml、.github/workflows/docker.yml、vite.config.js（`base: './'`）、AGENTS.md（「GitHub Pages 部署（2026-11-02 起）」与「Docker 部署（B50 起）」条目）、docs/agent-notes/ui-misc.md（B41 M3 皮肤来源链）、docs/agent-notes/rendering-lighting.md（B41 皮肤 UV）、docs/agent-notes/docker.md（B50 同源部署）、src/entity/PlayerSkin.js（B50 同源候选）、src/ui/SkinScreen.js（传 `origin`）、commit `d27c2df` / `24a956e` / `5d3efbd` / `8d1a990`
+## 七、GitLab Pages 镜像站（Build 57）
+
+除 GitHub Pages 外，仓库还带一条 **GitLab Pages** 流水线（`.gitlab-ci.yml`），把同一份构建产物发布到自托管 GitLab 的 Pages 上：
+
+| 项 | 规则 |
+|---|---|
+| 作业 | 作业名必须是 `pages` 并声明 `pages: true`——只产出 artifacts 而不声明，GitLab 不会把它发布成站点 |
+| 步骤 | `npm ci` → `npm run build` → 把 `dist` 改名为 `public` |
+| 产物 | `artifacts` 收 `public/`；Vite 产物默认在 `dist/`，所以必须改名（也可用新版 GitLab 的 `pages.publish`，但改名写法对版本更宽容） |
+| 分支 | 只在默认分支触发：镜像仓库拉取的分支提交不会覆盖线上站点 |
+| 超时 | 显式 20 分钟——构建本身约 10~30 秒，超时只用来兜住异常卡住 |
+| 子路径 | 靠 `vite.config.js` 的 `base: './'`：产物里脚本/样式/贴图都是相对路径，项目站挂在 `/<namespace>/<project>/` 子路径下仍能加载。**不要把 `base` 改回 `'/'`** |
+| 环境细节 | 流水线里**不写**站点域名、端口、runner、内网拓扑；仓库任何文本都不写运行环境细节（回归套件设禁词绊线） |
+
+依赖用 `npm ci` 加仓库内 `package-lock.json`（锁文件未更新时 CI 会失败，这是有意的可复现约束）。改了 `.gitlab-ci.yml` 之后先跑 `node tests/build57-polish.mjs`，再跑全量。
+
+> 素材来源：README.md §在线试玩/§Docker 部署、.github/workflows/ci.yml、.github/workflows/deploy-pages.yml、.github/workflows/docker.yml、.gitlab-ci.yml（B57 pages 作业）、vite.config.js（`base: './'`）、AGENTS.md（「GitHub Pages 部署（2026-11-02 起）」与「Docker 部署（B50 起）」条目）、docs/agent-notes/ui-misc.md（B41 M3 皮肤来源链）、docs/agent-notes/rendering-lighting.md（B41 皮肤 UV）、docs/agent-notes/docker.md（B50 同源部署）、docs/agent-notes/gitlab-pages.md（B57 Pages 作业形状与禁词纪律）、src/entity/PlayerSkin.js（B50 同源候选）、src/ui/SkinScreen.js（传 `origin`）、tests/build57-polish.mjs（作业形状与禁词断言）、commit `d27c2df` / `24a956e` / `5d3efbd` / `8d1a990`

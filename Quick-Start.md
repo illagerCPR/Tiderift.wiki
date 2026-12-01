@@ -30,6 +30,7 @@ docker run -d --name tiderift \
 3. 启动开发服务器：Linux/macOS 运行 `./start.sh start`，Windows（PowerShell）运行 `.\start.cmd start`。
 4. 浏览器打开 `http://127.0.0.1:5173`，即可开始单机游戏。
 5. 想玩 Build 51–56 的**额外内容**？在「创建新世界」前先点「额外内容: … 选择…」，分别勾选**工业**与**魔法**（默认全关）——**创建后不可更改**，旧存档永远保持原始体验。见[工业：潮工](Industry)、[魔法：四潮回响](Magic)。
+6. 进世界后按 **`H`** 打开**手册**：教程章节会跟着你的进度一章章解锁，成就也在同一本手册里查。见[游戏内手册](Guide)。
 
 ## 环境要求
 
@@ -100,7 +101,8 @@ npm run preview   # 预览构建产物
 
 - [Docker 一体化部署](Docker-Deployment) —— 官方镜像、compose、数据卷与生产排障
 - [操作与键位](Controls) —— 移动、挖掘放置、背包、聊天等全部按键
+- [游戏内手册](Guide) —— 教程章节与成就（`H` 键）
 - [游戏模式](Game-Modes) —— 创造 / 生存 / 旁观三种模式的区别
 - [联机指南](Multiplayer-Guide) —— 局域网开房、加入房间与服务器管理
 
-> 素材来源：project-mc/README.md §快速开始/§局域网联机/§Docker 部署、project-mc/start.sh、project-mc/start.cmd、Dockerfile、docker-compose.yml、docs/agent-notes/docker.md；GitHub Release beta-build-50
+> 素材来源：project-mc/README.md §快速开始/§局域网联机/§Docker 部署、project-mc/start.sh、project-mc/start.cmd、Dockerfile、docker-compose.yml、docs/agent-notes/docker.md、docs/agent-notes/progress.md（B58 手册入口）；GitHub Release beta-build-50 / 58

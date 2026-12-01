@@ -57,6 +57,17 @@ Build 44 起怪物有了**骨架与体型动作**（`MobRig` + `MobAnimator`）�
 
 怪物死亡时会**向侧面倒**下（类原版，约 0.675 秒躺平）、躺平 1 秒后整只消失并弹出掉落物（Build 47 起；此前是缩小 + 自旋 + 渐隐）——掉落物是看得见的世界实体，走近即可拾取，刚落地的一瞬间还捡不起来，稍等片刻即可。方块挖掘等其他来源的掉落方式详见[物品图鉴](Items)。
 
+### 寻路与越障（Build 57）
+
+敌对生物不再"遇台阶就顶、遇墙就撞"：
+
+- **1 格高的台阶能直接跳上去**（起跳速度与玩家一致）；以前跳速不够，一格台阶就把怪卡住。
+- **2 格高的挡墙会绕**：贴墙沿墙走，走到角或缺口再回到追你的方向；被堵死时先换一边，长时间原地不动还会再换。所以"两格高的围墙"仍然能挡住它，但它会沿着墙一路找缺口，不再原地硬顶。
+- 蜘蛛这类**宽体怪**的探测按身体前缘计算，贴柱角时不会因为中心点落进相邻格而卡死。
+- 村民逃跑时的跳跃也同步修正（同样是一格台阶上不去的问题）。
+
+这部份是**本地 AI**行为（各端独立跑），联机时的位置漂移限制不受影响。
+
 ### 刷怪规则
 
 主世界夜晚在地面附近刷怪，白天亡灵类（僵尸、骷髅）会着火燃烧；场上怪物数量有上限，满员后不再生成。末地平时只有末影人出没，下界与天域则全天保持各自的生态——复潮后天域入夜，守卫与岚隼更强，云绒兽只在白天出没。**创造与旁观模式下所有生物都不会以你为目标**，攻击中立生物（如潮鸣）也不会激怒它们，命中伤害与掉落照常；Boss 的召唤与龙战不受影响（Alpha Build 20）。联机时，房主可以在[管理面板](Admin-Panel)按房间直接关闭怪物生成（服务器权威，改动立即生效），建造与探索两不误。
@@ -100,4 +111,4 @@ Build 44 起怪物有了**骨架与体型动作**（`MobRig` + `MobAnimator`）�
 
 > **苦力怕爆炸会破坏地形**：爆炸以自身为球心，半径 3 格内的方块（基岩等不可破坏方块除外）会被直接清除，方块不留掉落物、只有碎屑粒子（源码 `src/entity/Mob.js` `explode()`、`src/entity/MobManager.js` `processExplosions()`）。
 
-> 素材来源：project-mc `README.md`（特性列表怪物系统/战斗扩展条目、局域网联机节及已知限制）、`docs/agent-notes/mobs-entities.md`（怪物系统、受击反馈、P3 被动动物/末影人、阶段 7-8 建模、Idea-2D/2E）、`src/entity/MobTextures.js`（MobTypes 定义：掉落表/经验/中文名）、`src/entity/MobManager.js`（生成表与末地城潜影贝点位、骨架装配）、`src/entity/anim/MobRig.js` / `MobAnimator.js` / `YawTurn.js` / `DeathPose.js`、`docs/agent-notes/animation.md`（B44/B45/B47）、`tests/nether-mobs.mjs`、`tests/end-dragon.mjs`、`tests/aether-mobs.mjs`、`tests/build44-mob-rig.mjs` / `build45-mob-turn.mjs` / `build47-mob-death.mjs`、GitHub Releases alpha-build-8 / 14 / 15 / 20、beta-build-44 / 45 / 47 发布说明。
+> 素材来源：project-mc `README.md`（特性列表怪物系统/战斗扩展条目、局域网联机节及已知限制）、`docs/agent-notes/mobs-entities.md`（怪物系统、受击反馈、P3 被动动物/末影人、阶段 7-8 建模、Idea-2D/2E、B57 局部寻路）、`src/entity/MobTextures.js`（MobTypes 定义：掉落表/经验/中文名）、`src/entity/MobManager.js`（生成表与末地城潜影贝点位、骨架装配）、`src/entity/anim/MobRig.js` / `MobAnimator.js` / `YawTurn.js` / `DeathPose.js`、`docs/agent-notes/animation.md`（B44/B45/B47）、`tests/nether-mobs.mjs`、`tests/end-dragon.mjs`、`tests/aether-mobs.mjs`、`tests/build44-mob-rig.mjs` / `build45-mob-turn.mjs` / `build47-mob-death.mjs`、GitHub Releases alpha-build-8 / 14 / 15 / 20、beta-build-44 / 45 / 47 发布说明。

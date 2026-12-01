@@ -4,6 +4,8 @@
 
 | 版本 | 发布日期 | tag | 主题 |
 |---|---|---|---|
+| Tiderift Beta Build 58 | 2026-12-01 | `beta-build-58` | 教程与成就（渐进解锁手册 + 19 项成就）+ 创造栏固定高度行距修复 |
+| Tiderift Beta Build 57 | 2026-12-01 | `beta-build-57` | 手感打磨：敌对生物局部寻路 / 创造栏固定高度 / 回响条去重叠 / 全景改额外内容展示 / GitLab Pages 流水线 |
 | Tiderift Beta Build 56 | 2026-11-26 | `beta-build-56` | 潮工与回响的交接（「魔幻现实」收官）：刻纹压印机 + 风压超载 + 四组合矩阵 + 性能与资源收尾 |
 | Tiderift Beta Build 55 | 2026-11-26 | `beta-build-55` | 回响探索：四维回响遗迹 + 四潮进阶（残片刻焦点）+ 回响碑文/游记/形制蓝图 |
 | Tiderift Beta Build 54 | 2026-11-24 | `beta-build-54` | 四潮齐备：雨潮回潮 + 无潮折步 + 焦点蓄力与失败反馈统一 + 死亡/换维规则 |
@@ -60,6 +62,31 @@
 | CubeWorld Alpha Build 3 | 2026-09-13 | `alpha-build-3` | 信标 + 玩家 buff 系统（Idea-2D-③） |
 | CubeWorld Alpha Build 2 | 2026-09-13 | `alpha-build-2` | 凋灵 Boss（Idea-2D-②） |
 | CubeWorld Alpha Build 1 | 2026-09-13 | `alpha-build-1` | 确立版本号规则，首次正式发布 |
+
+## Tiderift Beta Build 58 —— 教程与成就（手册 / 渐进解锁 / 创造栏行距）
+
+发布于 **2026-12-01**，tag `beta-build-58`。这一版给新玩家一本**按进度解锁的手册**，给老玩家一套**做过就记下**的成就；两者都不加方块、不改世界规则、不动协议。
+
+- **教程系统**（`src/core/Tutorial.js`，12 章：基础 10 + 额外内容 2）：从「基础操作」一路到「天域」，**条件触发、单向一次性解锁**；达成瞬间右上角弹青蓝横幅并播两声轻铃，未解锁章节显示标题与一行解锁提示。开局批量解锁（第 1 章与额外内容引导章）**静默**，只有后续满足条件才弹。手册入口为 **`H`** 键 + 暂停菜单「手册」，面板分「教程 / 成就」两页。
+- **成就系统**（`src/core/Achievements.js`，19 项：基础 14 + 工业 2 + 魔法 2 + 双开 1）：达成时金色横幅 + `audio.achievement()`；同帧多项经 `core/NoticeQueue.js` 排队，每条约 3.2 秒；手册「成就」页显示「已达成 n / m」，未达成只显示 `???`。事件只接在**成功路径**（挖穿、取走合成结果、取走烧炼产物、机器交互、交易、施法 / 风压超载、仪台调谐、到达维度），失败路径不计数。
+- **进度进存档**：新增 `progress` 字段（统计 / 章节 / 成就 / 到访维度 / 标记），`normalizeSaveData` 与 `SaveTransfer.sanitizeSaveData` 各净化一次，`_composeSwitchLoadData()` 显式透传——**换维不清零**；旧档缺字段 = 空进度，`SAVE_VERSION` 仍为 2。
+- **额外内容闸口**：章节 / 成就用 `requiresExtras` 归属，过滤走 `ExtraContent.isContentEnabled`；关闭模块的世界里**既不显示也不判定**（fail-closed）。
+- **联机会话级**：进度不进 `player_state`、不进房间快照、不升协议版本——换房或重新进房从零开始，写进[联机已知限制](Multiplayer-Limitations)。
+- **教程不解读世界观**：正文只写操作、配方与门槛，不写世界由来 / 纪年 / 势力 / 碑文；两套回归都设禁用词绊线。
+- **创造栏行距修复**：B57 把面板固定为 505px 后，内容不足一屏的分类出现行间大间隙——根因是固定高度网格未设 `align-content`，初值 `normal` 等同 `stretch`，剩余高度被均摊进 auto 行轨道（3 行时行距 104.66px，正确 44 + 2 = 46px）；有滚动条时反而正常。修法 `align-content: start` 加 `scrollbar-gutter: stable`，实测 8 个分类与搜索 159 / 186 项两种情形行距均 46px、网格宽 656px 恒定。
+- **回归**：新增 `build58-tutorial`(94) / `build58-achievements`(54) / `build58-inventory-gap`(15)；全量 `npm test` 全绿（**108 纯 node + 30 服务端 = 138 套件**）、`i18n-parity` 38814 条；浏览器实测新档砍树解锁链、双开世界 12 章 / 19 成就、全关世界 10 章 / 14 成就、换维与存读后进度保留。
+- **核心数字**：方块注册表 **240**（含空气，非空气 239）、物品 **150**、en **925** 键、MSG **91**、`PROTOCOL_VERSION=2`（本版零协议改动）。
+
+## Tiderift Beta Build 57 —— 打磨：寻路 / 创造栏 / 全景 / Pages 流水线
+
+发布于 **2026-12-01**，tag `beta-build-57`。四项互不相干的收尾，全部集中在「手感」与「工程」两侧。
+
+- **敌对生物局部寻路**（`src/entity/mobNavigation.js` 纯逻辑，注入 `solid()` 可测）：1 格台阶能上、2 格挡墙会绕。`classifyColumn` 把前方列分成 open / step / wall；1 格台阶起跳速度 8 → **9**（旧值欧拉积分后只有 0.94 格，够不到 1 格顶面）；2 格墙改走**轴向切向绕行**——近（0.55 格）/ 远（1.15 格）两个直行探测都通才回正，卡住先反向、反向也堵再换切向，每 0.6 秒检测位移换边。宽体怪（蜘蛛半宽 0.7）的采样线强制落在身体前缘之外，否则中心射线会落进相邻格漏判。**不要改回「目标方向 + 侧偏」的斜向绕行**：长墙会周期性翻转侧边（实测 1.4 秒抖一次、永远绕不过）。
+- **创造栏固定高度**（`InventoryScreen.renderCreative`）：面板 505px、物品网格 320px 固定，切换分类页签不再改变高度；生存物品栏仍自适应。
+- **回响条 / 蓄力条去重叠**：魔法 HUD 左移到 `calc(50% - 430px)`，与快捷栏左侧的飞行翅翼（`50% - 252px` 起 44px）留 8px 间隔；翅翼位置不动。
+- **主菜单全景改为额外内容展示**：B25 的「烘焙世界禁用结构」作废——种子 193 下潮工断坊 `(168,152)` 与主世界回响遗迹 `(168,136)` 只隔 16 格，机位放在两处连线侧向（约 48° 夹角、15~30 格），六面仍从**同一 center** 拍摄保证 cubemap 连续；找不到成对结构时退回多群系交界选点。
+- **GitLab Pages 流水线**（`.gitlab-ci.yml`）：新增 `pages` 作业（`npm ci` → `npm run build` → 把 `dist` 改名为 `public`，artifacts 收 `public/`，只在默认分支跑，20 分钟超时）。产物引用走 `vite.config.js` 的 `base: './'`，所以能挂在子路径下；仓库内任何文本都**不写运行环境细节**（域名、runner、内网拓扑），回归套件设禁词绊线。
+- **回归**：新增 `build57-polish`(77)；发布时全量 **105 纯 node + 30 服务端**，含真实 `Mob + EntityPhysics` 仿真（1 格台阶上到、2 格墙绕过全程不原地起跳）、全景种子与六面贴图、CI 作业形状与禁词。
 
 ## Tiderift Beta Build 56 —— 潮工与回响的交接（「魔幻现实」收官）
 
@@ -133,7 +160,7 @@
 - **回归**：新增 `extra-content-unit` / `industry-unit` / `magic-unit` / `docker-image-files` 与对应服务端套件；四组合浏览器实机矩阵（双双关 / 仅工业 / 仅魔法 / 双开）验证开关都有真实意义且互不牵连。
 - **兼容性**：存档版本不变（`SAVE_VERSION 2`）、协议版本不变（`PROTOCOL_VERSION 2`）；关闭额外内容的世界与上一版本行为一致（地形/结构/战利品有逐字节基线回归守护）。
 
-> **规划已交付**：Build 50 之后提交的 `docs/archives/extra-content-master-plan.md`（原 `docs/extra-content-master-plan.md`）规划的 B51–56 六个阶段已全部实施并发布，本文档已归档。实现侧防回退备忘见 `docs/agent-notes/extra-content.md`（18 篇备忘之一）。
+> **规划已交付**：Build 50 之后提交的 `docs/archives/extra-content-master-plan.md`（原 `docs/extra-content-master-plan.md`）规划的 B51–56 六个阶段已全部实施并发布，本文档已归档。实现侧防回退备忘见 `docs/agent-notes/extra-content.md`（现为 20 篇备忘之一）。
 
 ## Tiderift Beta Build 50 —— Docker 一体化镜像与 GHCR 多架构发布
 
@@ -522,4 +549,4 @@ New Horizon（新视野）三部曲的开篇，把「发现远方 → 修通航�
 - `src/version.js` 作为版本常量唯一来源（BUILD / VERSION_LABEL），主界面与游戏内左下角常驻显示
 - 版本号与发布规则写入项目 AGENTS.md
 
-> 素材来源：GitHub Releases（illagerCPR/Tiderift，tag alpha-build-1 ~ 28 与 beta-build-29 ~ 56 发布说明）、project-mc/src/version.js（`BUILD = 56`）、project-mc/docs/agent-notes/extra-content.md（B51–B56 分轮备忘，含实玩抓到的两个真 bug）、project-mc/docs/archives/extra-content-master-plan.md（已归档的 B51–56 规划稿）；本地实跑 `server/run-all-tests.sh`：104 纯 node + 30 服务端 = **134 套件全绿**
+> 素材来源：GitHub Releases（illagerCPR/Tiderift，tag alpha-build-1 ~ 28 与 beta-build-29 ~ 58 发布说明）、project-mc/src/version.js（`BUILD = 58`）、project-mc/docs/agent-notes/extra-content.md（B51–B56 分轮备忘，含实玩抓到的两个真 bug）、project-mc/docs/agent-notes/progress.md（B58 教程 / 成就 / 行距防回退备忘）、project-mc/docs/agent-notes/gitlab-pages.md（B57 Pages 流水线）、project-mc/docs/archives/build58-plan.md（B58 交付记录）、project-mc/docs/archives/extra-content-master-plan.md（已归档的 B51–56 规划稿）；本地实跑 `server/run-all-tests.sh`：108 纯 node + 30 服务端 = **138 套件全绿**、`i18n-parity` 38814 条

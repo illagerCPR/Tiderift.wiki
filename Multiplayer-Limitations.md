@@ -98,6 +98,14 @@ Tiderift 联机采用 thin-host 架构：服务器只做权威账本与消息中
 | 魔法的回响与冷却在服务器侧只做硬约束 | 沿用项目轻信任的玩家档案模型：服务器校验启用状态、形状、频率与冷却，**不扣回响、不判伤害**；PvP 一律走房间开关，并按烬矢满蓄 10 点封顶 |
 | 风压超载不产潮压、不产物品，且有界 | 同一条轴只吃一次、每维度最多 8 条、20 秒后回落、不进存档；它是效率增益，不是新资源 |
 
+## 手册进度（Build 58）
+
+| 现象 | 为什么这么设计 |
+|---|---|
+| 教程章节与成就进度**只在本次进房期间累计**，换房、断线重连或重新进房从零开始 | 它是本机展示层，不是世界状态：进度不进 `player_state`、不进房间快照、不升协议版本。要做跨会话同步得另开协议面并定义反作弊口径，单独立项 |
+| 房间里其他人**看不到**你解锁了哪些章节 / 达成了哪些成就 | 同上——没有广播通道，也没有"成就播报"；横幅只在本机屏幕上出现 |
+| 单机存档里的进度**不会**跟着你进联机房间 | 联机不读单机存档（thin-host 模型），两边各记各的；单机进度仍完整保存在存档里 |
+
 ## 管理与安全
 
 | 现象 | 为什么这么设计 |
@@ -113,4 +121,4 @@ Tiderift 联机采用 thin-host 架构：服务器只做权威账本与消息中
 
 这些边界的共同来源是同一个决定：服务器不重复模拟世界，各端用相同种子本地确定性生成 + 只同步增量。想深挖协议与实现，见 [联机协议](Network-Protocol)、[架构概览](Architecture-Overview)、[确定性世界生成](Deterministic-Worldgen) 与 [服务器内部实现](Server-Internals)。
 
-> 素材来源：README §已知限制（联机）、§Docker 部署；docs/agent-notes/multiplayer.md（阶段 10/11、Idea-2B/4B、B36 F-1/F-2 批次备忘）、journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 已知边界）、docker.md（B50 同源与容器边界）；Dockerfile、docker-compose.yml、src/net/lanStatus.js；GitHub Releases beta-build-34 ~ 37 / beta-build-50
+> 素材来源：README §已知限制（联机）、§Docker 部署；docs/agent-notes/multiplayer.md（阶段 10/11、Idea-2B/4B、B36 F-1/F-2 批次备忘）、journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 已知边界）、docker.md（B50 同源与容器边界）、progress.md（B58 §四：联机会话级、零协议面）；Dockerfile、docker-compose.yml、src/net/lanStatus.js；GitHub Releases beta-build-34 ~ 37 / beta-build-50 / beta-build-58

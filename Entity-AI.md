@@ -10,7 +10,7 @@
 |---|---|
 | `Entity.js` | 实体基类：`position` / `velocity` / `yaw` / `health` / `dead` 等公共字段（玩家与怪物共用） |
 | `EntityPhysics.js` | 通用实体物理：重力 + AABB 碰撞（`collide()`）、`moveAxis` 分轴移动 |
-| `Mob.js` | 单只怪物：类型字段展开、AI 状态机（chase/wander/attack/jump/burn/explode/lineOfSight）、朝向、Boss AI 分发 |
+| `Mob.js` | 单只怪物：类型字段展开、AI 状态机（chase/wander/attack/jump/burn/explode/lineOfSight）、朝向、Boss AI 分发；水平方向自 B57 起由 `_steerDirection` + `mobNavigation` 接管 |
 | `MobTextures.js` | `MobTypes` 类型注册表、各物种 box-parts 部件常量（`HUMANOID_PARTS` 等）、96×64 皮肤 atlas 生成 |
 | `MobManager.js` | 生成（`trySpawn`/`_spawnAt`）、每帧更新、渲染资源、受击/死亡结算、掉落物、联机事件收发 |
 | `RemotePlayer.js` | 远端玩家实体：方块人关节模型 + 时间戳插值 + 昵称/手持物/头顶快捷栏 |
@@ -52,6 +52,21 @@
 
 状态机覆盖 idle/wander/chase/attack/jump/burn/explode/lineOfSight：游荡、追击、近战（带受击击退）、亡灵白天燃烧（`burningInDay`）、苦力怕引信爆炸。扩展标记：`neutral`（受击激怒 25s + 16 格同族传播）、`flying`（物理跳过重力，竖直悬停控制；chase 对齐目标 y、游荡漂回 hoverBaseY、跳跃分支须 `!flying`）、`igniteOnHit`（命中点燃玩家，复用 `player.onFire`）、`witherOnHit`（命中附加凋零 II）。怪 vs 怪伤害统一走 `mobAttackMob`（伤害 + hitFlash + 击退）。
 
+### 局部寻路（Build 57）
+
+`src/entity/mobNavigation.js` 是**纯逻辑**模块（注入 `solid(bx,by,bz)`，node 可测），`Mob.chase` 的水平方向自 B57 起交给 `_steerDirection` 接管：
+
+| 函数 | 职责 |
+|---|---|
+| `classifyColumn` | 把前方列分成 open / step / wall：身体竖直区间内最低实心块顶面 ≤ 1 格且站上去后头部净空 → step；否则 wall |
+| `probeAhead` | 左 / 中 / 右三条横向采样取**最坏值**；采样距离强制 `max(dist, half + 0.15)`，保证落在身体前缘之外（宽体怪必须） |
+| `dirClearance` | 沿给定轴向逐格分类，返回可走连续距离（选绕行侧用） |
+| `chooseDetour` | 先判哪根轴被挡（±x / ±z），切线轴取另一根，比较两个符号的可走距离；平局看目标在切向哪一侧，再平局默认正侧。返回**轴向单位向量** |
+
+- step → 起跳 `MOB_JUMP_VELOCITY = 9`（旧值 8 欧拉后只有 0.94 格，够不到 1 格顶面）；wall → 贴墙轴向绕行，近（0.55 格）/ 远（1.15 格）两个直行探测都通才回正，绕行方向被堵（L 形墙角）先反向、反向也堵再重新选切向；每 0.6 秒检测水平位移，连续两次 < 0.12 格视为卡住并换边。
+- **不要改回「目标方向 + 侧偏」的斜向绕行**：长墙贴墙走时目标方向会随位置漂移，按目标方向算出的侧边会周期性翻转（实测 1.4 秒抖一次、永远绕不过长墙）；轴向切向只由「哪根轴被挡」决定，稳定。
+- 悬浮怪不跳，蜘蛛攀爬分支不变；村民逃跑分支的跳速也统一为同一常量。
+
 ### 创造/旁观豁免（Build 20）
 
 - **索敌排除**：`Mob.update` 通用索敌链入口统一 `playerTargetable = !player.creative && !player.spectator`——视线索敌与 aggro 死追两处目标选择、潜影贝射击入口、铁傀儡激怒追击分支全部排除（旁观此前会被追打只是 hurt() 无效，顺手修复）。
@@ -91,4 +106,4 @@
 5. **经验归属**：击杀经验只奖励**击杀端**且要求 `mob.playerHitAt`（attackMob 内打点）在 **5 秒窗口内**——仇恨杀村民等间接击杀不给；创造模式不加经验；掉落被 minTier 门控拒绝时挖矿经验同理不给（原版口径）。
 6. **弹射物语义对照**：箭矢 = **射端权威**（远端箭 `remote:true, dmg:0` 只做视觉，不结算伤害），事件式同步只广播初速、各端本地积分；凋灵之首 = **命中本地玩家本地结算**（同怪咬人语义），广播纯视觉（服务器仅转发 except 发起者），客户端生成远端弹射物后不再回播（防回声环）。
 
-> 素材来源：project-mc `docs/agent-notes/mobs-entities.md`（主体），辅以 `multiplayer.md` / `survival-items.md` 相关节与 `src/entity/` 源码抽查（Mob.js、MobManager.js、MobTextures.js、DragonAI.js、WitherAI.js、StormColossusAI.js、PlayerSkin.js、RemotePlayer.js）；GitHub Releases alpha-build-14 / 20 / 21
+> 素材来源：project-mc `docs/agent-notes/mobs-entities.md`（主体，含 B57 局部寻路节），辅以 `multiplayer.md` / `survival-items.md` 相关节与 `src/entity/` 源码抽查（Mob.js、mobNavigation.js、MobManager.js、MobTextures.js、DragonAI.js、WitherAI.js、StormColossusAI.js、PlayerSkin.js、RemotePlayer.js）；GitHub Releases alpha-build-14 / 20 / 21

@@ -1,6 +1,6 @@
 # 踩坑备忘集
 
-> 本页从 `docs/agent-notes/` 全部 **18 篇**批次备忘（Build 50 起含 `docker.md`，Build 56 起含 `extra-content.md`）中提炼**可跨任务复用的教训**，按主题分组检索，供改代码前自查与 code review 引用。
+> 本页从 `docs/agent-notes/` 全部 **20 篇**批次备忘（Build 50 起含 `docker.md`，Build 56 起含 `extra-content.md`，Build 57 起含 `gitlab-pages.md`，Build 58 起含 `progress.md`）中提炼**可跨任务复用的教训**，按主题分组检索，供改代码前自查与 code review 引用。
 >
 > - 每条格式：**现象 → 原因 → 正确做法**，括号内为出处笔记；系统设计本身见对应页面（[Rendering-Pipeline](Rendering-Pipeline)、[Network-Protocol](Network-Protocol)、[Docker-Deployment](Docker-Deployment) 等）。
 > - 素材没写的结论本页不收录；条目中的"勿回退"均有过实际翻车记录，改动相关代码前先读本页对应条目。
@@ -328,4 +328,20 @@
 - **机器界面沿用「点名台词」的临时 ID 记账** → 拓扑每次方块变化都会重建，自造网络 ID 会失效 → 过载账本按**被点的那一格**记（`"x,y,z" -> {left, rate}`），`evaluateNetworks` 时贴成 `comp.overload`；拆轴后只有含该格的子网继续过载。（B56）
 - **按 `children.length` 数创造栏搜索结果** → 无结果时会塞一个 `…` 占位 div，会把"没找到"数成 1 → 统计必须过滤占位节点。（B56）
 
-> 素材来源：project-mc `docs/agent-notes/` 全部 **18** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena、docker、extra-content 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 51–56 增补条目出自 `docs/agent-notes/extra-content.md`（§6–§14 各轮的防回退纪律与两个实玩真 bug）；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`；Build 38–49 增补条目出自 multiplayer.md（B38 L1/L2/L3、B48）、rendering-lighting.md（B39/B40/B41/B49）、ui-misc.md（B38 L1、B41、B43、B45、B49）、animation.md（B44–B47）、survival-items.md（B42/B48）、worldgen-structures.md（B46/B48）与 `docs/archives/lan-stage12-plan-b38.md`、`render-greedy-plan-b39.md`、`render-greedy-fix-b40.md`、`soul-skin-plan-b41.md`、`save-transfer-plan-b43.md`、`plan-b48.md`；Build 50 增补条目出自 `docs/agent-notes/docker.md`、`Dockerfile`、`.dockerignore`、`.github/workflows/docker.yml`、`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js` 源码核对，套件实跑（tests/ 83 套 + server/ 25 套；B50 两个扩展套件 17 + 126 断言）
+## 12. 手册、寻路与固定高度网格（Build 57–58）
+
+- **固定高度 `grid` 不写 `align-content`** → 初值 `normal` 等同 `stretch`，内容不足一屏时把剩余高度均摊进 auto 行轨道：3 行分类实测行距 **104.66px**（正确 44 + 2 = 46px），有滚动条时反而正常，于是表现为"只有部分分类行距大" → 任何固定高度的网格都要显式 `align-content: start`；再用 `scrollbar-gutter: stable` 让有无滚动条时宽度一致。（B58）
+- **把行距问题归因于"分类物品少"** → 与物品数量无关，是剩余高度的分配方式；修完要按 44 + 2 复算几何契约，别只看截图。（B58）
+- **1 格台阶沿用旧跳速 8** → 欧拉积分后实际只上升约 0.94 格，1 格顶面（+1.0）永远够不到 → `MOB_JUMP_VELOCITY = 9`（与玩家一致，理论 1.27 格、60fps 欧拉后约 1.19），村民逃跑分支同步。（B57）
+- **绕行用"目标方向 + 侧偏"** → 长墙贴墙走时目标方向随位置漂移，侧边周期性翻转（实测 1.4 秒抖一次、永远绕不过）→ 绕行方向只由"哪根轴被挡"决定，用**轴向切向**；近 / 远两个直行探测都通才回正，每 0.6 秒位移 < 0.12 格判定卡住并换边。（B57）
+- **宽体怪只探中心一点** → 蜘蛛半宽 0.7 贴柱角时中心射线落进相邻格，漏判后原地硬顶 → 左 / 中 / 右三采样取最坏值，采样距离强制 `max(dist, half + 0.15)`，保证采样线落在身体前缘之外。（B57）
+- **新增的进度字段没加换维透传** → 下界 / 末地 / 天域往返一次就清零 → `_composeSwitchLoadData()` 必须显式透传 `progress`（与 journal / waymarks / ruins 同类陷阱）。（B58）
+- **把统计钩子挂进 `World.setBlock` 或失败路径** → 读档回放、远端同步、回响不足、背包满都会被算成"做过" → 只挂**成功路径**的事件入口，维度变化走 0.5s 轮询。（B58）
+- **新增章节 / 成就忘了登记动态文本键** → `t(def.title)` 扫不到静态字面量，10 个语言包全漏、界面静默回落中文 → 定义表导出 `TUTORIAL_TEXT_KEYS` / `ACHIEVEMENT_TEXT_KEYS` 并在 `i18n-parity` 动态键表登记。（B58）
+- **教程里写世界观** → 用户硬口径：手册只讲怎么做；回归网对文本做禁用词绊线（裂潮 / 原初 / 一潮三分 / 誓约 / 候潮 / 潮冢 / 拾遗者 / 纪元 / 末潮 / 彼岸）。（B58）
+- **改了全景烘焙世界的结构清单却没同步旧断言** → B25 的「禁结构」断言会假失败 → 同步改成「恢复结构」，并让 B57 套件守种子 / 双清单 / 单机位 / 六面贴图。（B57）
+- **`pages` 作业只产出 artifacts 不声明 `pages: true`** → GitLab 不会把它发布成站点 → 作业名必须是 `pages` 且显式声明；产物目录只认 `public/`，Vite 的 `dist` 要改名。（B57）
+- **把 `base` 改回 `'/'`** → 项目站挂在子路径下时脚本 / 样式 / 贴图全部 404 → 保持 `base: './'` 的相对路径。（B57）
+- **在仓库文本里写运行环境细节** → 既会泄漏内网拓扑，也会被回归的禁词绊线拦下 → 域名 / 端口 / runner / 内网信息只留在运行环境侧。（B57）
+
+> 素材来源：project-mc `docs/agent-notes/` 全部 **20** 篇批次备忘（worldgen-structures、dimensions-portals、survival-items、mobs-entities、rendering-lighting、multiplayer、ui-misc、journal、waymarks、races、blueprints、ruins、phenomena、docker、extra-content 等），个别运维条目取自 project-mc `README.md`；Build 5–23 增补条目出自各篇末尾新增的批次备忘；Build 51–56 增补条目出自 `docs/agent-notes/extra-content.md`（§6–§14 各轮的防回退纪律与两个实玩真 bug）；Build 57 增补条目出自 `docs/agent-notes/mobs-entities.md`（B57 局部寻路）、`ui-misc.md`（B57 创造栏与 HUD）、`worldgen-structures.md`（B57 全景）与 `gitlab-pages.md`（B57 Pages）；Build 58 增补条目出自 `docs/agent-notes/progress.md`（§二–§九：条件 DSL、事件接线、持久化、闸口、横幅、手册与 CSS 陷阱）；Build 30–33 增补条目出自 `docs/archives/improvement-audit-b30.md` 修复批次（S/F/E 编号）、`improvement-audit-b32.md` 与各套件头注释；Build 34–37 增补条目出自 journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md 与 `docs/archives/new-horizon-plan-b34.md`、`new-horizon-plan-b35-37.md`；Build 38–49 增补条目出自 multiplayer.md（B38 L1/L2/L3、B48）、rendering-lighting.md（B39/B40/B41/B49）、ui-misc.md（B38 L1、B41、B43、B45、B49）、animation.md（B44–B47）、survival-items.md（B42/B48）、worldgen-structures.md（B46/B48）与 `docs/archives/lan-stage12-plan-b38.md`、`render-greedy-plan-b39.md`、`render-greedy-fix-b40.md`、`soul-skin-plan-b41.md`、`save-transfer-plan-b43.md`、`plan-b48.md`；Build 50 增补条目出自 `docs/agent-notes/docker.md`、`Dockerfile`、`.dockerignore`、`.github/workflows/docker.yml`、`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js` 源码核对，套件实跑（tests/ 83 套 + server/ 25 套；B50 两个扩展套件 17 + 126 断言）

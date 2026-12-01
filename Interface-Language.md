@@ -36,7 +36,7 @@ Tiderift 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，B
 
 ## 实现要点（给开发者）
 
-- **模块**：`src/i18n/index.js`（`t` / `initLocale` / `setLocale` / `onLocaleChange` / `LOCALES` / `localeLabel`）+ `src/i18n/locales/` 十个语言包（以 `en.js` 键集为基准，**678 键**；Build 24 LAN +4、Build 27 睡眠消息 +3、Build 34–37 New Horizon 分四批共 +219、Build 38–49 分多批再 +45）；语言选择持久化在 `Settings.language`（`loadSettings` 白名单校验，非法值回落 zh-CN），`main.js` 启动时最先 `initLocale()`。
+- **模块**：`src/i18n/index.js`（`t` / `initLocale` / `setLocale` / `onLocaleChange` / `LOCALES` / `localeLabel`）+ `src/i18n/locales/` 十个语言包（以 `en.js` 键集为基准，**925 键**；Build 24 LAN +4、Build 27 睡眠消息 +3、Build 34–37 New Horizon 分四批共 +219、Build 38–49 分多批再 +45、B51–B56 额外内容 +147、B57–B58 手册与成就 +100）；语言选择持久化在 `Settings.language`（`loadSettings` 白名单校验，非法值回落 zh-CN），`main.js` 启动时最先 `initLocale()`。
 - **键约定**：`t()` 以**简体中文原文为键**（如 `t('单人游戏')`）——zh-CN 零字典直接返回原文，其余语言查包、缺项回落原文，支持 `{name}` 占位符插值。新加界面文本时各语言包要同步补键（正则扫 `t('…')` 字面量与 en.js 键集比对可做全量审计，`tests/i18n-parity.mjs` 兜底）。
 - **例外：F3 调试屏不进 i18n**（Build 49）：技术面板的标签恒英文（字段会随调试需要不断增加，每加一行翻 10 个语言包不现实），数值里的生物群系 / 维度 / 方块名仍走 `t()`，与信息栏同源。新增调试字段时**不要**往语言包加键。
 - **名称字典**：`src/i18n/names.js` 的 `NAME_I18N[注册名] = 十一列数组`（简 / 繁 / En / Fr / De / Ja / Ko / Ar / Ru / Es / Pt），共 **322 条**（Build 46 增加草径，Build 51–56 增加 16 种潮工/回响方块与 10 种焦点物品）；`src/i18n/name.js` 的 `tName(name, fallback)` 按语言 id 映射列下标，缺项回落注册侧简体。注册侧数据（`BlockCN` / `ItemCN` / `MobTypes.displayName`）保持简体不动，出口处翻译；names.js 扩列用逐行变换脚本 + 前列深度比对断言，勿手抄。
@@ -50,4 +50,4 @@ Tiderift 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，B
 - [方块图鉴](Blocks) / [物品图鉴](Items) / [生物图鉴](Mobs) —— 名称已按语言切换
 - [踩坑备忘集](Known-Pitfalls) —— i18n 批次踩坑
 
-> 素材来源：GitHub Releases（illagerCPR/Tiderift，alpha-build-5 / 6 / 7 / 9 / 13、beta-build-34 ~ 56 发布说明；B51–B56 两批各扩 ten-语文案（机器原因码、施法失败码、残片与进阶 lore、回响碑文）与 en 键 678 → **825**）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；源码实测（en **678** 键 / names **302** 条 ×11 列）；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 / 9 / 13 批次备忘）、journal.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 新文案）、ui-misc.md（B42 更名 / B43 导入文案 / B49 面板）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）
+> 素材来源：GitHub Releases（illagerCPR/Tiderift，alpha-build-5 / 6 / 7 / 9 / 13、beta-build-34 ~ 58 发布说明；B51–B56 两批各扩 ten-语文案（机器原因码、施法失败码、残片与进阶 lore、回响碑文）与 en 键 678 → **825**；B58 教程 12 章正文 + 成就 19 项名称与说明再 +100 → **925**）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；源码实测（en **925** 键 / names **322** 条 ×11 列）；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 / 9 / 13 批次备忘）、journal.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 新文案）、ui-misc.md（B42 更名 / B43 导入文案 / B49 面板）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）

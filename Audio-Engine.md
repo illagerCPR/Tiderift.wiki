@@ -77,6 +77,15 @@ Tiderift 没有任何音频文件：全部音效、怪物语音、风声与 BGM 
 - 材质取 `_blockUnderFoot()`：贴脚格 → 脚下 0.45m 兜底（流体不算材质）。
 - 跨帧状态 `_wasOnGround/_prevFallSpeed/_stepDist` 是 Game 共享型字段，数值零值无害，构造函数无需重置。
 
+### 手册与成就音效（Build 58）
+
+| 事件 | 方法 | 触发锚点 |
+|---|---|---|
+| 教程章节解锁 | `chapterUnlocked()` | 章节**首次**解锁时（两声轻铃；开局批量解锁静默，不播） |
+| 成就达成 | `achievement()` | 成就**首次**达成时（上行三音 + 高次噪片，与金色横幅同帧） |
+
+两者都是一次性短音，由 `ProgressSystem` 在派发解锁/达成时调用；`AudioContext` 未解锁时静默早退（不为它加 fallback 计时器）。
+
 ## 怪物语音
 
 | 机制 | 行为 |
@@ -125,4 +134,4 @@ Tiderift 没有任何音频文件：全部音效、怪物语音、风声与 BGM 
 
 [渲染管线](Rendering-Pipeline) · [架构总览](Architecture-Overview) · [Mobs](Mobs) · [Entity-AI](Entity-AI) · [Testing-Guide](Testing-Guide) · [Known-Pitfalls](Known-Pitfalls)
 
-> 素材来源：docs/agent-notes/ui-misc.md（Idea-3A 音频底座 / Idea-3A-② 怪物音·脚步·BGM）；project-mc/README.md（§特性列表"程序化音频"）；src/audio/AudioEngine.js、src/player/Game.js（音频接线处）结构抽查
+> 素材来源：docs/agent-notes/ui-misc.md（Idea-3A 音频底座 / Idea-3A-② 怪物音·脚步·BGM）、docs/agent-notes/progress.md（B58 章节解锁 / 成就音效）；project-mc/README.md（§特性列表"程序化音频"）；src/audio/AudioEngine.js、src/player/Game.js（音频接线处）、src/player/ProgressSystem.js（B58 音效调用点）结构抽查

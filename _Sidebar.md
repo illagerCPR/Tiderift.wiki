@@ -4,6 +4,7 @@
 - [快速开始](Quick-Start)
 - [游戏模式](Game-Modes)
 - [操作与键位](Controls)
+- [游戏内手册](Guide)
 - [界面与多语言](Interface-Language)
 - [背包与合成](Inventory-Crafting)
 - [生存机制](Survival-Mechanics)

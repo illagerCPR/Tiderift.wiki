@@ -39,6 +39,12 @@ Node.js 18 及以上（开发与 CI 以 **Node 26** 验证）与 npm，无其他
 **Q：命令面板（C 键）打不开？**
 仅创建存档时勾选了「**启用命令**」的存档可用，该开关存档创建时一次性确定。见[命令面板](Commands-Panel)。
 
+**Q：进游戏后不知道先干什么？**
+按 **`H`** 打开游戏内手册（暂停菜单也有「手册」按钮）：教程章节会跟着你的进度一章章解锁，解锁时右上角弹一条青蓝横幅。第一页「基础操作」开局就有，砍下第一根原木会解锁「木材与工作台」。见[游戏内手册](Guide)。
+
+**Q：手册里的章节 / 成就为什么是锁着或 `???`？**
+它们是**渐进解锁**的：教程章节达到条件才解锁，未解锁时显示标题与一行提示（告诉你下一步做什么）；成就未达成只显示 `???`，不提前剧透条件。达成瞬间会弹横幅并播音效，之后随时可在手册里回看。
+
 **Q：床重生为什么联机没用？**
 床设置重生点**仅单机生效**；联机时重生位置由服务器协调。见[生存机制](Survival-Mechanics)。
 
@@ -98,6 +104,9 @@ Node.js 18 及以上（开发与 CI 以 **Node 26** 验证）与 npm，无其他
 **Q：连不上服务器？**
 按顺序检查：① 开房机已启动房间服务器（源码 `./start.sh server` 或 Docker 容器，地址均为 `ws://<开房机IP>:3001/ws`）；② 页面与开房机同主机时 Build 50 会自动取当前主机名，无需填 IP；页面在别的机器/CDN，或浏览器存过旧地址时，到主界面「LAN 默认服务器设置」把开房机 IP **设为默认服务器**（联机页没有地址输入框）；③ Windows 防火墙已放行 **TCP 3001**；④ 房间名**完全一致**（同名=同一世界，不同名完全隔离）。详见[局域网联机](Multiplayer-Guide)。
 
+**Q：联机时手册进度会保留吗？**
+不会跨房间保留：教程与成就进度是**本机会话级**的，换房、断线重连或重新进房都从零开始，也不随服务器或账号保存；单机存档里的进度则随存档保存。见[联机已知限制](Multiplayer-Limitations)。
+
 **Q：服务器重启后世界还在吗？**
 在。世界按房间名落盘到 `server/world/`，重启后进**相同房间名**自动恢复；换世界只需换一个房间名。
 
@@ -128,7 +137,7 @@ Node.js 18 及以上（开发与 CI 以 **Node 26** 验证）与 npm，无其他
 面板可手动下载房间备份；自动备份的间隔与保留数在配置中调整（`backupIntervalMinutes` / `backupKeep`）。恢复步骤见[服主运维](Server-Hosting)。
 
 **Q：怎么验证部署没问题？**
-运行 `./server/run-all-tests.sh`（或 `npm test`）一键回归（清状态 → 起服 → **25** 个服务端套件 → 停服；另有 **83** 个纯 node 确定性套件先跑；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
+运行 `./server/run-all-tests.sh`（或 `npm test`）一键回归（先跑 **108** 个纯 node 确定性套件，再清状态、起服、跑 **30** 个服务端套件、停服，合计 **138** 个；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
 
 ## 额外内容：工业与魔法（Build 51–56）
 
@@ -140,6 +149,9 @@ A：可以分别开关，四种组合都成立。工业与魔法**各自都能�
 
 **Q：为什么我的世界里造不出潮压锅炉 / 焦点？**
 A：先确认这个世界建的时候开了对应模块。关闭模块的世界里，该模块的方块与物品不出现在创造栏、合不出来、放不下，服务器也会拒绝写入——这是归属闸口（fail-closed），不是 bug。
+
+**Q：开了工业 / 魔法，为什么手册里没有对应章节？**
+额外内容的教程章节与成就是**按世界清单**出现的：只有在建世界时勾选了对应模块，「潮工入门」「回响入门」两章与工业 / 魔法成就才会显示并判定；关掉的世界里它们不显示，也不会被触发。旧存档与新世界各自独立。见[游戏内手册](Guide)。
 
 **Q：回响用完了怎么办？**
 A：用**回响仪台**右键消耗 1 级经验换 25 点回响（上限 100）；脱战每 6 秒还会恢复 1 点。回响在死亡与换维时**都保留**，冷却也一样（不能靠跳崖刷新）。
@@ -191,4 +203,4 @@ Build 47 给飞行前倾加了阻尼：起飞与松手都有过渡（单帧最�
 **Q：怎么才能看到自己的皮肤袖子？**
 第一人称手臂在 Build 46 起支持第二层皮肤（袖子）。**默认皮肤的第二层是全透明的**，所以默认外观没有袖子——这是原版语义，不是 bug；换成带 overlay 像素的皮肤就能看到。
 
-> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Web-Deploy / Docker-Deployment / License / Changelog）与项目规划稿 `docs/extra-content-master-plan.md`（仅规划，未实施）提炼。
+> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Guide / Web-Deploy / Docker-Deployment / License / Changelog）提炼；教程与成就问答出自 `src/core/Tutorial.js` / `src/core/Achievements.js` 与 `docs/agent-notes/progress.md`（B58），套件数量以 `server/run-all-tests.sh` 实跑为准（108 + 30 = 138）；`docs/archives/extra-content-master-plan.md` 已归档，B51–56 已全部交付。
