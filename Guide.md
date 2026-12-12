@@ -81,6 +81,7 @@ Build 58 起，游戏里多了一本**手册**：按 **H**（或暂停菜单里�
 | 导出 / 导入存档 | 随存档一起走；导入时显式净化（未知 id 丢弃、计数夹取） |
 | 旧存档 | 缺 `progress` 字段 = 空进度，不丢任何旧内容、不升存档版本 |
 | **联机** | **本局会话级**：不写单机存档、不进协议、不随房间或账号保存——换房或重新进房从零开始 |
+| **锁定（Build 62）** | 启用命令的单机存档可在命令面板「教程与成就」卡里「锁定全部」：该类别被**冻结**，已解锁项清空且不再自动补齐；冻结位随存档保存，读档后仍然锁定 |
 
 界面里的横幅、章节列表与计数都是**本机展示层**；服务器不知道你解锁了什么，也不会校验它。
 
@@ -99,4 +100,4 @@ Build 58 起，游戏里多了一本**手册**：按 **H**（或暂停菜单里�
 - [联机已知限制](Multiplayer-Limitations) —— 为什么联机进度不保留
 - [工业：潮工](Industry) / [魔法：四潮回响](Magic) —— 额外内容章节讲的是什么
 
-> 素材来源：project-mc/src/core/Tutorial.js（12 章定义与条件 DSL）、src/core/Achievements.js（19 项成就表）、src/core/ProgressState.js（统计/解锁集合/净化）、src/player/ProgressSystem.js（事件接线与 0.5s 轮询）、src/ui/GuideScreen.js（手册面板与页签）、src/ui/NoticeBanner.js + src/core/NoticeQueue.js（横幅队列，`NOTICE_DURATION = 3.2`）、src/core/SaveSystem.js（`progress` 字段）、src/core/SaveTransfer.js（导入净化）、src/audio/AudioEngine.js（`achievement()` / `chapterUnlocked()`）；docs/agent-notes/progress.md（B58 防回退备忘）、docs/archives/build58-plan.md（交付记录与实测）；GitHub Release beta-build-58
+> 素材来源：project-mc/src/core/Tutorial.js（12 章定义与条件 DSL）、src/core/Achievements.js（19 项成就表）、src/core/ProgressState.js（统计/解锁集合/净化）、src/player/ProgressSystem.js（事件接线与 0.5s 轮询）、src/ui/GuideScreen.js（手册面板与页签）、src/ui/NoticeBanner.js + src/core/NoticeQueue.js（横幅队列，`NOTICE_DURATION = 3.2`）、src/core/SaveSystem.js（`progress` 字段）、src/core/SaveTransfer.js（导入净化）、src/audio/AudioEngine.js（`achievement()` / `chapterUnlocked()`）；docs/agent-notes/progress.md（B58 防回退备忘、B62 §十一 进度锁定）、docs/archives/build58-plan.md（交付记录与实测）；GitHub Release beta-build-58

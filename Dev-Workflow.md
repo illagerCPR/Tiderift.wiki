@@ -11,7 +11,7 @@
 | 服务器依赖 | `npm install --prefix server ws`；`./start.sh server` 缺依赖时会自动在 `server/` 下 npm install |
 | 技术栈 | Vite 5 + Three.js 0.160，纯 vanilla JS（ESM 原生导入）；无 TypeScript、无 lint、无 typecheck、无测试框架（server 包名 `tiderift-server`） |
 | 平台 | 双平台对标：Windows（PowerShell 5.1，`start.cmd`）与 Linux/macOS（bash，`start.sh`） |
-| 文档分工 | README 只留用户向内容（Build 31 批次四出仓；Build 40 `348d79a` 再精简到 146 行，后续补回至 Build 58 的 **371 行**（B58 新增「教程与成就」节与 `H` 键），新增 Docker 部署节）；开发者四节（含开发命令与回归明细）在 `docs/development.md` |
+| 文档分工 | README 只留用户向内容（Build 31 批次四出仓；Build 40 `348d79a` 再精简到 146 行，Build 58 补回「教程与成就」节，Build 63 补中英双语与贡献指南后为 **384 行**，另有 `README_en-US.md` **343 行**、`CONTRIBUTING.md` **201 行**）；开发者四节（含开发命令与回归明细）在 `docs/development.md`（**230 行**） |
 | 许可证 | **AGPL-3.0**（`package.json` 的 `license` 字段 + 根目录 `LICENSE`）；第三方组件声明在 `THIRD-PARTY-NOTICES.md`。见[开源协议](License) |
 
 ## 开发命令
@@ -52,10 +52,11 @@
 | 工作流 | 触发 | 作用 |
 |---|---|---|
 | `ci.yml` | push `master` / PR / 手动 | 语法检查 + 构建 + 全套件（**不再部署**） |
-| `deploy-pages.yml` | **Release 发布** / 手动 `workflow_dispatch` | 构建并部署到 GitHub Pages |
-| `docker.yml` | push `master` / push `beta-build-*` / **Release 发布** / PR / 手动 | 构建并推送 GHCR 一体化镜像（客户端 + 服务器）；PR 只构建 |
+| `release.yml`（B63 新增） | push `beta-build-*` tag / 手动 | 构建前端 → 打包 `dist`（tar.gz + zip + `SHA256SUMS`）→ 按 Conventional Commits 生成说明 → 创建/更新 GitHub Release |
+| `deploy-pages.yml` | push `beta-build-*` tag / 手动 | 构建并部署到 GitHub Pages |
+| `docker.yml` | push `master` / push `beta-build-*` tag / PR / 手动 | 构建并推送 GHCR 一体化镜像；PR 只构建，master 出 `:master`，tag 出正式版 |
 
-要点：**push master 只跑 CI，不自动更新 Pages**；线上 Pages 永远是"某个已发布 tag 的构建"。Docker 与 Pages 是两条独立发布路径：push master 会更新 `:master` 开发镜像，正式版本镜像由 `beta-build-*` tag 或 Release 发布更新；推送后应分别确认 Pages 与 Docker Image 两个工作流都成功，不能只看普通 CI。`github-pages` 环境策略 = 分支 `master` + tag `*`（`*` 不跨 `/`，改用 `release/1.0` 这类 tag 时要补 `*/*`）。手动补发/回滚：`gh workflow run deploy-pages.yml --repo illagerCPR/Tiderift --ref <tag 或 master>`。部署细节见[在线试玩与站点部署](Web-Deploy)与[Docker 一体化部署](Docker-Deployment)。
+要点：**push master 只跑 CI，不自动更新 Pages / Release**；线上 Pages 永远是"某个已发布 tag 的构建"。**B63 起三条发布工作流统一以 tag push 为触发点**——这是有意为之：Release 由 `release.yml` 用仓库 `GITHUB_TOKEN` 创建，而 GitHub 不会为 `GITHUB_TOKEN` 触发的事件再生 workflow run（防递归），`release: published` 永远收不到自动创建的 Release；同时避免 `push: tags` 与 `release: published` 撞进同一个 concurrency group 互相取消（旧版发布后仓库首页红叉的根因）。一次 tag push 同时触发三条互不依赖的流水线，推送后应分别确认 Release / Pages / Docker Image 三个工作流都成功。`github-pages` 环境策略 = 分支 `master` + tag `*`（`*` 不跨 `/`，改用 `release/1.0` 这类 tag 时要补 `*/*`）。手动补发/回滚：`gh workflow run deploy-pages.yml --repo illagerCPR/Tiderift --ref <tag 或 master>`。部署细节见[在线试玩与站点部署](Web-Deploy)与[Docker 一体化部署](Docker-Deployment)。
 
 ## 交付纪律
 
@@ -77,9 +78,13 @@
 - 发布命令（tag 指向已绿的 master 提交；Build 29 起 tag 前缀 `beta-build-`，仓库已更名 `illagerCPR/Tiderift`、旧 URL 自动重定向）：
 
 ```bash
-gh release create beta-build-<X> --repo illagerCPR/Tiderift \
-  --title "Tiderift Beta Build <X>" --notes "<本批内容简述>"
+git tag -s beta-build-<X> -m "Tiderift Beta Build <X>"
+git push origin beta-build-<X>
+# 之后由 release.yml 自动生成说明并创建 Release，无需手工 gh release create
 ```
+
+- **B63 起 Release 说明自动生成**：`scripts/release-notes.mjs` 读上一个发布 tag 到当前 tag 的提交，按 Conventional Commits 分成「新功能 / 修复 / 性能 / 重构 / 文档 / 测试 / 构建 / 持续集成 / 发布 / 其他」章节，未知 type 归「其他」；`--platform gitlab` 形态不列产物表、对比链接走 `/-/compare/`。手写说明会漏条目、也会让中英文 README 与 Release 页各说各的，所以不再手工维护。
+- **GitLab 镜像侧同样 tag 触发**（B64）：`.gitlab-ci.yml` 只在 `beta-build-<X>` tag 上跑 `release` 与 `pages` 两个作业；`release` 作业先核对 `src/version.js` 的 `BUILD` 与 tag 号一致（不一致整条流水线失败、站点不发），再用 `scripts/gitlab-release.mjs` 以 `CI_JOB_TOKEN` 调 REST API 创建/更新 Release。分支提交零作业——日常 CI 与产物打包在主仓库侧完成。
 
 ### 修正已发布 tag 的正确姿势
 
@@ -87,12 +92,12 @@ gh release create beta-build-<X> --repo illagerCPR/Tiderift \
 
 1. 本地 `git tag <tag> <sha>`；
 2. `git push origin refs/tags/<tag>`；
-3. 再 `gh release create <tag> ...`（**不带** `--target`）。
+3. 再创建 Release（`gh release create <tag> ...`，**不带** `--target`；B63 起也可直接推 tag 交给 `release.yml`）。
 
 ## 批次备忘制度
 
 - 额外内容（工业 / 魔法）的任何改动前**必读** `docs/agent-notes/extra-content.md`：注册永远全量、清单显式传递、五道归属闸口、单点真值表（`content/industry/defs.js` / `content/magic/defs.js`）四条纪律违反即回退。
-- 改动某子系统前**必须先读** `docs/agent-notes/` 对应主题文件（索引表见 `AGENTS.md`「批次备忘索引」）：`worldgen-structures.md`（地形/结构/群系/loot）、`dimensions-portals.md`（维度/传送门/下界/末地）、`survival-items.md`（生存/工具/合成）、`mobs-entities.md`（怪物/AI/建模）、`rendering-lighting.md`（渲染/光照/材质）、`multiplayer.md`（联机协议/管理面板/漏斗与熔炉）、`ui-misc.md`（菜单/UI/音频/存档迁移/槽位底纹/调试屏）、`animation.md`（动作/骨架/转身/死亡/手臂分层）、New Horizon 的 `journal.md`（游记）、`waymarks.md`（旧航路）、`races.md`（赛道）、`blueprints.md`（蓝图）、`ruins.md`（机关房）、`phenomena.md`（潮候）、`docker.md`（Build 50 镜像、同源静态托管、`TIDERIFT_DATA_DIR` 与多架构构建）、`progress.md`（B58 教程 / 成就 / 手册 / 固定高度网格）、`gitlab-pages.md`（B57 GitLab Pages 作业形状与禁词纪律），以及 `fluid-sim.md`（流体）与 `world-ledger.md`（账本索引）；共 **20 篇**；
+- 改动某子系统前**必须先读** `docs/agent-notes/` 对应主题文件（索引表见 `AGENTS.md`「批次备忘索引」）：`worldgen-structures.md`（地形/结构/群系/loot）、`dimensions-portals.md`（维度/传送门/下界/末地）、`survival-items.md`（生存/工具/合成）、`mobs-entities.md`（怪物/AI/建模）、`rendering-lighting.md`（渲染/光照/材质）、`multiplayer.md`（联机协议/管理面板/漏斗与熔炉）、`ui-misc.md`（菜单/UI/音频/存档迁移/槽位底纹/调试屏）、`animation.md`（动作/骨架/转身/死亡/手臂分层）、New Horizon 的 `journal.md`（游记）、`waymarks.md`（旧航路）、`races.md`（赛道）、`blueprints.md`（蓝图）、`ruins.md`（机关房）、`phenomena.md`（潮候）、`docker.md`（Build 50 镜像、同源静态托管、`TIDERIFT_DATA_DIR` 与多架构构建）、`progress.md`（B58 教程 / 成就 / 手册 / 固定高度网格）、`gitlab-pages.md`（B57 GitLab Pages 作业形状与禁词纪律），以及 `fluid-sim.md`（流体）与 `world-ledger.md`（账本索引）、`movement.md`（B62 蹲伏与移动手感）；共 **21 篇**；
 - 新批次的踩坑备忘**追加到对应主题文件**，并同步更新 `AGENTS.md` 索引表；**禁止**直接追加到 `AGENTS.md`（全局级陷阱除外）；
 - **`AGENTS.md` 预算 65536 字节**：会话注入超限会被**静默截断**——因此备忘原文一律搬移到 `docs/agent-notes/` 控制体积，`AGENTS.md` 只保留每轮会话必需内容与索引表；
 - **文档归档约定（2026-10-23 起）**：已交付的审计 / 计划 / 设计稿用 `git mv` 移入 **`docs/archives/`**（只读留档，不再续写）；活文档不进归档——`README.md`、`AGENTS.md`、`docs/TODO.md`、`docs/bug.md`、`docs/development.md`、`docs/worldview.md`、`docs/lan-multiplayer-design.md`、`docs/agent-notes/` 与在办计划。归档后必须同步改完仓库内所有引用路径（含 `src/` 注释里的文档引用）。
@@ -124,4 +129,4 @@ gh release create beta-build-<X> --repo illagerCPR/Tiderift \
 - [已知陷阱](Known-Pitfalls) —— 高危 bug 与批次踩坑速查
 - [更新日志](Changelog) —— 各批次与 Release 记录
 
-> 素材来源：`AGENTS.md`（全文，含发布授权、文档归档约定、Build 50 Docker 部署与规划稿纪律）；README §快速开始/§开发命令/§Docker 部署；`.github/workflows/ci.yml`、`.github/workflows/deploy-pages.yml`、`.github/workflows/docker.yml`；`Dockerfile`、`docker-compose.yml`；`docs/agent-notes/`（17 篇备忘索引与体积纪律，含 docker.md）；`docs/archives/`（已交付计划归档）；`docs/extra-content-master-plan.md`（B51–56 规划，未实施）；docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md（多里程碑一 Build 节奏）；GitHub Releases beta-build-33 ~ 50
+> 素材来源：`AGENTS.md`（全文，含发布授权、文档归档约定、Build 50 Docker 部署与规划稿纪律）；README §快速开始/§开发命令/§Docker 部署；`.github/workflows/ci.yml`、`.github/workflows/release.yml`（B63 自动发布）、`.github/workflows/deploy-pages.yml`、`.github/workflows/docker.yml`、`.gitlab-ci.yml`（B64 tag 触发）、`scripts/release-notes.mjs`、`scripts/gitlab-release.mjs`；`Dockerfile`、`docker-compose.yml`；`docs/agent-notes/`（**21** 篇备忘索引与体积纪律，含 docker.md / progress.md / gitlab-pages.md / movement.md）；`docs/archives/`（已交付计划归档：render-lighting-plan-b59.md、plan-b60.md、plan-b61.md 等）；docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md（多里程碑一 Build 节奏）；`README.md`（384 行）/`README_en-US.md`（343 行）/`CONTRIBUTING.md`（201 行）/`docs/development.md`（230 行）；GitHub Releases beta-build-33 ~ 64

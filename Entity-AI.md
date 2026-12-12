@@ -67,11 +67,14 @@
 - **不要改回「目标方向 + 侧偏」的斜向绕行**：长墙贴墙走时目标方向会随位置漂移，按目标方向算出的侧边会周期性翻转（实测 1.4 秒抖一次、永远绕不过长墙）；轴向切向只由「哪根轴被挡」决定，稳定。
 - 悬浮怪不跳，蜘蛛攀爬分支不变；村民逃跑分支的跳速也统一为同一常量。
 
-### 创造/旁观豁免（Build 20）
+### 创造/旁观豁免（Build 20；Build 62 补全）
 
 - **索敌排除**：`Mob.update` 通用索敌链入口统一 `playerTargetable = !player.creative && !player.spectator`——视线索敌与 aggro 死追两处目标选择、潜影贝射击入口、铁傀儡激怒追击分支全部排除（旁观此前会被追打只是 hurt() 无效，顺手修复）。
 - **激怒排除**：`MobManager.attackMob(origin, dir, maxDist, damage, opts)` 新增 `opts.provoke`（缺省 true 零漂移）——创造玩家命中仍生效（伤害 / 击退 / 受击反馈 / 掉落）但不设置 neutral / guardian 激怒；创造分支挖星髓不再 `angerTideEchoes`（生存保留）。联机重放走 `applyRemoteMobAttack` 不经 attackMob，语义零漂移。
-- **Boss AI 刻意不动**：召唤 / 龙战不属"激怒"语义，且终局调试（终局演出预览）依赖创造打龙。
+- **B62 补的两层**（旧版只在"选新目标"处门控，切模式时已锁定的目标不会释放）：
+  1. **同帧事件层**：`Player.setMode` 的 `onModeChange` 回调 → `Game` 注册 → `MobManager.clearHostileTargets(player)`，清 `target` / `aiState='idle'` / `aggro` / 苦力怕 `fuseTimer`——按钮按下那一帧就生效。
+  2. **每帧兜底**：`Mob.update` 通用敌对分支里 `!playerTargetable && this.target === player` 时当场释放（覆盖联机远端、脚本改模式等不经 `setMode` 的路径）。
+- **Boss 也纳入豁免**（旧版完全没看 creative/spectator，会一直环绕/齐射/俯冲）：`DragonAI` 不可索敌时不进 dive/perch、不咬，切模式瞬间若正在俯冲直接收回 circle；`WitherAI` 原地悬停（`rise` 开场直接落 `hover`）、不环绕不齐射；`StormColossusAI` 的 `rise` 照常完成，其余阶段悬停并清震地状态。**召唤与龙战本身不属"激怒"语义**，仍可正常触发（终局调试依赖创造打龙）。回归 `tests/build62-mob-target.mjs`（16 断言）含生存玩家对照，防止把索敌整体关掉。
 
 ### 村民与铁傀儡护卫
 

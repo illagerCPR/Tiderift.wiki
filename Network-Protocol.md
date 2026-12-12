@@ -5,7 +5,7 @@
 ## 传输与消息封装
 
 - 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
-- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **91** 个常量）。`PROTOCOL_VERSION` 自 Build 32 起为 **2**，Build 33–58 的新增字段与消息全部按"旧端忽略未知字段"的方式追加，未再升版本（Build 57–58 的教程 / 成就进度是**零协议面**的本地展示层）。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **92** 个常量）。`PROTOCOL_VERSION` 自 Build 32 起为 **2**，Build 33–64 的新增字段与消息全部按"旧端忽略未知字段"的方式追加，未再升版本。Build 57–62 的教程 / 成就进度 / 蹲伏 / 表情 UI 是**零协议面**的本地展示层；Build 63 的 `emote` 是本批唯一新增消息（纯表现层，只广播表情 id，不升协议版本）。
 - 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
 - **协议版本协商**（Build 32）：`hello` 携带数字协议版本 `version`（`PROTOCOL_VERSION`，当前 **2**）。服务器校验：`version` 缺省按旧客户端放行并在 `welcome` 回 `legacy: true` 标记；版本号不一致则回 `kicked`（提示刷新页面）并断开，客户端停止自动重连。`welcome` 同时回 `protocol` 字段。Build 33 因新增重连握手消息把版本从 1 升至 2；**Build 34–37 只新增消息类型，不改变既有消息语义，协议版本保持 2**。
 - `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
@@ -46,6 +46,7 @@
 | `profile_save` | `profile`（背包 V2 紧凑格式 + 位置/维度/状态） | 客户端每 15s 周期上报（观战期间也发） |
 | `set_time` | `time`（0–1） | host/op 设定昼夜时间（`/time`） |
 | `chat` | `text`（截断 120 字符；以 `/` 开头转交服务器命令处理，不进房间广播），可选 `ch`（`'room'` 缺省 / `'team'` / `'dm'`）与 `to`（`dm` 目标昵称）（Build 38 L3） | 聊天、私聊、队伍频道或命令 |
+| `emote` | `id`（`wave` / `bow` / `cheer` / `dance` / `point` / `laugh`，Build 63） | 播放表情动作：服务器校验 id 属于 `Emotes.js` 白名单后向同维度他人广播；**纯表现层**，不进账本、不落盘 |
 | `team_join` | `team`（Build 38 L3） | 加入同名队伍；不存在则以自己为队长新建（无邀请制） |
 | `team_leave` | —— | 退出当前队伍（队长退出 = 解散） |
 | `team_list` | —— | 请求全量队伍结构（回 `teams`） |
@@ -93,6 +94,7 @@
 | `arrow_shot` | `id, x, y, z, dx, dy, dz`（`id`=射者 id，不含发起者） | 箭矢初速广播 |
 | `wither_skull` | 同 `arrow_shot` | 凋灵之首广播 |
 | `player_state` | `id` + 同 C2S 字段 + `ts`（服务器时间戳毫秒） | 高频状态转发（同维度，不含发起者） |
+| `emote` | `id`（发起者）+ `emote`（表情 id） | 表情动作广播（同维度，不含发起者）；各端本地解算姿态 |
 | `player_full` | `id, health, food, saturation, mode, selected, held, hotbar?` | 低频全量转发 |
 | `attack_player` | `fromId, targetId, damage` | 服务器扣血后的互殴广播 |
 | `player_died` | `id` | 玩家死亡广播 |
@@ -257,7 +259,7 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 
 | 档位 | 覆盖消息 | 默认值（次/分钟） |
 |---|---|---|
-| `chat` | `chat`（含 `/` 命令）；`team_join` / `team_leave` / `team_list` 也挂这一档（每次组队操作都会向全房广播 `teams`，不挂档会被刷，Build 38） | 30 |
+| `chat` | `chat`（含 `/` 命令）；`team_join` / `team_leave` / `team_list` 也挂这一档（每次组队操作都会向全房广播 `teams`，不挂档会被刷，Build 38）；`emote` 同样挂这一档（Build 63） | 30 |
 | `block` | `block_set`；`block_set_batch` 按 1 条计（不按格数，防流体模拟误伤） | 900 |
 | `state` | `player_state`（客户端 20Hz=1200/min，留余量） | 1800 |
 | `join`（Build 32） | `create_room` / `join_room` / `switch_room`（每条触发一次整账本回放的重操作） | 30 |
@@ -290,4 +292,4 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 
 > 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
-> 素材来源：project-mc/server/protocol.js（**91** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息，Build 38 新增 `team_*` / `teams`，Build 51–53 新增 `industry_*` / `magic_cast` / `magic_effect` / `hopper_filter` / `harvest_output`）、project-mc/server/room.js（队伍会话内存 / `player.rtt` 透传 / `sendTo` 单一出向漏斗 / 额外内容权威清单 / `tickIndustrySweep` / `onMagicCast`）、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep` / B38 `GET /api/stats`）、project-mc/server/stats.js（60 点环形缓冲 / 空房回收）、project-mc/server/ratelimit.js（七连接级档 + skinFetch）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/server/industry.js、server/magic.js（B51 起两端共用纯函数）、project-mc/src/content/ExtraContent.js（清单规范化与能力协商）、project-mc/src/player/TntSystem.js（B48 点燃与合批）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、extra-content.md（§6.4 LAN 权威、§10.3 `INDUSTRY_OPEN`、§12.1 落点字段、§14.2 超载目标格）、journal.md、waymarks.md、races.md、ruins.md、blueprints.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 58（新消息；B57–B58 无新增）
+> 素材来源：project-mc/server/protocol.js（**92** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息，Build 38 新增 `team_*` / `teams`，Build 51–53 新增 `industry_*` / `magic_cast` / `magic_effect` / `hopper_filter` / `harvest_output`）、project-mc/server/room.js（队伍会话内存 / `player.rtt` 透传 / `sendTo` 单一出向漏斗 / 额外内容权威清单 / `tickIndustrySweep` / `onMagicCast`）、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep` / B38 `GET /api/stats`）、project-mc/server/stats.js（60 点环形缓冲 / 空房回收）、project-mc/server/ratelimit.js（七连接级档 + skinFetch）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/server/industry.js、server/magic.js（B51 起两端共用纯函数）、project-mc/src/content/ExtraContent.js（清单规范化与能力协商）、project-mc/src/player/TntSystem.js（B48 点燃与合批）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、extra-content.md（§6.4 LAN 权威、§10.3 `INDUSTRY_OPEN`、§12.1 落点字段、§14.2 超载目标格）、journal.md、waymarks.md、races.md、ruins.md、blueprints.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 64（新消息；B59–B62 无新增，B63 新增 `emote`，B64 无新增）

@@ -137,7 +137,7 @@ Node.js 18 及以上（开发与 CI 以 **Node 26** 验证）与 npm，无其他
 面板可手动下载房间备份；自动备份的间隔与保留数在配置中调整（`backupIntervalMinutes` / `backupKeep`）。恢复步骤见[服主运维](Server-Hosting)。
 
 **Q：怎么验证部署没问题？**
-运行 `./server/run-all-tests.sh`（或 `npm test`）一键回归（先跑 **108** 个纯 node 确定性套件，再清状态、起服、跑 **30** 个服务端套件、停服，合计 **138** 个；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
+运行 `./server/run-all-tests.sh`（或 `npm test`）一键回归（先跑 **125** 个纯 node 确定性套件，再清状态、起服、跑 **31** 个服务端套件、停服，合计 **156** 个；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
 
 ## 额外内容：工业与魔法（Build 51–56）
 
@@ -164,6 +164,29 @@ A：先看机器界面或潮压表的「停转原因」：缺料、缺燃料、�
 
 **Q：为什么我的轴接不上去 / 放下去就被退回？**
 A：两道上限会**拒绝放置**：每房间最多 512 个潮工方块，单个机械网络最多 128 节点。注意拨通离合闸仍可能把两个网络并成超限网络——那时整网停转，压力表会指出超限与断路位置。
+
+## 画面、表情与蹲伏（Build 59–64）
+
+**Q：为什么从某些方向看，整片小麦/火把会"消失"或变成一排细线？**
+已修（Build 64）：交叉面薄片旧实现只推一组三角形，`-x` 那一象限两片都是背面被剔除。现在每个交叉面补了反向索引，作物、火把、花、蘑菇、按钮、拉杆、红石线都正常。详见[渲染管线](Rendering-Pipeline)。
+
+**Q：完整档画面变灰了 / 正午抬头天顶发白，是 bug 吗？**
+不是。Build 59 把光照换成了曲线光模（暗部有层次、受光与背光对比更强），正午仰视的发白来自太阳方向光晕（相机正对太阳）+ ACES 色调映射。Build 60 实测过两条替代曲线，饱和度都比 ACES 低，换曲线只会更灰。嫌亮可以把档位降到「基础」，或关掉「泛光」。详见[画面与光影设置](Graphics)。
+
+**Q：火把、海晶灯、岩浆现在颜色不一样了，能关吗？**
+能。设置 →「光影增强」→「彩色方块光」。这是 Build 60 的完整档特性（16 色号调色板）；关掉后所有光源回到同一种暖白色调，与 B59 观感一致。首次打开会为已加载区块重跑一次光照初始化，属预期的一次性开销。
+
+**Q：`O` 键的表情别人看得到吗？会不会影响移动？**
+联机时同维度其他玩家能看到（只广播表情 id，各端本地解算姿态），但**纯表现层**：不改移动、攻击、碰撞或任何结算，也不进存档。第一人称看不到自己的身体，按 `F5` 切第三人称就能看。详见[操作与键位](Controls)。
+
+**Q：`Shift` 蹲下有什么用？为什么还是钻不进 1 格洞？**
+蹲伏把碰撞高度从 1.8 降到 **1.5**、眼高降到 **1.27**、移速降到 0.3 倍，并且**走到平台边缘会停住不掉下去**；但世界最小空隙是 1 格，1.5 仍大于 1，所以钻 1 格洞与原版一样做不到。1.5 的用处是台阶/门/床这类非整格碰撞盒的边缘情形。详见[生存机制](Survival-Mechanics)。
+
+**Q：阿拉伯语界面怎么从右到左了？**
+Build 63 起阿拉伯语是完整 RTL：`<html dir=rtl>` 自动镜像 flex 布局与文本对齐，贴边元素（版本号、信息栏、聊天框、横幅）用逻辑边登记换边，快捷栏用 `pinLtr` 保持槽位顺序不变。物品图标里画的字不镜像——那是 canvas 的 2D 字形，强行翻会把图标弄反。详见[界面与多语言](Interface-Language)。
+
+**Q：发布版本为什么要等 tag？**
+Build 63 起推 `beta-build-<X>` tag 会自动完成三件事：生成并创建 GitHub Release（说明按提交自动生成）、部署 Pages、构建并推送 GHCR 镜像。push `master` 只跑 CI，不会更新线上版本。详见[开发工作流](Dev-Workflow)。
 
 ## 手感与表现（Build 38–49）
 
@@ -203,4 +226,4 @@ Build 47 给飞行前倾加了阻尼：起飞与松手都有过渡（单帧最�
 **Q：怎么才能看到自己的皮肤袖子？**
 第一人称手臂在 Build 46 起支持第二层皮肤（袖子）。**默认皮肤的第二层是全透明的**，所以默认外观没有袖子——这是原版语义，不是 bug；换成带 overlay 像素的皮肤就能看到。
 
-> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Guide / Web-Deploy / Docker-Deployment / License / Changelog）提炼；教程与成就问答出自 `src/core/Tutorial.js` / `src/core/Achievements.js` 与 `docs/agent-notes/progress.md`（B58），套件数量以 `server/run-all-tests.sh` 实跑为准（108 + 30 = 138）；`docs/archives/extra-content-master-plan.md` 已归档，B51–56 已全部交付。
+> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Guide / Web-Deploy / Docker-Deployment / License / Changelog）提炼；教程与成就问答出自 `src/core/Tutorial.js` / `src/core/Achievements.js` 与 `docs/agent-notes/progress.md`（B58），套件数量以 `server/run-all-tests.sh` 实跑为准（125 + 31 = 156）；画面/表情/蹲伏问答出自 `rendering-lighting.md`、`animation.md`、`movement.md`、`ui-misc.md` 与 `gitlab-pages.md`（B59–64）；`docs/archives/extra-content-master-plan.md` 已归档，B51–56 已全部交付。

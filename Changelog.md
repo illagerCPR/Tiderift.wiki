@@ -4,6 +4,12 @@
 
 | 版本 | 发布日期 | tag | 主题 |
 |---|---|---|---|
+| Tiderift Beta Build 64 | 2026-12-12 | `beta-build-64` | 交叉面双面绕向（作物与火把不再整片消失）+ GitLab 镜像站改为 tag 发布 |
+| Tiderift Beta Build 63 | 2026-12-12 | `beta-build-63` | 表情动作（`O` 键六种）+ 阿拉伯语 RTL + 发布自动化（中英 README / 贡献指南 / 自动 Release） |
+| Tiderift Beta Build 62 | 2026-12-02 | `beta-build-62` | 六项体验修复：索敌豁免补全 / 教程成就锁定 / 创造档工作台 / 主界面精简 / 蹲伏 / 网页图标 |
+| Tiderift Beta Build 61 | 2026-12-02 | `beta-build-61` | 背光面阴影条纹修复（阴影只作用于受光面） |
+| Tiderift Beta Build 60 | 2026-12-02 | `beta-build-60` | 彩色方块光（16 色号调色板 + 顶点色号）+ 色调映射实测结论 + 发布构建去重 |
+| Tiderift Beta Build 59 | 2026-12-01 | `beta-build-59` | 光照重构：曲线光模与 LUT / 实体光照统一 / 渐变天空与大气 / 方向光与软阴影 / 水体观感 |
 | Tiderift Beta Build 58 | 2026-12-01 | `beta-build-58` | 教程与成就（渐进解锁手册 + 19 项成就）+ 创造栏固定高度行距修复 |
 | Tiderift Beta Build 57 | 2026-12-01 | `beta-build-57` | 手感打磨：敌对生物局部寻路 / 创造栏固定高度 / 回响条去重叠 / 全景改额外内容展示 / GitLab Pages 流水线 |
 | Tiderift Beta Build 56 | 2026-11-26 | `beta-build-56` | 潮工与回响的交接（「魔幻现实」收官）：刻纹压印机 + 风压超载 + 四组合矩阵 + 性能与资源收尾 |
@@ -62,6 +68,78 @@
 | CubeWorld Alpha Build 3 | 2026-09-13 | `alpha-build-3` | 信标 + 玩家 buff 系统（Idea-2D-③） |
 | CubeWorld Alpha Build 2 | 2026-09-13 | `alpha-build-2` | 凋灵 Boss（Idea-2D-②） |
 | CubeWorld Alpha Build 1 | 2026-09-13 | `alpha-build-1` | 确立版本号规则，首次正式发布 |
+
+## Tiderift Beta Build 64 —— 交叉面修复 / GitLab 发布流水线
+
+发布于 **2026-12-12**，tag `beta-build-64`。版修一个很显眼的几何 bug，并把 GitLab 镜像站从"每次分支提交都构建"改成"只在发布 tag 上出 Release 与站点"。
+
+- **作物与火把整片消失**（用户截图）：村庄麦田的小麦看着像一排细黄竖线，某些方向走近整片作物直接不见。根因是 `ChunkMesh.addCross` 的**单层薄片只推了一组三角形**——两片交叉面的外法线是 `+x-z` 与 `+x+z`，于是 `-x` 那一整象限两片都是背面，被 `FrontSide` + `alphaTest` 整片剔除。修法是每个交叉面追加一组**反向索引**（只多 12 个索引/面，顶点/法线/UV/光色全不动）；**没有**把 solid/light 材质改成 `DoubleSide`（那会让整区块实心面填充翻倍）。
+- **回归覆盖全部薄片**：`tests/build64-cross-double-sided.mjs`（21 断言）对注册表里每个 `renderType==='cross'` 方块逐个断言 8 顶点 / 8 三角形、正面两片同向 / 反面两片同向、正反 `dot = −1`、水平 8 方位各至少一个正面三角形；负控把修复退回旧写法时 6 条变红。
+- **GitLab 流水线改为 tag 触发**：`workflow.rules` 只放行 `beta-build-<数字>` tag，分支提交零作业（镜像站不再被无关提交覆盖）。`release` 作业先核对 `src/version.js` 的 `BUILD` 与 tag 号一致（不一致整条失败、站点不发），再用新增的 `scripts/gitlab-release.mjs` 以 `CI_JOB_TOKEN` 调 REST API 创建/更新 Release；不走 `release:` 关键字（它要从外网取 `release-cli`，且只用 `CI_SERVER_URL` 访问 API）。`scripts/release-notes.mjs` 新增 `--platform gitlab`：不列产物表、对比链接走 `/-/compare/`。
+- **文档收尾**：`AGENTS.md` 补发布流水线纪律，`CONTRIBUTING.md` 与 `docs/development.md` 同步发布步骤。
+- **回归**：`build64-cross-double-sided`(21)、`build64-gitlab-release`(53)；全量 `npm test` **125 纯 node + 31 服务端 = 156 套件**全绿（`RESULT: ALL PASS`）、`i18n-parity` 39628 条。
+- **核心数字**：方块注册表 **240**（非空气 239）、物品 **150**、en **943** 键、MSG **92**、`PROTOCOL_VERSION=2`、`SAVE_VERSION=2`（本版零协议 / 零存档改动）。
+
+## Tiderift Beta Build 63 —— 表情动作 / 阿拉伯语 RTL / 发布自动化
+
+发布于 **2026-12-12**，tag `beta-build-63`。社交与本地化各补一块，工程侧把"发版"从手工操作变成推 tag 自动完成。
+
+- **表情动作**（`src/entity/anim/Emotes.js`）：**`O`** 键打开选择窗口，六种预置——挥手 / 鞠躬 / 欢呼 / 舞动 / 指向 / 大笑，点选立即播放并关闭。动作只在最上层按权重混合（前 0.24 秒淡入、末 0.32 秒淡出），不写进基础动作层（否则步态正弦会带歪手臂）；鞠躬用 `bodyPitch` + 双腿反向抵消 + `bodyY = 0.75*(1-cos θ)` 补偿髋部下沉，脚不会埋进地面。
+- **联机表情**：新增 `MSG.EMOTE`（C2S 只发 id → 服务器白名单校验 + 同维度转发且不含本人 → 远端 `playEmote`），**纯表现层**、不进账本不落盘、限速走 `chat` 档；`PROTOCOL_VERSION` 仍为 2（旧端忽略未知消息）。本地触发有右下角提示与一声轻音效，看本体按 `F5`。
+- **阿拉伯语 RTL**（`src/ui/direction.js`）：唯一收口点写 `<html dir/lang>`，`initLocale` / `setLocale` 先换方向再通知重绘；`dir` 能自动镜像 flex 行、文本对齐与逻辑属性，物理 `left/right` 由 `anchorToSide` 登记换边；快捷栏等槽位顺序用 `pinLtr` 钉死，聊天/昵称输入用 `autoDirection`；**canvas 里画的字不镜像**（物品图标、远端头顶快捷栏），已写进 README 已知限制。
+- **发布自动化**：新增 `.github/workflows/release.yml`——推 `beta-build-<X>` tag 即构建、打包 `dist`（tar.gz + zip + `SHA256SUMS`）、按 Conventional Commits 生成说明、创建/更新 GitHub Release。`scripts/release-notes.mjs` 分「新功能 / 修复 / 性能 / 重构 / 文档 / 测试 / 构建 / 持续集成 / 发布 / 其他」十章；Pages 与 Docker 的触发同步改为 tag push（`release: published` 收不到用 `GITHUB_TOKEN` 创建的 Release，两触发并存还会互相取消）。
+- **中英双语与贡献指南**：新增 `README_en-US.md`（343 行）与 `CONTRIBUTING.md`（201 行）、Issue 模板（bug / feature）与 PR 模板；`docs/development.md` 补发布与镜像站说明。
+- **顺带**：`audio.emote()` 表情音效；蹲伏状态经 `player_state.sneak` 同步给远端（B62 起字段，旧服务器缺省 false）。
+- **回归**：`build63-emote`(111) / `build63-release-notes`(56) / `build63-rtl`(61)，服务端新增 `test-emote`；en 键 927 → **943**。
+- **核心数字**：方块 **240** / 物品 **150** / MSG **92**（+`EMOTE`）/ `PROTOCOL_VERSION=2` / `SAVE_VERSION=2`。
+
+## Tiderift Beta Build 62 —— 六项体验修复
+
+发布于 **2026-12-02**，tag `beta-build-62`。六个用户报的问题，每个都不大，但都在真实游玩路径上。
+
+- **创造/旁观索敌豁免补全**：旧实现只在"选新目标"处门控，玩家从生存切创造时怪物已经写入的 `target` / `aiState='chase'` **不会释放**，苦力怕照旧炸地形；三个 Boss 更是完全没看模式（会一直环绕/齐射/俯冲）。现在切换当帧 `clearHostileTargets()`（清目标/状态/激怒/引信），每帧再兜底一次；末影龙收回 `circle`、凋灵落 `hover`、守誓巨像原地悬停。
+- **蹲伏**（`Shift`）：碰撞 1.8 → **1.5**、眼高 1.62 → **1.27**（约 0.2 秒指数过渡）、移速 **×0.3** 且禁止疾跑；蹲着走到平台边缘会停住不掉落（`Physics.moveAxis` 末尾检查脚下 0.1 格支撑）；头顶放不下站立身高时松开 `Shift` 也保持蹲。飞行时 `Shift` 仍是下降、水中仍是下潜，三者不冲突。
+- **命令面板「教程与成就」卡**：解锁全部 / 锁定全部 ×（教程、成就）两组四颗按钮。**锁定是冻结而不是清空**——`_evaluate` 会按条件补齐，只清空等于没锁；冻结位 `locked` 随存档落盘（旧档缺省 false）。手册开着时即时重绘。
+- **创造档右键工作台**：旧版弹出的是创造分类页签，3×3 合成格根本看不到。修法是把「工作台形态」提成独立状态并**排在创造/生存分流之前**；按 `E` 仍按模式分流。
+- **主界面精简**：移除副标题「JavaScript 版 3D 沙盒游戏」与底部三行键位块（键位由手册「基础操作」承载），按钮组加 `margin-top: 42px` 保持居中；皮肤入口图标由小人换成像素 T 恤（旧图标保留不删）。
+- **网页图标**：`res/favicon.svg`（16×16 像素网格、蓝水方块 + 白浪花，`crispEdges`）+ 同点阵 2 倍 PNG（188 字节，Node `zlib`+CRC32 手写编码），`index.html` 两条 `<link rel="icon">`（SVG 优先、PNG 兜底）。
+- **回归**：`build62-mob-target`(16) / `build62-progress-lock`(24) / `build62-sneak`(35) / `build62-ui`(24)；en 键 927 → **935**。
+
+## Tiderift Beta Build 61 —— 背光面阴影条纹修复
+
+发布于 **2026-12-02**，tag `beta-build-61`。玩家截图里村庄空地的 2×2 雪块墙有**水平条纹/斑马纹**，换深色方块看不出来，近白的雪才明显。
+
+- **根因**：阴影项被施加在**背光面**上。背光面本来只有环境光（方向项已压暗 0.42），却仍去查 shadow map；而该墙只有 1 格厚、接收面与遮挡物只隔 0.6~1 格，shadow map 在该处是方块顶面阶梯——相邻 texel 深度阶梯相差 2~5 格，逐 texel 的"挡住/没挡住"判定在阈值附近来回翻，PCF 平均后就是横条纹（周期 ≈1.5~3 texel）。实测关掉太阳阴影条纹立刻消失（逐行亮度极差 24.0 → 11.3），关软阴影则条纹仍在——B60 怀疑的「PCSS 半影量化」**作废**。
+- **修法**：`#ifdef USE_SHADOWMAP` 块里加朝向门控 `dot(nrmW, shadowL) > 0.0`。`shadowL` 取"当前有效光源方向"——白天 `sunD`、夜间 `-sunD`；直接用 `sunD` 会让夜间月光阴影整体失效（夜间 `sunD.y<0`，被月光照亮的面 `dot(n, sunD) < 0`）。实体材质同源。
+- **不做**：`smoothstep(0, 0.12, ndl)` 式的强度缩放——会在晨昏改变所有掠射面的阴影浓度，超出"修条纹"范围。
+- **红线**：关闭/基础档 `uShadowOn` 恒 0，门控分支根本不进，逐字节不变；受光面的阴影计算与之前逐字相同。
+- **回归**：`build61-shadow-backface`(17)，含"不得出现 `dot(nrmW, sunD) > 0.0`"的负控与"定义早于使用"断言。
+
+## Tiderift Beta Build 60 —— 彩色方块光 / 色调映射结论 / 发布构建去重
+
+发布于 **2026-12-02**，tag `beta-build-60`。B59 留下的两项（彩色方块光、色调映射曲线）加一项工程修复。
+
+- **彩色方块光 · 数据层**（`src/core/BlockLightColor.js` + `LightEngine`）：16 色号调色板，18 种光源各有色号（火把暖橙 / 荧石金黄 / 岩浆橙红 / 红石火把红 / 海晶灯青 / 下界门紫 / 天域门青 / 末地门紫 / 信标近白 / 祭坛暖金 / 星髓青白）；色号 **0 = 未染色**，其颜色与 `uTorchTint` 同值，关闭彩色时与 B59 逐位一致。每色归一化到 `max(r,g,b)=1`——染色只改色相、不改总亮度。色号数组 `Chunk.lightColor` **懒分配**（首次写非零才 new），BFS 与亮度同步传播，同强度多源按调色板近似混合。
+- **彩色方块光 · 渲染层**（`ChunkMesh` + `VoxelLight`）：顶点属性 `aBlockColor`，四角平滑只对 `blkL>0` 的邻居求均值并**重新归一化**；`blkTint = mix(uTorchTint, 顶点色, uColoredLight)`；颜色参与贪心合并判据。设置新增「彩色方块光」开关，关闭时释放数组；再打开会对已有区块重跑 `initChunkLight`（色号与亮度在同一次 BFS 里产生）。
+- **实测**（封闭房间、夜晚、天花板左海晶灯右火把）：海晶灯侧 R−B **−25.9**、火把侧 **+42.3**；关彩色时 +11.2 / +35.6，左右平均亮度 158 → 158。
+- **色调映射实测结论：不换曲线**：同机位正午天顶饱和度 ACES **0.240** > Khronos Neutral 0.138 > AgX 0.064——换曲线只会更灰；「正午偏白」来自太阳光晕（相机正对太阳），属物理正确现象。要加深天空蓝度请改 `SkyGradient.SKY_STOPS` 或光晕强度（`ToneMap.js` 与其套件已撤除，不留死代码）。
+- **发布构建去重**：`docker.yml` 去掉 `push: tags` 触发、镜像 tag 改由 release 事件生成——旧写法 tag push 与 Release 发布同 ref 撞进同一 concurrency group，release 那条会把 tag push 那条取消（GitHub 汇总成红叉）。
+- **回归**：`build60-light-color`(63) / `build60-light-color-mesh`(49)；en 键 926 → **927**。
+- **顺带记两个坑**：GLSL 双下划线开头是保留标识符（会让 fragment 编译失败、整屏黑）；给 `addCross/addFlat/addBox` 批量加参数时误伤了 `addPortalPane`（`blockColors is not defined`，由 `game-behavior` 抓出）。
+
+## Tiderift Beta Build 59 —— 光照重构：完整档接近原版风格光影
+
+发布于 **2026-12-01**，tag `beta-build-59`。用户口径是「原版光影，特指原版 mod 光影」——BSL / Complementary 一类光影包，不是 MC 原生无光影画面。目标不是堆特效，而是让**同一套光贯穿天空、地形、水、实体、后处理**。
+
+- **光照内核**（`src/render/light/LightingModel.js` + `Lightmap.js`）：全部亮度口径收口到纯函数模块——天光曲线 vanilla 型 `l/(4-3l)`、方块光曲线 `l^1.15 × 1.25`、`evaluate()` 作为片元公式的 JS 镜像、`GFX_TIERS` 档位能力表。曲线烘成两张 **16×16 RGBA8 LUT**，片元按顶点插值出的**分数级别**采样（LinearFilter 插值）；逐顶点算会把曲线冻进网格，改曲线就得重建所有区块，所以必须走纹理。
+- **档位收口**：`uLightMode` 0 = 旧线性管线（关闭/基础档，逐字节不变，实测 off 档天空区 mean|Δ|=0.000），1 = 曲线光模（完整档）。所有增强从 `GFX_TIERS` 派生，不再散落 `if (gfx==='full')`。
+- **实体与手持物统一光照**（`src/render/light/EntityMaterial.js`）：`MeshBasicMaterial` + 注入（同格 lightmap × 面向系数 + 太阳 N·L × 阴影 + 受击/燃烧 emissive），**Lambert 从 `src/` 全部退场**；接入怪物、本地/远端皮肤（base + overlay）、第一人称手臂（含袖子）、手持物、掉落物 7 处。实测夜/火把下实体与同格地形亮度差 **< 3%**（阈值 5%）。
+- **天空渐变与大气**（`src/render/SkyGradient.js`）：11 锚点双色表（天顶 / 地平线）+ ShaderMaterial，仰角 `pow(up,1.25)` 让地平线暖带更宽，太阳宽晕 + 紧核；雾色取**地平线色**，完整档另有高度雾（低处 ×1.35 / 山巅 ×0.55）。平色路径 `uMode=0` 与旧纯色球逐像素一致（低档与固定天色维度全走它）。实测晨昏地平线 R−B **+9.6（07:00）/ +46.1（17:30）**，正午天顶↔地平线亮度差 9.6%，过曝率 0.06%。
+- **方向光与软阴影**：太阳/月亮双路 N·L（受光提亮 0.16/0.10、背光压暗 0.42/0.26），地形与实体系数同源，**不再依赖阴影开关**；PCSS 软阴影（5 点 blocker + 3×3 自适应 PCF），月光复用同一 shadow 相机切 `-sunDir`，强度 0.32（日光 0.5）。反射改为按需渲染（水面视锥内才渲），实测 130 calls / 535k tris。
+- **水体观感**：水深吸收色写进**既有顶点色通道**（向下一格一格数，上限 24，浅青→深蓝，实测浅/深亮度差 **31.6%**）；三组八度滚动波，振幅随视角 `mix(0.030, 0.075, 1-ndv)`；反射强度 `mix(0.30, 0.86, fresnel)`。
+- **设置**：完整档新增「软阴影」子开关（关掉走原生 3×3 PCF，省一半采样）。曝光未重标（实测过曝率 0.06%，无证据），彩色方块光留到 B60。
+- **回归**：`build59-lighting-model`(79) / `build59-entity-light`(61) / `build59-sky-atmos`(68) / `build59-shadow`(42) / `build59-water-lightcolor`(27)；en 键 925 → **926**。
+- **核心数字**：方块 **240**（非空气 239）、物品 **150**、MSG **91**、`PROTOCOL_VERSION=2`、`SAVE_VERSION=2`（光照纯客户端，零协议零存档）。
 
 ## Tiderift Beta Build 58 —— 教程与成就（手册 / 渐进解锁 / 创造栏行距）
 
@@ -549,4 +627,4 @@ New Horizon（新视野）三部曲的开篇，把「发现远方 → 修通航�
 - `src/version.js` 作为版本常量唯一来源（BUILD / VERSION_LABEL），主界面与游戏内左下角常驻显示
 - 版本号与发布规则写入项目 AGENTS.md
 
-> 素材来源：GitHub Releases（illagerCPR/Tiderift，tag alpha-build-1 ~ 28 与 beta-build-29 ~ 58 发布说明）、project-mc/src/version.js（`BUILD = 58`）、project-mc/docs/agent-notes/extra-content.md（B51–B56 分轮备忘，含实玩抓到的两个真 bug）、project-mc/docs/agent-notes/progress.md（B58 教程 / 成就 / 行距防回退备忘）、project-mc/docs/agent-notes/gitlab-pages.md（B57 Pages 流水线）、project-mc/docs/archives/build58-plan.md（B58 交付记录）、project-mc/docs/archives/extra-content-master-plan.md（已归档的 B51–56 规划稿）；本地实跑 `server/run-all-tests.sh`：108 纯 node + 30 服务端 = **138 套件全绿**、`i18n-parity` 38814 条
+> 素材来源：GitHub Releases（illagerCPR/Tiderift，tag alpha-build-1 ~ 28 与 beta-build-29 ~ 64 发布说明）、project-mc/src/version.js（`BUILD = 64`）、project-mc/docs/agent-notes/extra-content.md（B51–B56 分轮备忘，含实玩抓到的两个真 bug）、project-mc/docs/agent-notes/progress.md（B58 教程 / 成就 / 行距防回退备忘）、project-mc/docs/agent-notes/gitlab-pages.md（B57 Pages 流水线）、project-mc/docs/archives/build58-plan.md（B58 交付记录）、project-mc/docs/archives/extra-content-master-plan.md（已归档的 B51–56 规划稿）；本地实跑 `server/run-all-tests.sh`：125 纯 node + 31 服务端 = **156 套件全绿**、`i18n-parity` 39628 条

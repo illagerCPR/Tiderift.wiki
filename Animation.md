@@ -18,6 +18,8 @@ Build 44–47 用三个版本把"人和怪物走路像平移"的问题逐层解�
 
 躯干另加一层中间节点 `bodyRoot`（在 `group` 之下、关节之上）专吃上下起伏、前倾与侧倾；名字牌与头顶快捷栏挂在场景层，不跟着抖。
 
+**蹲伏姿态（Build 62）**：动作器多一条 `_crouch` 权重（`ctx.sneaking && grounded` 时按 `damp(…, 10, dt)` 趋近 1），躯干下沉、双腿微屈；远端玩家的蹲伏状态经 `player_state.sneak` 同步（旧服务器缺字段按站立）。眼高过渡不在这里做——它由 `Game._updateSneaking` 每帧指数逼近 `1 - exp(-14*dt)`（约 0.2 秒），避免相机瞬跳。
+
 ## 二、第一人称手
 
 第一人称不再是"一条静态手臂 + 定时挥动"，而是按状态解算的 `HandPose`：
@@ -102,14 +104,32 @@ B44 第二轮把每类型一个合并网格拆成 `group → bodyRoot → 关节
 | 远端玩家 | 与本地第三人称同一套动作，冲刺状态也会同步（`player_state.sprint`） |
 | 第一人称 | 换手、挥动、拉弓、游泳、冲刺、落地都有对应手部姿态；手持物品不显示手臂 |
 | 怪物 | 六种体型各有步态；看你时会扭头；转身有过渡；死亡侧倒躺平后消失 |
+| 蹲伏 | 身体下沉、腿微屈，眼高平滑下降；远端玩家也看得到你的蹲姿 |
+| 表情 | `O` 键选六种动作之一，第三人称可见起手/收势的淡入淡出 |
 | 灵魂出窍 | 相机离体后，能看到自己的身体站在原地（并保持冻结姿态） |
 
-## 八、已知边界
+## 八、表情动作（Build 63）
+
+`src/entity/anim/Emotes.js` 定义六种预置动作（挥手 / 鞠躬 / 欢呼 / 舞动 / 指向 / 大笑），`id` 同时是联机消息载荷——**只能追加，不能改名或删除**（旧客户端收到未知 id 会静默忽略，改名等于把旧端甩掉）。
+
+| 机制 | 口径 |
+|---|---|
+| 权重包络 | 前 0.24 秒淡入、末 0.32 秒淡出；任何新表情的时长必须大于两者之和，否则权重到不了 1（表现为"动作没做完"） |
+| 混合层 | 动作器只在**最上层**混合：`startEmote(id)` / `stopEmote()` / `emoteId` / `emoteTime`，在挖掘挥臂之后按权重接管手臂、头、躯干，**不要**写进基础层（会把步态正弦带上手臂） |
+| 单臂外展 | 走增量通道 `armSpreadL/armSpreadR`，加到对称外展上（左臂仍是 `-(spread+spreadL)`） |
+| 鞠躬补偿 | `bodyPitch` + 双腿反向抵消 + `bodyY = 0.75*(1-cos(pitch))`——髋部在 `bodyRoot` 旋转中会下沉，不补偿会把脚埋进地面 |
+| 收尾 | 结束时 `_emote = null` 是硬切，但权重在下滑段已把姿态带回基础层，下一帧不会跳；**别**再补一个"复位"赋值 |
+| 生命周期 | `reset()` 必须清 `_emote`（换存档/重生/远端重生都走它），否则残动作会带进下一个世界 |
+| 联机 | `MSG.EMOTE`：C2S 只发 id → 服务器白名单校验 + 同维度转发（不含本人）→ `RemotePlayer.playEmote` → 远端动作器；纯新增消息、不升协议版本、不进账本也不落盘，限速走 `chat` 档 |
+
+第一人称没有第三人称模型，本地触发靠 `hud.showToast(t(label))` + `audio.emote()` 给反馈；想看本体按 `F5` 切第三人称。玩家入口是 **`O`** 键的表情窗口，详见[操作与键位](Controls)。
+
+## 九、已知边界
 
 - **Boss 用通用模板**：末影龙按 `flying`、凋灵按 `floating`、守誓巨像按 `biped`，没有专属技能前摇；攻击动作是纯表现
 - **远端一次性动作不同步**：攻击 / 受击 / 进食在世界里只在本端可见（挖掘与冲刺会同步）
-- **玩家没有潜行姿态**：本作 `Shift` 用于下潜/下降，没有潜行机制
+- **潜行不改变可见性**：`Shift` 蹲伏只改碰撞/眼高/移速与防坠边，**不会**降低怪物侦测范围（原版蹲伏的潜行语义未实现）；飞行时 `Shift` 仍是下降、水中是下潜
 - **玩家死亡倒地未做**：死亡界面会隐藏模型
 - 死亡动画只对怪物生效（玩家由死亡界面接管）
 
-> 素材来源：src/entity/anim/HumanoidAnimator.js、MobRig.js、MobAnimator.js、YawTurn.js、DeathPose.js、src/render/fpHandPose.js、FirstPersonHand.js、src/entity/{RemotePlayer,LocalPlayerModel,Mob,MobManager}.js、docs/agent-notes/animation.md（B44/B45/B46/B47/B49 节）、docs/agent-notes/mobs-entities.md、GitHub Releases beta-build-44 ~ 47
+> 素材来源：src/entity/anim/HumanoidAnimator.js、MobRig.js、MobAnimator.js、YawTurn.js、DeathPose.js、src/render/fpHandPose.js、FirstPersonHand.js、src/entity/{RemotePlayer,LocalPlayerModel,Mob,MobManager}.js、docs/agent-notes/animation.md（B44/B45/B46/B47/B49 节、B63 表情 12.5 节）、docs/agent-notes/movement.md（B62 蹲伏）、docs/agent-notes/mobs-entities.md、GitHub Releases beta-build-44 ~ 47

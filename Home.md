@@ -1,6 +1,6 @@
 # Tiderift Wiki
 
-**Tiderift**（中文名**裂潮**；原 Project-MC / Web-MC / CubeWorld）是网页版 3D 体素沙盒游戏：基于 **Vite 5 + Three.js 0.160** 的纯前端体素游戏，支持**单机存档**与**局域网联机**（thin-host 架构，Node 房间服务器 + 各端同种子确定性生成）。当前版本 **Tiderift Beta Build 58**（Build 29 起定名 Tiderift 并进入 Beta，Build 数连续不重置），版本历史见[版本历史](Changelog)。
+**Tiderift**（中文名**裂潮**；原 Project-MC / Web-MC / CubeWorld）是网页版 3D 体素沙盒游戏：基于 **Vite 5 + Three.js 0.160** 的纯前端体素游戏，支持**单机存档**与**局域网联机**（thin-host 架构，Node 房间服务器 + 各端同种子确定性生成）。当前版本 **Tiderift Beta Build 64**（Build 29 起定名 Tiderift 并进入 Beta，Build 数连续不重置），版本历史见[版本历史](Changelog)。
 
 亮点一览：
 
@@ -11,10 +11,11 @@
 - **手感与表现批次**（Build 38–49）：[动作系统](Animation)（位移积分相位、六种怪物骨架、转身平滑、类原版死亡侧倒）、[TNT 与爆炸](Explosives)、[F3 调试屏与 Tab 玩家列表](HUD)、贪心网格合并（实体面数 −31%）、灵魂出窍自由摄像（`P`）、存档导出导入（`.tidersave`）
 - **「魔幻现实」篇章**（Build 51–56，可选模块）：新建世界时可分别开启[工业：潮工](Industry)与[魔法：四潮回响](Magic)两个额外内容模块——潮压锅炉/传动轴/碎石机/切割机/离合闸/压力表/分拣漏斗/收割机组成完整生产与物流线，四支基础焦点 + 四支进阶焦点覆盖风/烬/雨/无潮四系；两个都开才有[联动](Industry)（刻纹压印机、风压超载）。世界创建后不可更改，旧存档永远保持原始体验
 - **教程与成就 + 手感打磨**（Build 57–58）：游戏内[手册](Guide)（`H` 键）按进度渐进解锁 12 章教程、记录 19 项成就，进度跟存档走；敌对生物能上 1 格台阶、绕 2 格挡墙，创造栏固定高度不再跳，菜单全景换成潮工断坊与回响遗迹实景
+- **光影与表现批次**（Build 59–64）：完整档[光照重构](Lighting-Engine)——曲线光模与 16×16 LUT、地形/水/实体同一套光、天顶与地平线渐变天空、方向光与 PCSS 软阴影（含月光）、[彩色方块光](Graphics)（火把暖橙/海晶青/岩浆橙红）、水体深度色与八度波纹；[表情动作](Animation)（`O` 键六种）、[蹲伏](Survival-Mechanics)（`Shift`，1.5 格碰撞与防坠边）、作物与火把薄片修复；工程侧改为**推 tag 自动发布**（Release 说明自动生成、Pages 与镜像同源触发）
 - **239 种方块**（注册表 240 含空气；含可流动的水/岩浆、门/床/活板门真实形制、定向面与状态家族、漏斗四朝向、潮工机器、草径、TNT 点燃态）、150 种物品（SVG 原版像素风重绘，方块图标等轴三面化），挖掘/合成/耕种/红石/盔甲/经验
 - 怪物与 Boss（凋零、末影龙、铁傀儡、守誓巨像）、村庄村民与交易、要塞/下界要塞/末地城
 - 体素光照（天光/方块光 BFS + 平滑光照/AO）、粒子系统、程序化音频（无音频文件）
-- 11 种界面语言（简中/繁中/英/法/德/日/韩/阿/俄/西/葡）即选即存，玩家皮肤系统（含线上按用户名拉取），手持物为像素挤出 3D 模型
+- 11 种界面语言（简中/繁中/英/法/德/日/韩/阿/俄/西/葡）即选即存，阿拉伯语为完整 RTL 布局，玩家皮肤系统（含线上按用户名拉取），手持物为像素挤出 3D 模型
 - 局域网联机：方块/掉落物/怪物/箭矢/红石/流体/容器/熔炉同步、伺服权威的漏斗搬运、多房间、世界落盘、断线重连跨维度恢复、管理面板（含消息速率折线）、鉴权与八档限速
 - **[Docker 一体化部署](Docker-Deployment)**（Build 50）：GHCR 官方镜像，客户端、联机服务器与管理面板共用 3001 端口；`linux/amd64` / `linux/arm64` 双架构，数据卷持久化
 - **[在线试玩](Web-Deploy)**（GitHub Pages 单机版）：<https://www.illageraris.dpdns.org/Tiderift/>；源码以 **AGPL-3.0** 开源，见[开源协议](License)
@@ -23,7 +24,7 @@
 
 | 板块 | 页面 |
 |---|---|
-| **玩家手册** | [快速开始](Quick-Start) · [游戏模式](Game-Modes) · [操作与键位](Controls) · [游戏内手册](Guide) · [界面与多语言](Interface-Language) · [屏幕信息与读数](HUD) · [背包与合成](Inventory-Crafting) · [生存机制](Survival-Mechanics) · [工具与耕种](Tools-Farming) · [红石](Redstone) · [爆炸与 TNT](Explosives) · [动作与动画](Animation) · [方块图鉴](Blocks) · [物品图鉴](Items) · [命令面板](Commands-Panel) |
+| **玩家手册** | [快速开始](Quick-Start) · [游戏模式](Game-Modes) · [操作与键位](Controls) · [画面与光影设置](Graphics) · [游戏内手册](Guide) · [界面与多语言](Interface-Language) · [屏幕信息与读数](HUD) · [背包与合成](Inventory-Crafting) · [生存机制](Survival-Mechanics) · [工具与耕种](Tools-Farming) · [红石](Redstone) · [爆炸与 TNT](Explosives) · [动作与动画](Animation) · [方块图鉴](Blocks) · [物品图鉴](Items) · [命令面板](Commands-Panel) |
 | **世界与生物** | [世界观](Worldview) · [世界生成](World-Generation) · [生物群系](Biomes) · [自然洞穴](Caves) · [结构总览](Structures) · [村庄与村民](Villages-Villagers) · [维度与传送门](Dimensions-Portals) · [下界](Nether) · [末地](The-End) · [生物图鉴](Mobs) |
 | **探索与建造** | [四界游记](Journal) · [潮候现象](Phenomena) · [御风竞速](Racing) · [建筑蓝图](Blueprints) · [自动化生产](Automation) |
 | **额外内容（魔幻现实）** | [工业：潮工](Industry) · [魔法：四潮回响](Magic) · 双开联动（见两页末节） |

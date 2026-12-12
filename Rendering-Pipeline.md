@@ -9,8 +9,8 @@
 | Renderer 包装类 | 持有 `THREE.WebGLRenderer`/`scene`/`camera`；`render()` 无参固定渲游戏场景（完整档经 PostFX）；相机启用 layer 1（天体）与 layer 2（水面） | `src/render/Renderer.js` |
 | PostFX 后处理链 | RenderPass → UnrealBloomPass（半分辨率）→ GodRays → ColorGrade → OutputPass；惰性构建，构建失败 try/catch 回退直渲；WebGL2 才开 `samples:4` MSAA | `src/render/PostFX.js` |
 | 区块网格 | `_collectData` 纯数据收集（Worker 复用）+ `assembleMeshes` 主线程 THREE 装配；solid/water/light 三组，水面与**均一实体面**都做贪心合并 | `src/render/ChunkMesh.js` |
-| 天空 | 云/星空/方形日月/晨昏光晕/水面流动动画/水下滤镜 | `src/render/Sky.js` |
-| 体素光注入 | 顶点色（平滑光照+AO）与共享 shader uniform | `src/render/VoxelLight.js` |
+| 天空 | 云/星空/方形日月/水面流动动画/水下滤镜；完整档的天空球是**天顶+地平线双色渐变 + 方向光晕**（B59 R3），雾色取地平线色 | `src/render/Sky.js` / `src/render/SkyGradient.js` |
+| 体素光注入 | 顶点色（平滑光照+AO）、16 色号顶点属性 `aBlockColor`、共享 shader uniform；完整档按 LUT 曲线取光 | `src/render/VoxelLight.js` / `src/render/light/` |
 | 完整档效果 | 太阳阴影 `SunShadow.js` / 平面真反射 `PlanarReflection.js`（详见 [光照引擎](Lighting-Engine)） | `src/render/` |
 
 ### 渲染器包装类陷阱（新渲染入口必读）
@@ -64,7 +64,26 @@
 
 回归网 `tests/build40-greedy-uv-axis.mjs` 用**独立 oracle**：从已输出的 `position` 反推「顶点0→顶点2 的物理距离（格）」作为 `repU`、「顶点0→顶点1 的距离」作为 `repV`，不复用 `FACE_UV_AXIS` 的推导——回退到旧写法时 3 条断言必红。
 
-## SVGTextures 程序化贴图
+## 薄片几何：交叉面双面绕向（Build 64）
+
+`ChunkMesh.addCross` 画的是**单层薄片**（两个交叉面）——作物、火把、花、蘑菇、草丛、紫颂、按钮、拉杆、红石线都走它。旧实现每个交叉面只推一组三角形，两片外法线分别是 `+x-z` 与 `+x+z`，于是 `-x` 那一整象限（`x<0` 且 `|x|>|z|`）两片都是背面，被 `FrontSide` + `alphaTest` 整片剔除：从西南方走近，整片小麦只剩边缘几根细线，某些方向干脆"消失"（玩家截图里的"一排细黄竖线"）。
+
+修法是每个交叉面追加一组**反向索引**（与 `addFlat` / `addPortalPane` 已有写法一致）：顶点、法线、UV、`aUvTile`、顶点色、方块光色全部不动，只多 12 个索引/面。变量控制实测：退回旧写法时 6 条断言变红（缺方位 `3,4,5`）。
+
+**不要把 solid/light 材质改成 `DoubleSide`**：那会让整个区块的实心面都双面渲染（填充翻倍），而 AO/法线都是按正面设计的。双面只属于薄片几何，就该由几何自己写第二组绕向。回归 `tests/build64-cross-double-sided.mjs` 对注册表里**全部** `renderType==='cross'` 方块逐个断言 8 顶点/8 三角形、正反 dot = −1、水平 8 方位各至少一个正面三角形。
+
+## 顶点色号与水深色（Build 59 R5 / 60 R2）
+
+`_collectData` 除了逐顶点光照，还产出两类写进顶点属性的颜色数据，**都没有新增顶点属性之外的结构**：
+
+| 数据 | 载体 | 用途 |
+|---|---|---|
+| 方块光色号 | 顶点属性 `aBlockColor`（Uint8×3 normalized） | 完整档彩色方块光；四角平滑时只对 `blkL>0` 的邻居求均值并**重新归一化**，否则着色边缘会变暗 |
+| 水深乘子 | **既有**顶点色通道 | 水面格向下数连续水格（上限 24）取 `WATER_DEPTH_TINT` 乘子，浅水亮青、深水暗蓝 |
+
+贪心合并的判据里包含颜色（`recs.col[i] === recs.col[j]`）与四角光照全等——只要有一格颜色或梯度不同就不能合并，否则合并后色相/明暗会错。详见[光照引擎](Lighting-Engine)。
+
+
 
 所有材质必须程序化绘制，无外部图片资源：`src/render/SVGTextures.js` 走 SVG 字符串 → Canvas → THREE.Texture 管线，16×16 像素风。
 
@@ -98,7 +117,7 @@
 
 | 实例 | 尺寸 | 取色/发光 |
 |---|---|---|
-| `game.particles` 方块碎屑 | 0.12 | 生成时从图集 canvas 采样贴图像素色，并按体素光衰减（洞里碎屑发暗） |
+| `game.particles` 方块碎屑 | 0.12 | 生成时从图集 canvas 采样贴图像素色，并按体素光衰减（洞里碎屑发暗）；完整档改调 `LightingModel.evaluate()` 的 JS 镜像，与地形同一套曲线 |
 | `game.fireParticles` 火焰烟 | 0.09 | 自发光不衰减（火把/燃烧实体/熔岩火花） |
 
 爆炸碎屑经 `redstone.onBlockDestroyed` / `mobManager.onBlockDestroyed` 回调注入（Game.start 注入，回调内必须判空 `this.particles`）。熔岩点燃玩家：`player.onFire=3`（入水即灭）+ 每秒 1 血 + 火焰粒子 + 火屏滤镜。粒子是新建型子系统：`start()` 创建、`_disposeWorld()` dispose。密度受视频设置"粒子密度"档控制。
@@ -109,16 +128,23 @@
 
 **Build 57 起全景改为额外内容展示**：烘焙世界开启 `{ industry: true, magic: true }` 双清单并**恢复结构生成**（B25 的「禁结构、画面零建筑」作废，回归断言已同步）。种子 193 下潮工断坊 `(168,152)` 与主世界回响遗迹 `(168,136)` 只隔 16 格，`pickExtraShowcase` 取最近的一对、机位放在两处连线中点的侧向（约 48° 夹角、15~30 格），六面仍从**同一 center** 拍摄保证 cubemap 连续；找不到成对结构时退回 B25 的 `pickPanoramaSpot`（多群系交界）。产物仍是 `res/panorama/{px,nx,py,ny,pz,nz}.jpg`（512²，py 为天空面、压缩后体积天然偏小）。激活期画布 CSS `blur(4px)+brightness(0.9)`，进入游戏必须清除。
 
-## 天空系统（Sky.js）
+## 天空系统（Sky.js / SkyGradient.js）
+
+B59 R3 起天空分两条路径：**完整档走渐变**（`SkyGradient` 的 ShaderMaterial），**关闭/基础档与固定天色维度走下平色路径**（`uMode = 0`，与旧纯色球逐像素一致，属红线）。
 
 | 元素 | 玩家可见表现 |
 |---|---|
+| 天顶/地平线渐变 | 完整档按视线仰角在天顶色与地平线色之间插值，`pow(up, 1.25)` 让地平线附近的暖带更宽；地平线以下压暗一档（飞天俯视时下半球不与环境同样亮） |
+| 太阳方向光晕 | 宽晕（`pow 5`）+ 紧核（`pow 32`）叠加，贴地平线最暖（橙红）、正午收敛为淡金；晨昏在地平线拉出暖带 |
+| 雾 | 颜色取**地平线色**（不再复制天空球色），与天空连续；完整档另有高度雾（低处更浓、山巅更透），水下单独雾色/雾距 |
 | 云层 | 云纹理随风漂移（`Sky.wind` 公开字段，每帧喂 `uWind`；[云影](Lighting-Engine)与云层 offset 同源） |
 | 星空 | 夜间星点（layer 0，不进体积光掩码防噪点） |
 | 方形太阳/月亮 | 方形日月盘随 `sky.time` 走 layer 1（体积光/水面反射可见）；夜晚 `shadowOn=false` |
-| 晨昏光晕 | sunGlow sprite；完整档直接隐藏（泛光会把晨昏天推白），基础/关闭档保持可见 |
+| 晨昏光晕 | 旧 `sunGlow` sprite 在完整档直接隐藏（泛光会把晨昏天推白），基础/关闭档保持可见 |
 | 水面流动动画 | 水材质波纹随 `uTime` 流动（暂停冻结属预期） |
 | 水下滤镜 | 入水后屏幕滤镜与雾效变化 |
+
+> 具体色值、锚点与验收数据见[光照引擎](Lighting-Engine)的「天空渐变与大气」节；本页只讲它在管线里的位置。**改 `SkyGradient.SKY_STOPS` 前先读 B60 R3 的色调映射实测结论**——正午偏白不是曲线问题，加深天顶色才是入口。
 
 时间轴 `sky.time` ∈ [0,1]：半夜 0.00 / 日出 0.25 / 正午 0.50 / 日落 0.75（[命令面板](Commands-Panel)预设同款）。联机时昼夜由服务器权威同步（见 [Network-Protocol](Network-Protocol)）。
 
@@ -185,8 +211,10 @@
 ## 设计约束（贡献者必读）
 
 - 新渲染入口勿持包装类调 `render(scene, camera)`（静默忽略 → 白屏）；子系统自持循环（如全景）不得与 `Game.loop` 双驱动。
-- 直渲路径必须保持 `NoToneMapping`（只有完整档切 ACESFilmic），否则双重色调映射；主菜单全景自持渲染不经 PostFX 链。
-- 主线程只做装配：新增大计算量渲染准备优先下沉 Worker，保持"收集纯数据、主线程装配"分层。
+- 直渲路径必须保持 `NoToneMapping`（只有完整档切 ACESFilmic），否则双重色调映射；主菜单全景自持渲染不经 PostFX 链。全景烘焙读同一套光模（`PanoramaBake` 里 `uLightMode.value = 1`），保证菜单背景与进游戏后的观感一致。
+- 主线程只做装配：新增大计算量渲染准备优先下沉 Worker，保持"收集纯数据、主线程装配"分层。**新增顶点属性 / Worker 载荷字段必须同时改 `MeshWorker` 与 `MeshWorkerClient`**，否则 Worker 路径与同步路径各渲一套（B39 的 `greedyMesh` 缺传就是前车之鉴）。
+- 薄片的双面渲染由几何写反向索引完成，**不要给 solid/light 材质开 `DoubleSide`**；双面会让整区块实心面填充翻倍，并破坏按正面设计的 AO/法线。
+- 新增完整档效果挂进 `LightingModel.GFX_TIERS` 能力表，由 `Settings.applySettings` 统一下发 uniform；不要在 `Game.update` 里散写 `if (settings.gfx === 'full')`。
 - 验证口径：视觉断言用 `gl.readPixels` 数值差分（开/关各取一帧比 >6/255 像素占比），肉眼 JPEG 对比太粗；headless 软渲染 FPS 绝对值无意义但 A/B 相对值可信；对持续渲染的 WebGL 画布，无头截图可能冻结在旧帧，以 `readPixels` 帧缓冲导出为准；eval 与 RAF 循环竞速时切档/改 uniform 后须 sleep ≥1s 再断言。
 
-> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出、B39 贪心合并、B40 u/v 轴修复、B41 皮肤六面/legacy/第一人称手臂、B49 渲染统计）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘、Build 10 掉落物批次备忘、B41 皮肤来源链）、docs/agent-notes/worldgen-structures.md（B57 全景改为额外内容展示）；docs/agent-notes/animation.md（B46 手臂二层皮肤）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/ChunkMesh.js、src/render/HeldItemMesh.js、src/entity/PlayerSkin.js 结构抽查；GitHub Releases alpha-build-10 / 21 / 22、beta-build-39 ~ 49
+> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出、B39 贪心合并、B40 u/v 轴修复、B41 皮肤六面/legacy/第一人称手臂、B49 渲染统计、**B59 光模/天空/阴影/水体、B60 彩色光与色调映射、B64 交叉面双面绕向**）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘、Build 10 掉落物批次备忘、B41 皮肤来源链）、docs/agent-notes/worldgen-structures.md（B57 全景改为额外内容展示）；docs/agent-notes/animation.md（B46 手臂二层皮肤）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/ChunkMesh.js、src/render/SkyGradient.js、src/render/VoxelLight.js、src/render/HeldItemMesh.js、src/entity/PlayerSkin.js 结构抽查；GitHub Releases alpha-build-10 / 21 / 22、beta-build-39 ~ 49、beta-build-59 / 60 / 64

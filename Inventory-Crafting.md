@@ -6,6 +6,7 @@
 
 - **打开方式**：**E** 键（没有任何容器界面打开时，按 JEI 的 **J** 也会直接打开背包，见下文）；背包打开时按 `ESC` 直接关闭（Alpha Build 6 起，与其他容器界面一致，且不会误弹暂停菜单）。
 - **合成区**：在背包内直接合成物品；具体配方可用 JEI 面板查询（R 查配方 / U 查用途）。
+- **工作台形态优先于模式分支**（Build 62）：右键放置的工作台统一打开 **3×3** 合成界面（标题「工作台」），**创造模式也一样**——旧版创造档右键工作台会弹出分类页签、3×3 根本看不到。按 `E` 打开的背包仍按模式分流（创造 = 分类栏，且保留上次页签）。
 - **盔甲装备槽（2×2）**：**头 / 胸 / 腿 / 靴** 四个部位，空槽带原版式四件套轮廓底纹（Alpha Build 19）。
   - **左键点击**：把盔甲穿上对应部位，或把已穿的盔甲脱下。
   - 部位**不匹配时静默拒绝**：没有提示，也不会穿上。
@@ -121,4 +122,4 @@ JEI 伴随面板是围绕当前容器界面的**常驻配方查询面板**：跟
 
 > 核对源码（`src/ui/InventoryScreen.js`、`src/core/Crafting.js`）：**背包合成区为 2×2**（按 **E** 打开即 2×2；右键放置的**工作台**打开同一界面的 3×3 版本，标题变为「工作台」）。配方匹配会把摆放图案与配方都收缩到最小包围盒后严格按形状比对，因此**图形超出 2×2 的配方（工具、盔甲、熔炉、箱子、床、矿物块、活塞、TNT 等）在背包里做不出来，必须用工作台**；2×2 只能完成木板、木棍、火把、合成台、石砖、按钮、荧石以及无序配方（面包、骨粉、打火石）等小图形配方。
 
-> 素材来源：project-mc/README.md（特性列表「潜影盒」「手持物 3D 模型」条目、操作说明键位表 E / 滚轮 / 1-9 / R / ESC / Q、「已知限制（联机）」手持物条目）；project-mc/docs/agent-notes/ui-misc.md（「JEI 伴随面板批次备忘」节全节、「UI 子系统」节 Hotbar / InventoryScreen / 创造栏去重、Build 6 Esc 修复、Build 10 / 11 / 13 / 19 批次备忘）；src/core/Crafting.js（`race_post` / `hopper` 配方源码核对）；GitHub Releases alpha-build-10 / 11 / 13 / 19、beta-build-34 / 36
+> 素材来源：project-mc/README.md（特性列表「潜影盒」「手持物 3D 模型」条目、操作说明键位表 E / 滚轮 / 1-9 / R / ESC / Q、「已知限制（联机）」手持物条目）；project-mc/docs/agent-notes/ui-misc.md（「JEI 伴随面板批次备忘」节全节、「UI 子系统」节 Hotbar / InventoryScreen / 创造栏去重、Build 6 Esc 修复、Build 10 / 11 / 13 / 19 批次备忘）；src/core/Crafting.js（`race_post` / `hopper` 配方源码核对）；GitHub Releases alpha-build-10 / 11 / 13 / 19、beta-build-34 / 36 / 62；docs/agent-notes/ui-misc.md（B62 工作台形态）

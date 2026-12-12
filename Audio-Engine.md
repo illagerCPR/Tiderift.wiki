@@ -86,6 +86,10 @@ Tiderift 没有任何音频文件：全部音效、怪物语音、风声与 BGM 
 
 两者都是一次性短音，由 `ProgressSystem` 在派发解锁/达成时调用；`AudioContext` 未解锁时静默早退（不为它加 fallback 计时器）。
 
+### 表情音效（Build 63）
+
+`emote()` 是本地播放表情时的一声轻提示（与右下角表情名提示同帧）。它是**表现层反馈**：远端玩家播表情时不响（只播动作），不听音也完全不影响功能；`AudioContext` 未解锁时同样静默早退。
+
 ## 怪物语音
 
 | 机制 | 行为 |
@@ -134,4 +138,4 @@ Tiderift 没有任何音频文件：全部音效、怪物语音、风声与 BGM 
 
 [渲染管线](Rendering-Pipeline) · [架构总览](Architecture-Overview) · [Mobs](Mobs) · [Entity-AI](Entity-AI) · [Testing-Guide](Testing-Guide) · [Known-Pitfalls](Known-Pitfalls)
 
-> 素材来源：docs/agent-notes/ui-misc.md（Idea-3A 音频底座 / Idea-3A-② 怪物音·脚步·BGM）、docs/agent-notes/progress.md（B58 章节解锁 / 成就音效）；project-mc/README.md（§特性列表"程序化音频"）；src/audio/AudioEngine.js、src/player/Game.js（音频接线处）、src/player/ProgressSystem.js（B58 音效调用点）结构抽查
+> 素材来源：docs/agent-notes/ui-misc.md（Idea-3A 音频底座 / Idea-3A-② 怪物音·脚步·BGM）、docs/agent-notes/progress.md（B58 章节解锁 / 成就音效）、docs/agent-notes/animation.md（B63 表情音效 `emote()`）；project-mc/README.md（§特性列表"程序化音频"）；src/audio/AudioEngine.js、src/player/Game.js（音频接线处）、src/player/ProgressSystem.js（B58 音效调用点）结构抽查

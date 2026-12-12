@@ -16,10 +16,10 @@
 | `config.js` | 服务器配置：默认值 + 校验器 + 读写 `server/config.json`（`TIDERIFT_DATA_DIR` 存在时为 `<数据目录>/config.json`）；含 `flowEnabled` / `flowIntervalMs` |
 | `ratelimit.js` | Idea-4C 消息速率限制：lazy-refill 令牌桶（**七个连接级档**：chat/block/state/join/skin/profile/ruin，另加按 IP 的 `skinFetch`） |
 | `stats.js` | Build 38 L2：每房间消息/字节速率统计——每秒一点、每房 **60 点**定长环形（入向在 `ws.on('message')` 先记再解析，出向挂在 `Room.sendTo` 这个唯一漏斗），空房回收；仅供 `GET /api/stats` 与面板折线，**不进快照、不落盘** |
-| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG **91** 个，`PROTOCOL_VERSION = 2`） |
+| `protocol.js` | 消息类型常量 `MSG` + 协议版本 `PROTOCOL_VERSION`（客户端浏览器与服务器共用，MSG **92** 个，`PROTOCOL_VERSION = 2`） |
 | `admin.html` | 自包含管理面板页面（房间/玩家/配置/世界/账号/备份/重置遗迹） |
 | `client-sim.mjs` | 模拟第二玩家客户端（临时联机验证工具，配合浏览器 host） |
-| `test-*.mjs` | **30** 个回归套件（mp/store/admin/stage5/6/10/11/idea2/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store/journal/waymark/race/blueprint/ruin/flow/furnace/stage12/extra-content/industry/magic/extra-synergy/extra-matrix） |
+| `test-*.mjs` | **31** 个回归套件（mp/store/admin/stage5/6/10/11/idea2/emote/profile/idea4/t5/dim/reconnect/skinlog/hardening-net/hardening-edge/hardening-store/journal/waymark/race/blueprint/ruin/flow/furnace/stage12/extra-content/industry/magic/extra-synergy/extra-matrix；`test-lib.mjs` 是共用库不算套件） |
 | `run-all-tests.sh` | 一键回归入口（纯 node 套件 → 清状态 → 起服 → 跑服务端套件 → 停服 → 自动清除测试世界与鉴权账号，Build 23） |
 | `world/` | 落盘目录：`<房间名>.json` 世界快照、`players/` 玩家档案、`backups/` 世界备份、`corrupt/` 坏档归档 |
 
@@ -207,13 +207,13 @@
   2. 确认 3001 空闲（被占用直接报错退出）；
   3. **清状态**：`rm -rf server/world` + `rm -f server/config.json`（测试非幂等：遗留快照/账号会污染跑批）；
   4. `./start.sh server` 后台起服，轮询等待 3001 就绪（最多 10 秒）；
-  5. 依次跑 **30** 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store test-journal test-waymark test-race test-blueprint test-ruin test-flow test-furnace test-stage12 test-extra-content test-industry test-magic test-extra-synergy test-extra-matrix`），任一失败累计；
+  5. 依次跑 **31** 个套件（`test-mp test-store test-admin test-stage5 test-stage6 test-stage10 test-stage11 test-idea2 test-emote test-profile test-idea4 test-t5 test-dim test-reconnect test-skinlog test-hardening-net test-hardening-edge test-hardening-store test-journal test-waymark test-race test-blueprint test-ruin test-flow test-furnace test-stage12 test-extra-content test-industry test-magic test-extra-synergy test-extra-matrix`），任一失败累计；
   6. `./start.sh server-stop` 停服，汇总 `ALL PASS` / `FAILED`（退出码 1）。
 
-> 完整跑批 = **108 个纯 node 套件 + 30 个服务端套件**（合计 **138**，Build 58 本地实跑全绿）（`PURE_NODE_SUITES` 数组 + server 循环，清单以脚本为准，勿在文档写死数量以外的口径）；`npm test` 即 `bash server/run-all-tests.sh`。
+> 完整跑批 = **125 个纯 node 套件 + 31 个服务端套件**（合计 **156**，Build 64 本地实跑全绿）（`PURE_NODE_SUITES` 数组 + server 循环，清单以脚本为准，勿在文档写死数量以外的口径）；`npm test` 即 `bash server/run-all-tests.sh`。
 
 ## 相关页面
 
 [Network-Protocol](Network-Protocol) · [Architecture-Overview](Architecture-Overview) · [Admin-Panel](Admin-Panel) · [Server-Hosting](Server-Hosting) · [Testing-Guide](Testing-Guide) · [Dev-Workflow](Dev-Workflow) · [Known-Pitfalls](Known-Pitfalls) · [Save-Formats](Save-Formats) · [Deterministic-Worldgen](Deterministic-Worldgen)
 
-> 素材来源：project-mc/server/index.mjs（static 托管 / `flowSweep` / `statsTick` / `/api/stats` / `tickIndustrySweep`）、project-mc/server/room.js（队伍会话内存 / `sendTo` 单漏斗 / `extraContent` / `dimensionIndustry` / `overloads` / `onMagicCast`）、project-mc/server/stats.js（60 点环形 / 空房回收）、project-mc/server/store.js（房间账本快照 / `TIDERIFT_DATA_DIR`）、project-mc/server/config.js（配置路径变量）、project-mc/server/ratelimit.js（七档 + skinFetch）、project-mc/server/protocol.js（91 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/industry.js、project-mc/server/magic.js、project-mc/server/run-all-tests.sh（108 + 30）、project-mc/Dockerfile、project-mc/docker-compose.yml、project-mc/.github/workflows/docker.yml、project-mc/docs/agent-notes/docker.md（B50）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、agent-notes/extra-content.md（B51–B56 全六轮）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 56（房间账本 / 自动化 / 速率统计 / 一体化镜像 / 额外内容与潮工魔法）
+> 素材来源：project-mc/server/index.mjs（static 托管 / `flowSweep` / `statsTick` / `/api/stats` / `tickIndustrySweep`）、project-mc/server/room.js（队伍会话内存 / `sendTo` 单漏斗 / `extraContent` / `dimensionIndustry` / `overloads` / `onMagicCast`）、project-mc/server/stats.js（60 点环形 / 空房回收）、project-mc/server/store.js（房间账本快照 / `TIDERIFT_DATA_DIR`）、project-mc/server/config.js（配置路径变量）、project-mc/server/ratelimit.js（七档 + skinFetch）、project-mc/server/protocol.js（92 常量）、project-mc/server/flow.js、project-mc/server/furnace.js、project-mc/server/industry.js、project-mc/server/magic.js、project-mc/server/run-all-tests.sh（125 + 31）、project-mc/Dockerfile、project-mc/docker-compose.yml、project-mc/.github/workflows/docker.yml、project-mc/docs/agent-notes/docker.md（B50）、project-mc/docs/lan-multiplayer-design.md（§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、agent-notes/extra-content.md（B51–B56 全六轮）、journal.md / waymarks.md / races.md / ruins.md / blueprints.md、project-mc/README.md（已知限制）；GitHub Releases alpha-build-18 / 21 / 22 / 23（皮肤代理 / skin-fetch 日志 / 跑批清理）、beta-build-31 / 32（S1–S13 加固与扩档）、beta-build-34 ~ 64（房间账本 / 自动化 / 速率统计 / 一体化镜像 / 额外内容与潮工魔法 / 表情转发 test-emote）

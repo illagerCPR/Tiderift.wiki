@@ -28,7 +28,7 @@ docker run -d --name tiderift \
 
 | 标签 | 更新时机 / 用途 |
 |---|---|
-| `:latest` | 发布 `beta-build-*` tag 或 Release 时更新，指向当前正式版本 |
+| `:latest` | 推送 `beta-build-*` tag 时更新，指向当前正式版本 |
 | `:beta-build-50` | 固定到 Build 50，适合需要明确版本的生产部署 |
 | `:master` | push master 时构建，属于开发测试通道 |
 | `:sha-<短哈希>` | 固定具体提交 |
@@ -140,14 +140,15 @@ curl -f http://127.0.0.1:3001/api/status
 | 触发 | 行为 |
 |---|---|
 | push `master` | 构建双架构并推 `:master` / `:sha-<短哈希>` |
-| push `beta-build-*` | 构建并推对应版本 tag 与 `:latest` |
-| Release `published` | 同样发布版本 tag 与 `:latest` |
+| push `beta-build-*` tag | 构建并推对应版本 tag 与 `:latest`（**正式版唯一出口**） |
 | Pull Request | 只验证构建，不登录、不推送 GHCR |
-| 手动 `workflow_dispatch` | 用于补跑构建 |
+| 手动 `workflow_dispatch` | 用于补跑构建（选 tag 即出正式版镜像） |
 
-Build 50 对应 tag 提交还升级了 `docker/setup-qemu-action` 至 v4，以消除旧版 Node 20 的弃用警告。Release 后的工作流运行状态必须另外检查，不能只看普通 CI。
+**不要再挂 `release: published`**：B63 起 Release 由 `release.yml` 用 `GITHUB_TOKEN` 创建，而 `GITHUB_TOKEN` 触发的事件不会再生 workflow run（防递归），`release: published` 收不到自动创建的 Release；旧版两者并存时 `github.ref` 相同还会撞进同一个 concurrency group 互相取消（发布后首页红叉的根因）。
 
-简化的发布顺序是：master CI 与 Docker 工作流通过 → 推送版本 tag → 发布 Release → 确认 Release 触发的 Docker 工作流完成 → 检查镜像可拉取。回滚应用时拉取/固定旧版本 tag，并保留同一数据卷；若新版本改变了数据形状，回滚代码前仍须先审查兼容性和备份。
+Build 50 对应 tag 提交还升级了 `docker/setup-qemu-action` 至 v4，以消除旧版 Node 20 的弃用警告。发布后的工作流运行状态必须另外检查，不能只看普通 CI。
+
+简化的发布顺序是：master CI 与 Docker 工作流通过 → 推送版本 tag（一次触发 Release / Pages / Docker 三条）→ 分别确认三条工作流完成 → 检查镜像可拉取。回滚应用时拉取/固定旧版本 tag，并保留同一数据卷；若新版本改变了数据形状，回滚代码前仍须先审查兼容性和备份。
 
 Dockerfile 采用 **builder / deps / runtime 三阶段**：前两阶段固定 `$BUILDPLATFORM` 完成依赖安装和前端构建，runtime 阶段不做任何 `RUN`，只用 `COPY --chown=node:node` 交付产物。它避免跨架构构建时被目标平台 `RUN` 要求 QEMU 执行，也避免非 root 用户遇到 root 属主文件。前端要拷 `server/protocol.js`，服务器 runtime 也要完整拷 `src/`——后者直接 import 了客户端共享纯逻辑，不能只拷几个看似相关的文件。
 
@@ -168,4 +169,4 @@ Dockerfile 采用 **builder / deps / runtime 三阶段**：前两阶段固定 `$
 - [在线试玩与站点部署](Web-Deploy)：Pages 与 Docker 是两种不同部署形态
 - [存档格式](Save-Formats) · [服务器内部](Server-Internals) · [开发工作流](Dev-Workflow)
 
-> 素材来源：`Dockerfile`、`docker-compose.yml`、`.dockerignore`、`.github/workflows/docker.yml`、`docs/agent-notes/docker.md`、`AGENTS.md` §Docker 部署（B50 起）、README §Docker 部署；`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js`、`src/entity/PlayerSkin.js`、`src/ui/SkinScreen.js`；GitHub Release `beta-build-50` 及 Docker Image 工作流记录。
+> 素材来源：`Dockerfile`、`docker-compose.yml`、`.dockerignore`、`.github/workflows/docker.yml`、`docs/agent-notes/docker.md`、`AGENTS.md` §Docker 部署（B50 起）、README §Docker 部署；`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js`、`src/entity/PlayerSkin.js`、`src/ui/SkinScreen.js`；GitHub Release `beta-build-50` 及 Docker Image 工作流记录；`.github/workflows/release.yml`（B63 tag 发布）与 `docs/agent-notes/docker.md`（B63 触发面修正）。
