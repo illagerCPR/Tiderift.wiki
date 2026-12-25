@@ -47,6 +47,7 @@
 - [聊天命令](Chat-Commands)
 - [服务器管理面板](Admin-Panel)
 - [服主运维](Server-Hosting)
+- [安全与加固](Security)
 - [联机已知限制](Multiplayer-Limitations)
 
 ### 开发者文档

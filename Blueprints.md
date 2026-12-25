@@ -77,4 +77,4 @@
 - [存档格式](Save-Formats) —— 蓝图的存储结构
 - [网络协议](Network-Protocol) —— `blueprint_*` 房间账本
 
-> 素材来源：project-mc/docs/agent-notes/blueprints.md、docs/archives/new-horizon-plan-b35-37.md §四、src/core/Blueprints.js、src/render/GhostPreview.js、src/ui/BlueprintScreen.js、src/player/Game.js（B 键与 `_disposeWorld` 接线）、tests/blueprint-unit.mjs、server/test-blueprint.mjs、GitHub Release beta-build-35
+> 素材来源：project-mc/docs/agent-notes/progression.md、docs/archives/build-plans.md §四、src/core/Blueprints.js、src/render/GhostPreview.js、src/ui/BlueprintScreen.js、src/player/Game.js（B 键与 `_disposeWorld` 接线）、tests/gameplay-systems.mjs、server/tests/room-ledgers.mjs、GitHub Release beta-build-35

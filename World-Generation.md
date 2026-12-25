@@ -62,4 +62,4 @@ Tiderift 的世界是**程序化生成**的：没有预先制作好的固定地�
 | [多维度与传送门](Dimensions-Portals) | 四大维度与传送门玩法 |
 | [局域网指南](Multiplayer-Guide) | 联机开房与各端地形一致 |
 
-> 素材来源：project-mc/README.md（特性列表、局域网联机、架构要点）；docs/agent-notes/worldgen-structures.md（生物群系规模批次、W 批次）、docs/worldview.md（篇章分布刷新口径）；tests/biome-determinism.mjs、tests/cave-determinism.mjs、tests/overworld-structures.mjs、tests/nether-structures.mjs、tests/end-structures.mjs
+> 素材来源：project-mc/README.md（特性列表、局域网联机、架构要点）；docs/agent-notes/world.md（生物群系规模批次、W 批次）、docs/worldview.md（篇章分布刷新口径）；tests/worldgen.mjs、tests/worldgen.mjs、tests/worldgen.mjs、tests/worldgen.mjs、tests/worldgen.mjs

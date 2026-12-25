@@ -48,7 +48,7 @@
 
 Alpha Build 17 起末地有了自己的故事（「一潮三分」的最后一岸，见[世界观](Worldview)）：末影人是「拾遗者」，末影龙是他们的王——它在等什么，碑文故意没写完。
 
-- **守望界碑**：主岛 (26,26) 处的界纹石碑（守望章 + 四格碑座，紫珀底座），零随机追加、不影响龙战；集齐三潮之证候潮后，**在此右键触发听潮仪式**——60 秒四界同潮演出，末地段是"潮声过岸"（不沾一岸），龙影会低头。
+- **守望界碑**：主岛 (26,26) 处的界纹石碑（守望章 + 四格碑座，紫珀底座），零随机追加、不影响龙战；集齐三潮之证候潮后，**在此右键触发听潮仪式**——60 秒四界同潮演出，末地段是"潮声过岸"（不沾一岸），龙影会低头。联机时听潮完成只允许房主/op 且须身处末地（`finale_state done`，Build 65）；候潮献证（`finale_state offered`）同权限且须在天域。
 - **拾遗者石环**：外岛高原上的小遗迹——末地砖圆台 + 界纹石碑（拾遗章）+ 碎岛石柱环（有的站立、有的倾倒、有的缺席）；存物箱可见紫颂、珍珠、紫珀、钻石、末影之眼等。
 - **拾遗者的行当**（悬浮提示灰字，机制零改动）：**潜影盒**是拾遗者的行囊、**鞘翅**是滑过界壁的膜翼、**紫颂果**是从别界带回的种子；**龙蛋**的来历是"王所守之物——滩涂尽头衔来的、涨潮之前的东西"。
 - 旧存档重访末地这些区块时会看到新结构；折跃门配对、群系边界、龙战语义均未改动。
@@ -96,4 +96,4 @@ Alpha Build 17 起末地有了自己的故事（「一潮三分」的最后一�
 - 在末地死亡会回**主世界出生点**重生（单机背包保留；联机背包散落原地，见 [联机已知限制](Multiplayer-Limitations)）——不会被软锁在末地。
 - 想再回末地：重新走要塞传送门即可；龙已击败的存档不会重刷龙，折跃门与返程门保留。
 
-> 素材来源：project-mc `docs/agent-notes/dimensions-portals.md`（末地完善批次）、`docs/agent-notes/survival-items.md`（龙蛋/鞘翅/紫颂果）、`docs/worldview.md` §3.4（末地篇定稿）、`src/core/Portals.js`、`src/world/dimensions/end.js`、`src/world/steles.js`、`src/player/Game.js`（_onDragonDefeated/_placeDragonEgg）、`src/world/loot.js`（end_city / end_ship / end_ship_captain / gleaner_ring 表）、`tests/end-dragon.mjs`、`tests/end-islands.mjs`、`tests/end-gateway.mjs`、`tests/end-city.mjs`、`tests/end-steles.mjs`、`tests/end-structures.mjs`、`tests/endgame-finale.mjs`、GitHub Releases alpha-build-17 / 18 / 20
+> 素材来源：project-mc `docs/agent-notes/world.md`（末地完善批次）、`docs/agent-notes/gameplay.md`（龙蛋/鞘翅/紫颂果）、`docs/worldview.md` §3.4（末地篇定稿）、`src/core/Portals.js`、`src/world/dimensions/end.js`、`src/world/steles.js`、`src/player/Game.js`（_onDragonDefeated/_placeDragonEgg）、`src/world/loot.js`（end_city / end_ship / end_ship_captain / gleaner_ring 表）、`tests/endgame.mjs`、`tests/worldgen.mjs`、`tests/endgame.mjs`、`tests/worldgen.mjs`、`tests/worldgen.mjs`、`tests/worldgen.mjs`、`tests/endgame.mjs`、GitHub Releases alpha-build-17 / 18 / 20、beta-build-65（终局状态权限校验）

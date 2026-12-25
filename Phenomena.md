@@ -63,4 +63,4 @@
 - [维度与传送门](Dimensions-Portals) —— 四个维度怎么去
 - [确定性世界生成](Deterministic-Worldgen) —— 为什么联机两端能看到同一场现象
 
-> 素材来源：project-mc/docs/agent-notes/phenomena.md、docs/archives/new-horizon-plan-b35-37.md §七、src/core/Phenomena.js、src/player/PhenomenaView.js、src/core/Journal.js（`phenomena` 桶）、src/core/Settings.js（`phenomena` 开关）、tests/phenomena-unit.mjs（95 断言）、GitHub Release beta-build-37
+> 素材来源：project-mc/docs/agent-notes/progression.md、docs/archives/build-plans.md §七、src/core/Phenomena.js、src/player/PhenomenaView.js、src/core/Journal.js（`phenomena` 桶）、src/core/Settings.js（`phenomena` 开关）、tests/gameplay-systems.mjs（95 断言）、GitHub Release beta-build-37

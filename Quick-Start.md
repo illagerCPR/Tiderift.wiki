@@ -105,4 +105,4 @@ npm run preview   # 预览构建产物
 - [游戏模式](Game-Modes) —— 创造 / 生存 / 旁观三种模式的区别
 - [联机指南](Multiplayer-Guide) —— 局域网开房、加入房间与服务器管理
 
-> 素材来源：project-mc/README.md §快速开始/§局域网联机/§Docker 部署、project-mc/start.sh、project-mc/start.cmd、Dockerfile、docker-compose.yml、docs/agent-notes/docker.md、docs/agent-notes/progress.md（B58 手册入口）；GitHub Release beta-build-50 / 58
+> 素材来源：project-mc/README.md §快速开始/§局域网联机/§Docker 部署、project-mc/start.sh、project-mc/start.cmd、Dockerfile、docker-compose.yml、docs/agent-notes/infrastructure.md、docs/agent-notes/progression.md（B58 手册入口）；GitHub Release beta-build-50 / 58

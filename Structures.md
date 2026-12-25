@@ -203,4 +203,4 @@ Tiderift 的世界不只有自然地形：平原上会立起村庄，地下埋�
 - [物品](Items) —— 末影之眼、鞘翅等结构相关物品
 - [确定性世界生成](Deterministic-Worldgen) —— 为什么各端看到的结构完全一致
 
-> 素材来源：project-mc/README.md、docs/agent-notes/worldgen-structures.md、dimensions-portals.md、survival-items.md、waymarks.md、ruins.md、docs/worldview.md（篇章定稿）、docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md、tests/structure-determinism.mjs、tests/loot-determinism.mjs、tests/overworld-structures.mjs、tests/nether-structures.mjs、tests/end-structures.mjs、tests/whale-barrow.mjs、tests/waymarks-unit.mjs、tests/ruin-unit.mjs、GitHub Releases alpha-build-14 ~ alpha-build-19、beta-build-34、beta-build-35
+> 素材来源：project-mc/README.md、docs/agent-notes/world.md、world.md、gameplay.md、progression.md、docs/worldview.md（篇章定稿）、docs/archives/build-plans.md、build-plans.md、tests/worldgen.mjs、tests/worldgen.mjs、tests/worldgen.mjs、tests/worldgen.mjs、tests/worldgen.mjs、tests/worldgen.mjs、tests/gameplay-systems.mjs、tests/gameplay-systems.mjs、GitHub Releases alpha-build-14 ~ alpha-build-19、beta-build-34、beta-build-35

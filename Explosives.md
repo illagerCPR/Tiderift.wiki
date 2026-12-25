@@ -73,4 +73,4 @@ TNT **不新增任何协议消息，也不升协议版本**：
 - 爆炸不改地形生成、水位与既有随机流；被炸掉的是玩家世界的方块账本，和世界生成无关。
 - 想造"连锁矿坑"就用红石：一次通电只点一颗，其余靠爆炸半径串起来。
 
-> 素材来源：src/player/TntSystem.js、src/core/Explosion.js、src/core/RedstoneSystem.js、src/player/InteractionController.js、src/core/Crafting.js、src/blocks/BlockDefs.js（`tnt` / `tnt_primed`）、docs/agent-notes/survival-items.md（B48 节）、docs/agent-notes/multiplayer.md（B48 节）、GitHub Release beta-build-48
+> 素材来源：src/player/TntSystem.js、src/core/Explosion.js、src/core/RedstoneSystem.js、src/player/InteractionController.js、src/core/Crafting.js、src/blocks/BlockDefs.js（`tnt` / `tnt_primed`）、docs/agent-notes/gameplay.md（B48 节）、docs/agent-notes/multiplayer.md（B48 节）、GitHub Release beta-build-48

@@ -4,6 +4,8 @@
 
 | 版本 | 发布日期 | tag | 主题 |
 |---|---|---|---|
+| Tiderift Beta Build 66 | 2026-12-25 | `beta-build-66` | 审查复核修复（未加载区块只记账 / 容器账本清理 / 存储容错 / 服务端输入边界）+ 服务端测试归并为六个域套件 |
+| Tiderift Beta Build 65 | 2026-12-17 | `beta-build-65` | 全量代码审查修复（9 轮：运行时 / 服务端 / 鉴权 / UI XSS / 网络边界 / 玩法门控 / 性能资源 / 服务端稳健性 / 文档）+ 测试与文档体系归并 |
 | Tiderift Beta Build 64 | 2026-12-12 | `beta-build-64` | 交叉面双面绕向（作物与火把不再整片消失）+ GitLab 镜像站改为 tag 发布 |
 | Tiderift Beta Build 63 | 2026-12-12 | `beta-build-63` | 表情动作（`O` 键六种）+ 阿拉伯语 RTL + 发布自动化（中英 README / 贡献指南 / 自动 Release） |
 | Tiderift Beta Build 62 | 2026-12-02 | `beta-build-62` | 六项体验修复：索敌豁免补全 / 教程成就锁定 / 创造档工作台 / 主界面精简 / 蹲伏 / 网页图标 |
@@ -68,6 +70,33 @@
 | CubeWorld Alpha Build 3 | 2026-09-13 | `alpha-build-3` | 信标 + 玩家 buff 系统（Idea-2D-③） |
 | CubeWorld Alpha Build 2 | 2026-09-13 | `alpha-build-2` | 凋灵 Boss（Idea-2D-②） |
 | CubeWorld Alpha Build 1 | 2026-09-13 | `alpha-build-1` | 确立版本号规则，首次正式发布 |
+
+## Tiderift Beta Build 66 —— 审查复核修复 / 服务端套件归并
+
+发布于 **2026-12-25**，tag `beta-build-66`。本版只有两笔改动：一轮审查复核修复，以及把服务端测试归并成与客户端同构的六个域套件。
+
+- **远端方块改动只记账、不生成地形**：远端 `block_set` 落在尚未加载的区块时，改走新增的 `World.recordBlockChange`——只写 `modifiedBlocks` 与漏斗/收割机/工业派生索引，不再 `ensureChunk` 同步生成地形；区块日后加载由 `_finalizeChunk` 按账本补齐。进房回放的是整本账本，旧逻辑逐条生成地形会造成随改动范围线性增长的进房卡顿（生成的区块下一帧又被卸载）。
+- **容器账本残留清理**：远端删除或替换任意容器方块（箱子、漏斗家族、潜影盒，含未加载区块）时清本地容器账本；旧内容不会在之后同位置新放的容器里「复活」。判据看新方块是否仍为容器，而非旧值。
+- **存档与存储容错**：`SaveSystem` 的读槽包 try/catch——`localStorage` 被禁用（iframe 嵌入 / 隐私模式抛 `SecurityError`）时按空槽处理，主菜单不再在启动阶段崩溃。
+- **服务端输入边界**：方块/容器/漏斗/收割机/熔炉/工业/红石入口统一要求整数坐标且 y ∈ [0, CHUNK_HEIGHT)；皮肤代理与房间管理路由的畸形百分号编码返回 **400**（不再 500）；玩家昵称剥 C0/C1 控制字符；房间名与落盘文件名先截断再 `toWellFormedText()` 折叠孤立代理项，内存 key 与磁盘名字保持一致。
+- **服务端测试归并为六个域套件**：`server/tests/` 的 31 个 `test-*.mjs` 合并为纯 node 的 `store` / `room-ledgers` 与联机的 `net-lifecycle` / `admin-security` / `gameplay-sync` / `extra-content`；每个旧套件成为 `isolated()` 分节并保留原断言与分段汇总（服务端断言总数 **1,076** 不变），联机段末经 `lib/ws-track.mjs` 关闭本段连接，等价旧「每套件一进程」的退出清理。`run-all-tests.sh`、`framework-guard` 与文档同步更新。
+- **回归**：全量 `npm test` **16 纯 node + 6 服务端 = 22 套件**、**55,724 断言**全绿（`RESULT: ALL PASS`），`i18n-parity` 39,628 条不变。
+- **核心数字**：方块注册表 **240**（非空气 239）、物品 **150**、en **943** 键、MSG **92**、`PROTOCOL_VERSION=2`、`SAVE_VERSION=2`（本版零协议 / 零存档格式改动）。
+
+## Tiderift Beta Build 65 —— 全量代码审查修复（9 轮）
+
+发布于 **2026-12-17**，tag `beta-build-65`。本版不新增玩法，主题是 9 轮全量审查的修复与工程收口，按轮分组如下。
+
+- **运行时**（R1）：帧循环把 `requestAnimationFrame` 续链挪进 `finally`，一帧抛错不再冻结整局；跨存档共享的 `Player` 新增 `resetForWorld()`（生命/饱食/经验/效果/冲量/视角/蹲伏等），修复死亡后回标题再开生存档「0 血开局」的跨存档泄漏，维度出生点应用存档字段；`loadDimensionBuckets` 省略工业快照时保留既有机器状态。
+- **服务端传输**（R2）：WebSocket 单帧 ≤ **1 MiB**、总连接 ≤ **256**、未握手连接单帧 ≤ 4 KiB 且最多 **8 帧**、进房后连续 **20 帧**坏格式断开；消息分发包 try/catch；新增 `misc` 限速兜底档（默认 300/分钟），显式豁免只剩 `hello`/`world_ready`/`ping`/`pong`/`leave_room`，`C2S_TYPES` 登记全部 C2S 消息；房间级上限：队伍 **64**、容器账本 **1024**、掉落物 **1024**。
+- **鉴权**（R3）：过期管理口令只能续期当前账号自身（不超过 24 小时）或注销自身，不能替换账号列表、改角色或改无关配置；`gamemode` 与 `player_full` 的模式变更均要求 host/op；`aether_state` / `finale_state` 要求 host/op 并校验维度与坐标。
+- **界面与存档**（R4）：新增 `src/ui/escapeHtml.js` 统一转义（LAN 状态、存档槽、导入对话框、启动错误、tooltip）；存档导入加体积前置检查与深层净化（潜影盒 27 槽逐项校验，红石/游记/航标/遗迹/赛道/蓝图逐类重建）。
+- **网络边界与玩法门控**（R5/R6）：客户端对服务端消息坐标与方块 ID 逐项校验，异步世界启动加序号防旧结果回写，Worker 释放先 reject 在途请求；聊天框在暂停/死亡/其他输入阻挡界面时不能打开，ESC 只关聊天；`controls.enabled=false` 期间不记录按键；形制方块放置失败原地中止；红石门只在「下半」记一份状态（任一半充能即开、断电真关门），活板门红石强制开/关，清理遗留 `poweredBlocks` 条目。
+- **性能资源**（R7）：音频解锁监听器在 running 后移除、`Settings` 数值 finite + 范围钳制、掉落物资源统一释放、HUD 按 key 缓存、`SkyGradient`/`ChunkMesh` 复用输出数组。
+- **服务端稳健性与管理接口**（R8）：空房即时回收、房间加载只读自己、房间文件名单射、`block_set_batch` 共用放置闸门；管理 API 校验 Origin 与 `application/json`（请求体上限 64 KiB）、WS 握手 Origin 校验；被踢/被拒连接摘净、同房重进清旧队伍。
+- **测试与文档归并**：`tests/` 的 125 个纯 node 套件合并为 10 个领域套件 + 6 个独立/元套件（归并时断言总数 54,447 不变）；`server/test-*.mjs` 迁入 `server/tests/` 并拆分纯 node / 联机数组；`docs/` 由 48 个文件（9,227 行）压为 15 个主题文件（1,079 行）；提交规范明确所有提交信息使用英文；`ws` 升至 8.23.3，`client-sim.mjs` 移出运行镜像。
+- **回归**：全量 `npm test` 通过——纯 node 归并后 **16 个**套件，服务端在 B65 仍为 31 个独立文件（B66 再并成 6 个）。
+- **核心数字**：方块注册表 **240**（非空气 239）、物品 **150**、en **943** 键、MSG **92**、`PROTOCOL_VERSION=2`、`SAVE_VERSION=2`（零协议 / 零存档格式改动）。
 
 ## Tiderift Beta Build 64 —— 交叉面修复 / GitLab 发布流水线
 
@@ -238,7 +267,7 @@
 - **回归**：新增 `extra-content-unit` / `industry-unit` / `magic-unit` / `docker-image-files` 与对应服务端套件；四组合浏览器实机矩阵（双双关 / 仅工业 / 仅魔法 / 双开）验证开关都有真实意义且互不牵连。
 - **兼容性**：存档版本不变（`SAVE_VERSION 2`）、协议版本不变（`PROTOCOL_VERSION 2`）；关闭额外内容的世界与上一版本行为一致（地形/结构/战利品有逐字节基线回归守护）。
 
-> **规划已交付**：Build 50 之后提交的 `docs/archives/extra-content-master-plan.md`（原 `docs/extra-content-master-plan.md`）规划的 B51–56 六个阶段已全部实施并发布，本文档已归档。实现侧防回退备忘见 `docs/agent-notes/extra-content.md`（现为 20 篇备忘之一）。
+> **规划已交付**：Build 50 之后提交的 `docs/archives/extra-content-design.md`（原 `docs/archives/extra-content-design.md`）规划的 B51–56 六个阶段已全部实施并发布，本文档已归档。实现侧防回退备忘见 `docs/agent-notes/extra-content.md`（现为 20 篇备忘之一）。
 
 ## Tiderift Beta Build 50 —— Docker 一体化镜像与 GHCR 多架构发布
 
@@ -408,7 +437,7 @@ New Horizon（新视野）三部曲的开篇，把「发现远方 → 修通航�
 
 ## Tiderift Beta Build 31 —— B30 全项目改进审查修复批次
 
-依据 `docs/improvement-audit-b30.md` 的四个修复批次交付：
+依据 `docs/archives/build-plans.md` 的四个修复批次交付：
 
 - **批次一 · 服务器安全加固（S1–S5）**：畸形 Host 请求不再打崩服务器（URL 解析入 try + handler 顶层 500 兜底 + 进程级未捕获异常只记日志不终止）；畸形世界快照不再崩服（内层逐项校验 + 坏档归档 `server/world/corrupt/` 保留现场）；落盘统一 **tmp+rename 原子替换**；管理面板房间名/玩家名 **XSS 修复** + 房间名 40 字符口径统一；重复建房不再被夺 host、CREATE/JOIN 先退旧房不再产生跨房间幽灵成员。新增 `server/test-hardening-edge.mjs`（22）/ `server/test-hardening-store.mjs`（25）
 - **批次二 · 前端资源释放（F1/F2/F4）**：`InventoryScreen` 补 `dispose()`（3 个 document 监听器 + tooltip/cursorEl/el）；`World.unloadChunk` 释放 lightMesh geometry；存档切换清理收口 `_disposeWorld()`（returnToMenu 后共享 scene 不再残留投射物与光柱）。新增 `tests/leak-guards.mjs`
@@ -627,4 +656,4 @@ New Horizon（新视野）三部曲的开篇，把「发现远方 → 修通航�
 - `src/version.js` 作为版本常量唯一来源（BUILD / VERSION_LABEL），主界面与游戏内左下角常驻显示
 - 版本号与发布规则写入项目 AGENTS.md
 
-> 素材来源：GitHub Releases（illagerCPR/Tiderift，tag alpha-build-1 ~ 28 与 beta-build-29 ~ 64 发布说明）、project-mc/src/version.js（`BUILD = 64`）、project-mc/docs/agent-notes/extra-content.md（B51–B56 分轮备忘，含实玩抓到的两个真 bug）、project-mc/docs/agent-notes/progress.md（B58 教程 / 成就 / 行距防回退备忘）、project-mc/docs/agent-notes/gitlab-pages.md（B57 Pages 流水线）、project-mc/docs/archives/build58-plan.md（B58 交付记录）、project-mc/docs/archives/extra-content-master-plan.md（已归档的 B51–56 规划稿）；本地实跑 `server/run-all-tests.sh`：125 纯 node + 31 服务端 = **156 套件全绿**、`i18n-parity` 39628 条
+> 素材来源：GitHub Releases（illagerCPR/Tiderift，tag alpha-build-1 ~ 28 与 beta-build-29 ~ 66 发布说明）、project-mc/src/version.js（`BUILD = 66`）、project-mc/docs/agent-notes/extra-content.md（B51–B56 分轮备忘，含实玩抓到的两个真 bug）、project-mc/docs/agent-notes/progression.md（B58 教程 / 成就 / 行距防回退备忘）、project-mc/docs/agent-notes/infrastructure.md（B57 Pages 流水线、B64 tag 发布）、project-mc/docs/archives/build-plans.md（B30–64 交付记录）、project-mc/docs/archives/extra-content-design.md（已归档的 B51–56 规划稿）、project-mc/AGENTS.md（B65/B66 批次速查）、project-mc 提交记录（B65 9 轮审查修复、B66 复核修复与测试归并）；本地实跑 `server/tests/run-all-tests.sh`：16 纯 node + 6 服务端 = **22 套件全绿**（**55,724 断言**，`RESULT: ALL PASS`）、`i18n-parity` 39628 条

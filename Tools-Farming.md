@@ -79,4 +79,4 @@
 - [方块图鉴](Blocks)、[物品图鉴](Items)
 - [红石](Redstone) —— TNT 等元件
 
-> 素材来源：project-mc/docs/agent-notes/survival-items.md（P0 燧石链、P1 挖掘工具、P3 桶/弓/耕种）、project-mc/README.md
+> 素材来源：project-mc/docs/agent-notes/gameplay.md（P0 燧石链、P1 挖掘工具、P3 桶/弓/耕种）、project-mc/README.md

@@ -65,4 +65,4 @@
 - [联机已知限制](Multiplayer-Limitations) —— 成绩语义与信任模型
 - [网络协议](Network-Protocol) —— `race_*` 房间账本消息
 
-> 素材来源：project-mc/docs/agent-notes/races.md、docs/archives/new-horizon-plan-b34.md §五、src/core/RaceTracks.js、src/core/RaceRun.js、src/ui/RaceScreen.js、src/ui/RaceHud.js、src/core/Crafting.js（`race_post` 配方）、tests/race-unit.mjs（97）、server/test-race.mjs（73）、GitHub Release beta-build-34
+> 素材来源：project-mc/docs/agent-notes/progression.md、docs/archives/build-plans.md §五、src/core/RaceTracks.js、src/core/RaceRun.js、src/ui/RaceScreen.js、src/ui/RaceHud.js、src/core/Crafting.js（`race_post` 配方）、tests/gameplay-systems.mjs（97）、server/tests/room-ledgers.mjs（73）、GitHub Release beta-build-34

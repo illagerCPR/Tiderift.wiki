@@ -20,7 +20,7 @@ Tiderift 有一个**免安装的网页版**：GitHub Pages 托管构建产物，
 
 | 工作流 | 触发条件 | 做什么 |
 |---|---|---|
-| `.github/workflows/ci.yml` | push `master` / Pull Request / 手动 | 全量 `node --check`（`src` + `server` + `tests`）→ `npm run build` → `./server/run-all-tests.sh` 全套件 |
+| `.github/workflows/ci.yml` | push `master` / Pull Request / 手动 | 全量 `node --check`（`src` + `server` + `tests`）→ `npm run build` → `./server/tests/run-all-tests.sh` 全套件 |
 | `.github/workflows/release.yml`（B63 新增） | **push `beta-build-*` tag** / 手动 | 构建 → 打包 `dist`（tar.gz + zip + `SHA256SUMS`）→ 按提交生成说明 → 创建/更新 GitHub Release |
 | `.github/workflows/deploy-pages.yml` | **push `beta-build-*` tag** / 手动 | 构建 → 上传 `dist` 作为 Pages 产物 → 部署 |
 
@@ -82,6 +82,6 @@ gh workflow run deploy-pages.yml --repo illagerCPR/Tiderift --ref master
 | 顺序 | `release` 在前、`pages` 在后：版本常量与 tag 不一致时整条失败，站点不会被发出去 |
 | 环境细节 | 流水线里**不写**站点域名、端口、runner、内网拓扑；仓库任何文本都不写运行环境细节（回归套件设禁词绊线） |
 
-依赖用 `npm ci` 加仓库内 `package-lock.json`（锁文件未更新时 CI 会失败，这是有意的可复现约束）。改了 `.gitlab-ci.yml` 之后先跑 `node tests/build64-gitlab-release.mjs` 与 `node tests/build57-polish.mjs`，再跑全量。
+依赖用 `npm ci` 加仓库内 `package-lock.json`（锁文件未更新时 CI 会失败，这是有意的可复现约束）。改了 `.gitlab-ci.yml` 之后先跑 `node tests/net-tooling.mjs` 与 `node tests/ui.mjs`，再跑全量。
 
-> 素材来源：README.md §在线试玩/§Docker 部署、.github/workflows/ci.yml、.github/workflows/release.yml（B63 tag 发布与自动说明）、.github/workflows/deploy-pages.yml、.github/workflows/docker.yml、.gitlab-ci.yml（B57 pages、B64 tag 触发与 release 作业）、scripts/release-notes.mjs、scripts/gitlab-release.mjs、vite.config.js（`base: './'`）、AGENTS.md（「GitHub Pages 部署（2026-11-02 起）」与「Docker 部署（B50 起）」条目）、docs/agent-notes/ui-misc.md（B41 M3 皮肤来源链）、docs/agent-notes/rendering-lighting.md（B41 皮肤 UV）、docs/agent-notes/docker.md（B50 同源部署）、docs/agent-notes/gitlab-pages.md（B57 Pages 作业形状、B64 tag 触发与自动 Release、禁词纪律）、src/entity/PlayerSkin.js（B50 同源候选）、src/ui/SkinScreen.js（传 `origin`）、tests/build57-polish.mjs、tests/build64-gitlab-release.mjs（作业形状、tag 门控与禁词断言）、commit `d27c2df` / `24a956e` / `5d3efbd` / `8d1a990` / `b8b212a`
+> 素材来源：README.md §在线试玩/§Docker 部署、.github/workflows/ci.yml、.github/workflows/release.yml（B63 tag 发布与自动说明）、.github/workflows/deploy-pages.yml、.github/workflows/docker.yml、.gitlab-ci.yml（B57 pages、B64 tag 触发与 release 作业）、scripts/release-notes.mjs、scripts/gitlab-release.mjs、vite.config.js（`base: './'`）、AGENTS.md（「GitHub Pages 部署（2026-11-02 起）」与「Docker 部署（B50 起）」条目）、docs/agent-notes/ui.md（B41 M3 皮肤来源链）、docs/agent-notes/rendering-animation.md（B41 皮肤 UV）、docs/agent-notes/infrastructure.md（B50 同源部署）、docs/agent-notes/infrastructure.md（B57 Pages 作业形状、B64 tag 触发与自动 Release、禁词纪律）、src/entity/PlayerSkin.js（B50 同源候选）、src/ui/SkinScreen.js（传 `origin`）、tests/ui.mjs、tests/net-tooling.mjs（作业形状、tag 门控与禁词断言）、commit `d27c2df` / `24a956e` / `5d3efbd` / `8d1a990` / `b8b212a`

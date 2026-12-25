@@ -19,7 +19,7 @@ Tiderift 的主世界由多个**生物群系**拼接而成：从草原到沙漠�
 | 向日葵平原 | 已实现 | 草方块 | 平原的罕见变体，向日葵密植，非常容易辨认。 |
 | 蘑菇岛 | 已实现 | 菌丝体 | 罕见的独立区域：巨型蘑菇（红/棕两色）与地面小蘑菇，没有普通树木。 |
 
-> 注：批次备忘的标题仍将沼泽、向日葵平原、蘑菇岛记为"待做"（B2/B3），但源码群系判定链与 tests/biome-determinism.mjs 的占比断言均已覆盖三者的完整实装，本页以源码现状为准标注。
+> 注：批次备忘的标题仍将沼泽、向日葵平原、蘑菇岛记为"待做"（B2/B3），但源码群系判定链与 tests/worldgen.mjs 的占比断言均已覆盖三者的完整实装，本页以源码现状为准标注。
 
 ## 群系规模档位
 
@@ -57,4 +57,4 @@ Tiderift 的主世界由多个**生物群系**拼接而成：从草原到沙漠�
 | [村庄与村民](Villages-Villagers) | 平原 / 沙漠村庄与村民交易 |
 | [多维度与传送门](Dimensions-Portals) | 主世界之外的其他维度 |
 
-> 素材来源：docs/agent-notes/worldgen-structures.md（生物群系规模批次、群系扩展批次）；src/world/biomes.js（BiomeConfig、BIOME_SCALES）；tests/biome-determinism.mjs
+> 素材来源：docs/agent-notes/world.md（生物群系规模批次、群系扩展批次）；src/world/biomes.js（BiomeConfig、BIOME_SCALES）；tests/worldgen.mjs

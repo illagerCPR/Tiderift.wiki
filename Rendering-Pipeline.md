@@ -62,7 +62,7 @@
 
 **B40 的教训（u/v 轴写反 → 贴图拉伸）**：顶点 UV 顺序 `(u0,v0)(u0,v1)(u1,v0)(u1,v1)` 决定「角0→角1 是纹理 **v** 方向、角0→角2 是 **u** 方向」。B39 把两者写反，合并面的 `repU/repV` 互换——贪心先沿一个轴铺满再向另一轴扩展，平坦地表极易产出 16×1 长条合并区，于是贴图被压成 16 倍细条、另一向拉长 16 倍，就是玩家截图里那条"材质被异常拉伸"。方形合并区（w=d）前后逐像素相同，所以 B39 的方形平板自检没抓到。
 
-回归网 `tests/build40-greedy-uv-axis.mjs` 用**独立 oracle**：从已输出的 `position` 反推「顶点0→顶点2 的物理距离（格）」作为 `repU`、「顶点0→顶点1 的距离」作为 `repV`，不复用 `FACE_UV_AXIS` 的推导——回退到旧写法时 3 条断言必红。
+回归网 `tests/rendering.mjs` 用**独立 oracle**：从已输出的 `position` 反推「顶点0→顶点2 的物理距离（格）」作为 `repU`、「顶点0→顶点1 的距离」作为 `repV`，不复用 `FACE_UV_AXIS` 的推导——回退到旧写法时 3 条断言必红。
 
 ## 薄片几何：交叉面双面绕向（Build 64）
 
@@ -70,7 +70,7 @@
 
 修法是每个交叉面追加一组**反向索引**（与 `addFlat` / `addPortalPane` 已有写法一致）：顶点、法线、UV、`aUvTile`、顶点色、方块光色全部不动，只多 12 个索引/面。变量控制实测：退回旧写法时 6 条断言变红（缺方位 `3,4,5`）。
 
-**不要把 solid/light 材质改成 `DoubleSide`**：那会让整个区块的实心面都双面渲染（填充翻倍），而 AO/法线都是按正面设计的。双面只属于薄片几何，就该由几何自己写第二组绕向。回归 `tests/build64-cross-double-sided.mjs` 对注册表里**全部** `renderType==='cross'` 方块逐个断言 8 顶点/8 三角形、正反 dot = −1、水平 8 方位各至少一个正面三角形。
+**不要把 solid/light 材质改成 `DoubleSide`**：那会让整个区块的实心面都双面渲染（填充翻倍），而 AO/法线都是按正面设计的。双面只属于薄片几何，就该由几何自己写第二组绕向。回归 `tests/rendering.mjs` 对注册表里**全部** `renderType==='cross'` 方块逐个断言 8 顶点/8 三角形、正反 dot = −1、水平 8 方位各至少一个正面三角形。
 
 ## 顶点色号与水深色（Build 59 R5 / 60 R2）
 
@@ -168,7 +168,7 @@ B59 R3 起天空分两条路径：**完整档走渐变**（`SkyGradient` 的 Sha
 - **布局 `buildParts(model)`**：与原版比例对齐（head 8³ / body 8×12×4 / arm 4(3)×12×4 / leg 4×12×4 px，1px=1/16 格、总高 32px，肩髋 pivot 比部件顶低 2px）；`LocalPlayerModel`（第三人称本地方块人）与 `RemotePlayer` 共源。两处修复：抬头反向低头（rotation.x 翻正为 `+pitch`）、手持物挂点从模型背后移到掌前。
 - **皮肤来源三路**：内置默认（`res/default_skin/` classic+slim）→ 本地上传 PNG（校验归一）→ 服务器代理按用户名拉取（见 [Server-Internals](Server-Internals)）；`SkinScreen`（主菜单小按钮进入）提供 2D 正面预览 / 切档 / 上传 / 拉取 / 恢复默认；偏好持久化在 localStorage `project-mc-skin-v1`。
 - **实体体素光染色（Build 22）**：本地/联机玩家与第一人称手臂按所在格体素光采样染色，夜间火把旁走 emissive 暖光通道（`emissiveMap = map` 保持纹理、白天自动归零）；怪物与玩家观感统一。
-- **六面 UV 纠偏（Build 41）**：`FACE_MAP` 的 `back` 多翻了 u（后脑/后背左右镜像）、`top` 少翻 v（头顶前后颠倒）、`bottom` 多翻 v（底面颠倒）；right/left/front 本来就对，而默认皮肤这几处多为对称纯色，所以自 B21 起一直没被发现。判据不靠肉眼——以 **skinview3d 3.4.2** 的 `setUVs` 为参考实现，把两边折算成「角色空间角点 + 面法线 → 图集像素」逐点比对 **6 部件 × 6 面 × 4 角 = 144 点**，穷举 64 种翻转组合后唯一零差异方案是 `top[U,V] / bottom[U] / back[无]`。改这张表必须跑 `tests/build41-skin-uv.mjs`（144 点钉值 + 旧表负控）。
+- **六面 UV 纠偏（Build 41）**：`FACE_MAP` 的 `back` 多翻了 u（后脑/后背左右镜像）、`top` 少翻 v（头顶前后颠倒）、`bottom` 多翻 v（底面颠倒）；right/left/front 本来就对，而默认皮肤这几处多为对称纯色，所以自 B21 起一直没被发现。判据不靠肉眼——以 **skinview3d 3.4.2** 的 `setUVs` 为参考实现，把两边折算成「角色空间角点 + 面法线 → 图集像素」逐点比对 **6 部件 × 6 面 × 4 角 = 144 点**，穷举 64 种翻转组合后唯一零差异方案是 `top[U,V] / bottom[U] / back[无]`。改这张表必须跑 `tests/player-animation.mjs`（144 点钉值 + 旧表负控）。
 - **legacy 64×32 归一化（Build 41）**：旧实现只把下半身下移 16px，左臂/左腿的 base 与 overlay 仍是透明 → 不透明材质把四肢渲染成**纯黑**。现在按 1.8 语义补位：左肢 base 取右肢的几何镜像、overlay 直拷自身 base、**head 的 hat 区保持原样**（1.7 皮肤自带帽层，拿 base 顶替会让头顶凭空多一层放大的头）。执行顺序有依赖：镜像算子必须排在 overlay 直拷之前。
 - **线上取皮肤候选链（Build 41）**：跨域镜像图必须 `crossOrigin='anonymous'` 载入，否则画布被污染、`toDataURL` 抛 `SecurityError`；静态托管不再尝试必然被混合内容拦截的 `http://<站点>:3001`，候选链收敛为「联机代理 → 本机 3001（仅本地或 http 页面）→ minotar → mc-heads」。详见[在线试玩与部署](Web-Deploy)。
 
@@ -217,4 +217,4 @@ B59 R3 起天空分两条路径：**完整档走渐变**（`SkyGradient` 的 Sha
 - 新增完整档效果挂进 `LightingModel.GFX_TIERS` 能力表，由 `Settings.applySettings` 统一下发 uniform；不要在 `Game.update` 里散写 `if (settings.gfx === 'full')`。
 - 验证口径：视觉断言用 `gl.readPixels` 数值差分（开/关各取一帧比 >6/255 像素占比），肉眼 JPEG 对比太粗；headless 软渲染 FPS 绝对值无意义但 A/B 相对值可信；对持续渲染的 WebGL 画布，无头截图可能冻结在旧帧，以 `readPixels` 帧缓冲导出为准；eval 与 RAF 循环竞速时切档/改 uniform 后须 sleep ≥1s 再断言。
 
-> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-lighting.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出、B39 贪心合并、B40 u/v 轴修复、B41 皮肤六面/legacy/第一人称手臂、B49 渲染统计、**B59 光模/天空/阴影/水体、B60 彩色光与色调映射、B64 交叉面双面绕向**）；docs/agent-notes/ui-misc.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘、Build 10 掉落物批次备忘、B41 皮肤来源链）、docs/agent-notes/worldgen-structures.md（B57 全景改为额外内容展示）；docs/agent-notes/animation.md（B46 手臂二层皮肤）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/ChunkMesh.js、src/render/SkyGradient.js、src/render/VoxelLight.js、src/render/HeldItemMesh.js、src/entity/PlayerSkin.js 结构抽查；GitHub Releases alpha-build-10 / 21 / 22、beta-build-39 ~ 49、beta-build-59 / 60 / 64
+> 素材来源：project-mc/README.md（§特性列表·§项目结构·§联机）；docs/agent-notes/rendering-animation.md（Idea-3B-② 网格 Worker 化、阶段 9、验证方法论、Build 7 手持物像素挤出、B39 贪心合并、B40 u/v 轴修复、B41 皮肤六面/legacy/第一人称手臂、B49 渲染统计、**B59 光模/天空/阴影/水体、B60 彩色光与色调映射、B64 交叉面双面绕向**）；docs/agent-notes/ui.md（CubeWorld 改造节：渲染器包装类陷阱/全景/粒子/物品重绘、Build 10 掉落物批次备忘、B41 皮肤来源链）、docs/agent-notes/world.md（B57 全景改为额外内容展示）；docs/agent-notes/rendering-animation.md（B46 手臂二层皮肤）；src/render/Renderer.js、src/workers/TerrainWorker*.js、src/render/ParticleSystem.js、src/render/SVGTextures.js、src/render/ChunkMesh.js、src/render/SkyGradient.js、src/render/VoxelLight.js、src/render/HeldItemMesh.js、src/entity/PlayerSkin.js 结构抽查；GitHub Releases alpha-build-10 / 21 / 22、beta-build-39 ~ 49、beta-build-59 / 60 / 64

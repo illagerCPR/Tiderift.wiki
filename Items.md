@@ -180,4 +180,4 @@ Tiderift 共注册 **150 种物品**（`ItemRegistry` 运行时计数，含 `lev
 - **收购（玩家卖给村民）**：小麦 16–24、煤炭 12–20、胡萝卜 14–22、马铃薯 14–22、生牛肉 6–10、白色羊毛 10–16、苹果 8–14 → 1 绿宝石。
 - **出售（村民卖给玩家）**：面包 1 宝石 ×4–6、箭 1 宝石 ×8–16、火把 2 宝石 ×16–24、铁锭 3 宝石 ×2–4、苹果 1 宝石 ×3–5、指南针 4 宝石 ×1、金苹果 5 宝石 ×1、牛排 2 宝石 ×4–8、附魔之瓶 2 宝石 ×2–4。
 
-> 素材来源：src/blocks/BlockDefs.js、src/items/ItemDefs.js（源码枚举）、docs/agent-notes/survival-items.md、docs/worldview.md（收集线定稿）、GitHub Releases alpha-build-14 ~ alpha-build-19
+> 素材来源：src/blocks/BlockDefs.js、src/items/ItemDefs.js（源码枚举）、docs/agent-notes/gameplay.md、docs/worldview.md（收集线定稿）、GitHub Releases alpha-build-14 ~ alpha-build-19

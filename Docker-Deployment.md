@@ -158,8 +158,8 @@ Dockerfile 采用 **builder / deps / runtime 三阶段**：前两阶段固定 `$
 |---|---|
 | **不内置 TLS，尚未实现 `wss://` 推导** | `lanWsUrl()` 当前硬编码 `ws://`；在 HTTPS 反向代理后不能只改证书就宣称联机可用，需另行改造 WebSocket URL 与部署配置 |
 | 自动地址不含自定义端口 | 当前推荐保留 3001 端口映射，见上文 |
-| 镜像的服务器文件清单是回归守着的 | runtime 必须完整拷贝 `server/` 与它 import 的 `src/` 纯逻辑闭包（B51 起新增 `server/industry.js` / `server/magic.js`）——漏拷会在容器里报 `ERR_MODULE_NOT_FOUND`，`tests/docker-image-files.mjs`（18 断言）专门守这条 |
-| 镜像不包含测试、文档或运行时数据 | `docker run ... npm test` 不是镜像内支持的验证方式；用 CI 或源码仓做全量回归 |
+| 镜像的服务器文件清单是回归守着的 | runtime 必须完整拷贝 `server/` 与它 import 的 `src/` 纯逻辑闭包（B51 起新增 `server/industry.js` / `server/magic.js`）——漏拷会在容器里报 `ERR_MODULE_NOT_FOUND`，`tests/net-tooling.mjs`（18 断言）专门守这条 |
+| 镜像不包含测试、文档或运行时数据 | `docker run ... npm test` 不是镜像内支持的验证方式；用 CI 或源码仓做全量回归。Build 65 起开发用 `server/client-sim.mjs` 也移出运行镜像（`tests/net-tooling.mjs` 的 `docker-image-files` 守卫），`server/` 的 `ws` 升到 8.23.3 |
 | 一体化不等于强权威游戏服务器 | 仍是 thin-host：各端同种子本地模拟，服务器负责账本、房间、时间与部分定点权威模拟；没有增加反作弊能力 |
 | 管理面板默认无鉴权 | 暴露到非信任网络前必须配置管理账号/口令，限制来源，并先解决 TLS 与 WebSocket 部署问题 |
 
@@ -169,4 +169,4 @@ Dockerfile 采用 **builder / deps / runtime 三阶段**：前两阶段固定 `$
 - [在线试玩与站点部署](Web-Deploy)：Pages 与 Docker 是两种不同部署形态
 - [存档格式](Save-Formats) · [服务器内部](Server-Internals) · [开发工作流](Dev-Workflow)
 
-> 素材来源：`Dockerfile`、`docker-compose.yml`、`.dockerignore`、`.github/workflows/docker.yml`、`docs/agent-notes/docker.md`、`AGENTS.md` §Docker 部署（B50 起）、README §Docker 部署；`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js`、`src/entity/PlayerSkin.js`、`src/ui/SkinScreen.js`；GitHub Release `beta-build-50` 及 Docker Image 工作流记录；`.github/workflows/release.yml`（B63 tag 发布）与 `docs/agent-notes/docker.md`（B63 触发面修正）。
+> 素材来源：`Dockerfile`、`docker-compose.yml`、`.dockerignore`、`.github/workflows/docker.yml`、`docs/agent-notes/infrastructure.md`、`AGENTS.md` §Docker 部署（B50 起）、README §Docker 部署；`server/index.mjs`、`server/store.js`、`server/config.js`、`src/net/lanStatus.js`、`src/entity/PlayerSkin.js`、`src/ui/SkinScreen.js`；GitHub Release `beta-build-50` / `beta-build-65`（client-sim 移出镜像、ws 8.23.3）及 Docker Image 工作流记录；`.github/workflows/release.yml`（B63 tag 发布）与 `docs/agent-notes/infrastructure.md`（B63 触发面修正）；`tests/net-tooling.mjs` 的 `docker-image-files` 分节。

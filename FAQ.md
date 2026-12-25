@@ -137,7 +137,7 @@ Node.js 18 及以上（开发与 CI 以 **Node 26** 验证）与 npm，无其他
 面板可手动下载房间备份；自动备份的间隔与保留数在配置中调整（`backupIntervalMinutes` / `backupKeep`）。恢复步骤见[服主运维](Server-Hosting)。
 
 **Q：怎么验证部署没问题？**
-运行 `./server/run-all-tests.sh`（或 `npm test`）一键回归（先跑 **125** 个纯 node 确定性套件，再清状态、起服、跑 **31** 个服务端套件、停服，合计 **156** 个；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
+运行 `./server/tests/run-all-tests.sh`（或 `npm test`）一键回归（先跑 **16** 个客户端纯 node 套件与 **2** 个服务端纯 node 套件，再清状态、起服、跑 **4** 个联机套件、停服，合计 **22** 个、**55,724** 条断言；跑批收尾会自动清除鉴权账号与测试世界）。详见[测试指南](Testing-Guide)。
 
 ## 额外内容：工业与魔法（Build 51–56）
 
@@ -188,6 +188,29 @@ Build 63 起阿拉伯语是完整 RTL：`<html dir=rtl>` 自动镜像 flex 布�
 **Q：发布版本为什么要等 tag？**
 Build 63 起推 `beta-build-<X>` tag 会自动完成三件事：生成并创建 GitHub Release（说明按提交自动生成）、部署 Pages、构建并推送 GHCR 镜像。push `master` 只跑 CI，不会更新线上版本。详见[开发工作流](Dev-Workflow)。
 
+## 安全与加固（Build 65–66）
+
+**Q：服务器返回连不上 / 客户端被断开，提示里有连接或帧上限？**
+Build 65 给 WebSocket 加了硬上限：单帧 **1 MiB**、总连接 **256**、尚未发 `hello` 的连接单帧 4 KiB 且最多 8 帧、进房后连续 20 帧坏格式断开。正常游玩与官方客户端远低于这些值；触顶说明有异常客户端或代理在灌包。浏览器握手还校验 `Origin`（跨源 403）。详见[安全与加固](Security)。
+
+**Q：管理口令过期了还能改服务器配置吗？**
+不能整体改。过期口令只允许在面板里**给当前账号续期**（新过期时间不超过 24 小时）或**注销当前账号**；替换账号列表、改角色/备注或改其他配置都会被 403 拒绝。需要重新登录请用未过期账号，或编辑配置文件后重启服务器。
+
+**Q：在背包/容器界面里按 WASD 或想开聊天，为什么没反应？**
+这是有意的输入门控（Build 65）：暂停、死亡、命令面板、容器/背包界面打开时聊天不能打开；`controls.enabled=false` 期间不记录游戏按键，keyup 始终清理，所以界面关掉后不会有残留移动。聊天框里按 ESC 只关聊天，不会顺手打开暂停菜单。
+
+**Q：离我很远的地方被人改了方块，为什么我这边要等走近才看到？**
+远端方块改动落在还没加载的区块时，客户端只把改动写进本地账本（Build 66），不立刻生成那片地形；等你走近、区块加载时按账本补齐。这样进房时不会因为整本账本逐个生成地形而卡顿。
+
+**Q：浏览器禁用了本地存储，主菜单还能进吗？**
+能（Build 66）。`localStorage` 被禁用（iframe 嵌入、隐私模式等）时读写会抛 `SecurityError`，客户端按「没有本地存档」处理，主菜单不再启动崩溃——只是这次会话无法读取或保存本地档。
+
+**Q：联机时我改创造/旁观模式被拒？**
+Build 65 起模式变更必须由房主（host）或 op 名单内玩家发起；`gamemode` 与 `player_state` 里的模式字段都不会让普通玩家自封创造/旁观。天域复潮与终局仪式同样只允许 host/op 触发。
+
+**Q：存档导入会不会带进坏数据？**
+不会整档执行：解压上限 32MB，导入前先检查体积，再对潜影盒（27 槽）、红石、游记、航标、遗迹、赛道、蓝图逐类重建式净化，非法子项丢弃并计数，`__proto__` 等危险键不进对象。界面里所有外部字符串（LAN 状态、存档槽、tooltip 等）都经统一转义。详见[存档格式](Save-Formats)。
+
 ## 手感与表现（Build 38–49）
 
 **Q：有在线试玩的网页版吗？要装什么？**
@@ -226,4 +249,4 @@ Build 47 给飞行前倾加了阻尼：起飞与松手都有过渡（单帧最�
 **Q：怎么才能看到自己的皮肤袖子？**
 第一人称手臂在 Build 46 起支持第二层皮肤（袖子）。**默认皮肤的第二层是全透明的**，所以默认外观没有袖子——这是原版语义，不是 bug；换成带 overlay 像素的皮肤就能看到。
 
-> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Guide / Web-Deploy / Docker-Deployment / License / Changelog）提炼；教程与成就问答出自 `src/core/Tutorial.js` / `src/core/Achievements.js` 与 `docs/agent-notes/progress.md`（B58），套件数量以 `server/run-all-tests.sh` 实跑为准（125 + 31 = 156）；画面/表情/蹲伏问答出自 `rendering-lighting.md`、`animation.md`、`movement.md`、`ui-misc.md` 与 `gitlab-pages.md`（B59–64）；`docs/archives/extra-content-master-plan.md` 已归档，B51–56 已全部交付。
+> 素材来源：本 Wiki 各正式页（Quick-Start / Game-Modes / Interface-Language / Survival-Mechanics / Tools-Farming / Structures / Journal / Racing / Blueprints / Automation / Phenomena / Multiplayer-Guide / Chat-Commands / Multiplayer-Limitations / Admin-Panel / Server-Hosting / Security / Save-Formats / Testing-Guide / Explosives / Animation / HUD / Guide / Web-Deploy / Docker-Deployment / License / Changelog）提炼；教程与成就问答出自 `src/core/Tutorial.js` / `src/core/Achievements.js` 与 `docs/agent-notes/progression.md`（B58），套件数量以 `server/tests/run-all-tests.sh` 实跑为准（16 + 6 = 22 套件、55,724 断言）；画面/表情/蹲伏问答出自 `rendering-animation.md`、`gameplay.md`、`ui.md` 与 `infrastructure.md`（B59–64）；安全问答出自 B65/B66 提交与 `Security` 页、`docs/agent-notes/multiplayer.md`、`docs/agent-notes/ui.md`；`docs/archives/extra-content-design.md` 已归档，B51–56 已全部交付。

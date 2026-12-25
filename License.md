@@ -46,4 +46,4 @@ Tiderift 是**独立实现的体素沙盒**，不是 Minecraft 的移植、不�
 - 二次分发时请保留 `LICENSE`、`THIRD-PARTY-NOTICES.md` 与仓库链接；上线改版请按第 13 条提供源码入口。
 - 想开私服联机？直接部署即可，无需授权——这是 AGPL 明确允许的（只要不改成闭源对外发行）。
 
-> 素材来源：LICENSE（AGPL-3.0 全文）、THIRD-PARTY-NOTICES.md、package.json（`license` 字段）、README.md §许可证、docs/agent-notes/rendering-lighting.md（默认皮肤替换记录）、commit `de36d5f`（采用 AGPL-3.0）/ `bfb4618`（默认皮肤改原创）
+> 素材来源：LICENSE（AGPL-3.0 全文）、THIRD-PARTY-NOTICES.md、package.json（`license` 字段）、README.md §许可证、docs/agent-notes/rendering-animation.md（默认皮肤替换记录）、commit `de36d5f`（采用 AGPL-3.0）/ `bfb4618`（默认皮肤改原创）

@@ -22,7 +22,7 @@
 | 在线玩家 | 每房间的在线玩家：**模式 / 生命 / 位置** |
 | 方块改动数 | 该房间方块账本条目数（挖 + 放累计） |
 | 掉落物数 | 该房间掉落物账本中的掉落物数量 |
-| 限速丢包 | 按玩家统计各档位（chat/block/state/join/skin/profile/ruin）被丢弃的消息数 |
+| 限速丢包 | 按玩家统计各档位（chat/block/state/join/skin/profile/ruin/misc）被丢弃的消息数 |
 | 消息/字节速率 | 房间卡内嵌的**原生 canvas 双折线**（Build 38）：蓝线 = 消息/秒、橙线 = 字节/秒，各按自身峰值归一；数据来自 `GET /api/stats`（每秒一点、每房保留 60 点、空房自动回收），只在内存、关服即丢 |
 | 在线人数 | 现读房间实时人数（不是采样值——1 秒一次采样会让刚进房的人读到 0） |
 
@@ -114,15 +114,16 @@
 
 内存环形缓冲保留**最近 200 条**管理操作，面板实时展示，覆盖：
 
-`config`（改配置）· `broadcast`（广播）· `kick`（踢人）· `clear-drops`（清掉落物）· `delete-room`（删房）· `auth-fail`（未授权访问）· `rate-limit`（限速丢包，按 10 秒聚合、只记有增量的玩家）· `skin-fetch`（客户端皮肤拉取：IP + 用户名 + 结果，Alpha Build 22）· 自动备份记录
+`config`（改配置）· `broadcast`（广播）· `kick`（踢人）· `clear-drops`（清掉落物）· `delete-room`（删房）· `auth-fail`（未授权访问）· `rate-limit`（限速丢包，按 10 秒聚合、只记有增量的玩家）· `skin-fetch`（客户端皮肤拉取：IP + 用户名 + 结果，Alpha Build 22）· `http-guard`（Build 65：被拒的非 JSON / 跨源管理请求）· `ws-message`（消息处理异常）· 自动备份记录
 
 ## 鉴权
 
 - `adminToken` **留空 = 关闭鉴权**（默认）；设置后**所有 `/api/*` 接口与面板**均要求口令。
 - 浏览器**自动记住**口令；手机等临时设备可选会话时长 **1h / 24h / 7 天**，到期需重新输入。
 - 未授权请求返回 **401**；配置接口对口令做**掩码回显**（`****`），不回传明文。
-- 口令**到期后**：面板显示续期横幅（而非登录弹层），此时**仅放行保存配置接口**用于续期或关闭鉴权——避免永久锁死；也可编辑 `server/config.json` 后重启服务器。
+- 口令**到期后**（Build 65 收窄）：面板显示续期横幅（而非登录弹层），此时**仅放行保存配置接口的自助操作**——**只能续期当前账号自身（新过期时间须晚于当前且不超过 24 小时）或注销当前账号自身**；不能替换 `adminAccounts`、改角色/备注/他人过期时间，也不能改其他服务器配置，越权尝试返回 `403` 并记 `auth-fail`。`adminToken`/`adminTokenExpires` 兼容接口的过期自助仅限 `default` 账号。也可编辑当前配置路径后重启服务器（见[服主运维](Server-Hosting)）。
 - 多账号下任一**未过期**口令均可登录；`viewer` 角色只读。
+- **管理 API 守卫（Build 65 R8 / 66）**：带 `Origin` 的请求必须与 `Host` 同源（否则 `403`）；写请求带 `Content-Type` 时必须是 `application/json`（否则 `415`，拒绝表单/text 简单请求）；请求体上限 **64 KiB**（超出 `413`）；非 JSON 对象 `400`；房间/玩家路由的畸形百分号编码返回 `400`；房间不存在返回 `404`（可回读磁盘存档，尊重 `TIDERIFT_DATA_DIR`）。跨源校验只约束浏览器，**不是**鉴权替代。
 
 ## 相关页面
 
@@ -130,4 +131,4 @@
 - 服务器启停、config.json 详解、备份恢复：[服主运维](Server-Hosting)
 - 联机机制取舍与常见问题：[联机已知限制](Multiplayer-Limitations)、[FAQ](FAQ)
 
-> 素材来源：README §局域网联机（§1/§3/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6/10/11、Idea-3C/4A/4B/4C、B36 F-1 配置五处）、ruins.md（重置遗迹接口与面板按钮）、server/config.js（`flowEnabled` / `flowIntervalMs` / `rateLimits.ruin`）、server/admin.html、server/store.js（deleteRoomFile 与 S10 删房连带清理）；GitHub Releases beta-build-31 / 32 / 35 / 36
+> 素材来源：README §局域网联机（§1/§3/已知限制）、docs/agent-notes/multiplayer.md（阶段5/6/10/11、Idea-3C/4A/4B/4C、B36 F-1 配置五处、B65 过期口令自助边界与管理接口守卫）、docs/agent-notes/progression.md（重置遗迹接口与面板按钮）、server/config.js（`flowEnabled` / `flowIntervalMs` / `rateLimits.ruin` / `rateLimits.misc`）、server/admin.html、server/store.js（deleteRoomFile 与 S10 删房连带清理）、server/index.mjs（同源/JSON/体上限/过期口令自助）；GitHub Releases beta-build-31 / 32 / 35 / 36 / 65 / 66

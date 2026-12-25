@@ -23,6 +23,7 @@ Tiderift 提供**创造**、**生存**、**旁观**三种游戏模式。模式�
 
 - **命令面板切换**：按 **C** 打开命令面板，用其中的模式切换按钮直接切换玩家模式（底层调用 `player.setMode(name)`）。
 - 命令面板只对创建存档时勾选了「启用命令」的存档开放，详见 [Commands-Panel](Commands-Panel)。
+- **联机权限（Build 65）**：切换模式只允许房主（host）或 op 名单内玩家——`gamemode` 消息与 `player_state` 里的模式字段都做同一校验，普通玩家不能自封创造/旁观；被拒时收到系统聊天提示。房间管理员名单与白名单见[服务器管理面板](Admin-Panel)。
 - 全部键位见 [Controls](Controls)。
 
 ## 额外内容：世界创建前的模块选择（Build 51）
@@ -108,4 +109,4 @@ Build 62 修掉了这个豁免的两个漏网场景：**从生存切到创造/�
 - [Multiplayer-Guide](Multiplayer-Guide) — 局域网联机入门
 - [Multiplayer-Limitations](Multiplayer-Limitations) — 联机已知限制
 
-> 素材来源：project-mc/README.md（特性列表「创造 / 生存 / 旁观三种模式」、操作说明键位表（空格 / 左右键 / C / F5 / R）、局域网联机节「联机小提示」与「已知限制（联机）」观战条目）；project-mc/src/player/Physics.js（自动跳跃门控）、src/core/Settings.js（`autoJump`）、src/entity/anim/HumanoidAnimator.js（`_flyLean`）、src/player/SoulView.js；project-mc/docs/agent-notes/ui-misc.md（「UI 子系统」节 Hud、「命令面板（作弊系统）」节 `setMode`、Build 13 / 20 批次备忘、B41 M1 灵魂出窍、B42 自动跳跃行）；project-mc/docs/agent-notes/survival-items.md（B42/B48 台阶）、animation.md（B47 飞行前倾）；GitHub Releases alpha-build-13 / 19 / 20、beta-build-41 / 42 / 47 / 48
+> 素材来源：project-mc/README.md（特性列表「创造 / 生存 / 旁观三种模式」、操作说明键位表、局域网联机节「联机小提示」与「已知限制（联机）」观战条目）；project-mc/src/player/Physics.js（自动跳跃门控）、src/core/Settings.js（`autoJump`）、src/entity/anim/HumanoidAnimator.js（`_flyLean`）、src/player/SoulView.js、server/room.js（B65 `onGamemode`/`onPlayerFull` 权限校验）；project-mc/docs/agent-notes/ui.md（UI 子系统、命令面板、Build 13/20 批次备忘、B41 M1 灵魂出窍、B42 自动跳跃行）、docs/agent-notes/gameplay.md（B42/B48 台阶、B62 蹲伏）、docs/agent-notes/rendering-animation.md（B47 飞行前倾）；GitHub Releases alpha-build-13 / 19 / 20、beta-build-41 / 42 / 47 / 48 / 65

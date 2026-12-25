@@ -34,6 +34,7 @@
 | `rateLimits.profile` | `profile_save` 每分钟容量（Build 32） | `60` | 0 ~ 100000 |
 | `rateLimits.skinFetch` | 皮肤代理按来源 IP 限频（Build 32） | `30` | 0 ~ 100000 |
 | `rateLimits.ruin` | 遗迹上报/领取每分钟容量（Build 35） | `120` | 0 ~ 100000 |
+| `rateLimits.misc` | 未归类 C2S 与未知类型的兜底档（Build 65） | `300` | 0 ~ 100000 |
 | `flowEnabled` | 漏斗搬运总开关（Build 36；关掉后漏斗只是个能装的容器） | `true` | 布尔 |
 | `flowIntervalMs` | 漏斗搬运节拍毫秒（Build 36；sweep 粒度即 200ms，配更小无意义） | `200` | 200 ~ 5000 |
 | `backupIntervalMinutes` | 自动备份间隔分钟（0 = 关闭） | `0` | 0 ~ 14400（最多 10 天） |
@@ -64,7 +65,7 @@
 
 ## 限速说明
 
-七档**令牌桶**限速（`server/ratelimit.js`，Build 32 由三档扩为六档、Build 35 增 `ruin`），限额 = **每分钟消息数**，`0` = 不限制：
+**八个连接级档**令牌桶限速 + 一项按来源 IP 的皮肤代理限频（`server/ratelimit.js`，Build 32 由三档扩为六档、Build 35 增 `ruin`、Build 65 增 `misc` 兜底），限额 = **每分钟消息数**，`0` = 不限制：
 
 | 档位 | 覆盖消息 | 默认容量 | 阈值依据 |
 |---|---|---|---|
@@ -75,12 +76,14 @@
 | `skin` | `skin_set`（16KB 皮肤数据向全房广播） | `30` | Build 32 |
 | `profile` | `profile_save`（整档字段校验） | `60` | Build 32 |
 | `ruin` | `ruin_state` / `ruin_claim`（每次解开或领取才发一条） | `120` | Build 35；房间内另有 20+10/分令牌桶二次把关 |
+| `misc` | 所有未归类 C2S（容器/熔炉/掉落/怪物/魔法/记录类等）与未知类型 | `300` | Build 65；未知类型不再静默放行 |
 
 另有 `skinFetch` 档（默认 30 次/分钟）按**来源 IP** 限制皮肤代理 `GET /api/skin/`，超限回 429。
 
 - **热生效**：面板改容量立即生效；容量调小时桶内已有令牌自动收敛。
 - 超速消息被**直接丢弃**并按玩家分档计数，面板「限速丢包」列可见；**正常游玩不会触发**默认阈值。
-- 未列出类型的消息与 `PING`/`PONG`/`HELLO` **天然豁免**——心跳绝不丢。
+- **显式豁免**只有 `HELLO` / `WORLD_READY` / `PING` / `PONG` / `LEAVE_ROOM`——心跳与握手绝不丢；其余未归类消息一律落 `misc`（Build 65）。
+- **房间级上限（Build 65）**：队伍 64、容器账本 1024 条、掉落物账本 1024 条；另有 WS 传输上限与连接上限（单帧 1 MiB、256 连接、未握手单帧 4 KiB / 最多 8 帧），详见[安全与加固](Security)。
 
 ## 改配置的两种方式
 
@@ -91,15 +94,15 @@
 
 > 路径随数据目录变化：源码默认编辑 `server/config.json`；设置 `TIDERIFT_DATA_DIR`（镜像为 `/data`）时编辑 `<该目录>/config.json`。修改后先校验 JSON 再重启。
 
-> 锁死逃生口：口令到期后面板仍可续期/关闭鉴权（见 [服务器管理面板](Admin-Panel) §鉴权）；若面板也无法进入，编辑当前配置路径（源码默认 `server/config.json`，设置了 `TIDERIFT_DATA_DIR` 时为 `<该目录>/config.json`）清空 `adminToken` 与 `adminAccounts` 后重启服务器。
+> 锁死逃生口：口令到期后面板仍可**自助续期当前账号（≤24h）或注销当前账号**（Build 65 起不能借过期口令整体改配置，见 [服务器管理面板](Admin-Panel) §鉴权）；若面板也无法进入，编辑当前配置路径（源码默认 `server/config.json`，设置了 `TIDERIFT_DATA_DIR` 时为 `<该目录>/config.json`）清空 `adminToken` 与 `adminAccounts` 后重启服务器。
 
 ## 验证部署
 
 ```bash
-./server/run-all-tests.sh   # 一键回归：清状态 → 起服 → 跑全部套件 → 停服 → 自动清除测试世界与鉴权账号（Build 23；CI 同款入口）
+./server/tests/run-all-tests.sh   # 一键回归（即 npm test，Build 65 起脚本在 server/tests/）：清状态 → 起服 → 跑全部套件 → 停服 → 自动清除测试世界与鉴权账号（CI 同款入口）
 ```
 
-- 回归对**同一台持续运行的服务器**非幂等（测试会遗留房间存档并改动口令）：重复跑批前重启服务器，或清空 `server/world/` 与 `server/config.json`——`run-all-tests.sh` 已自动处理；Build 23 起跑批**收尾**还会自动清除鉴权账号与测试世界（API 级 + 文件级 `rm server/config.json` + `rm -rf server/world/`，恢复默认无鉴权），连续跑批更省心。
+- 回归对**同一台持续运行的服务器**非幂等（测试会遗留房间存档并改动口令）：重复跑批前重启服务器，或清空 `server/world/` 与 `server/config.json`——`server/tests/run-all-tests.sh` 已自动处理；Build 23 起跑批**收尾**还会自动清除鉴权账号与测试世界（API 级 + 文件级 `rm server/config.json` + `rm -rf server/world/`，恢复默认无鉴权），连续跑批更省心。
 - 各测试套件覆盖范围见 [测试指南](Testing-Guide)。
 
 ## 性能与已知事项
@@ -113,4 +116,4 @@
 - 服务器内部实现：[服务器内部](Server-Internals)；协议与账本：[网络协议](Network-Protocol)
 - 存档边界：[存档格式](Save-Formats)；联机限制：[联机已知限制](Multiplayer-Limitations)
 
-> 素材来源：README §局域网联机（§1/§4/已知限制）、§Docker 部署；docs/agent-notes/multiplayer.md（阶段5/6、Idea-3C/4B/4C、B36 F-1 配置五处）、ruins.md（`ruin` 档）、docker.md（B50 数据目录与同源托管）；server/config.js（`TIDERIFT_DATA_DIR` / `flowEnabled` / `flowIntervalMs` / `rateLimits.ruin`）、server/store.js、server/ratelimit.js、server/index.mjs、Dockerfile、docker-compose.yml、start.sh / start.cmd、src/player/Game.js（autoSaveInterval）；GitHub Releases beta-build-31 / 32 / 35 / 36 / 50
+> 素材来源：README §局域网联机/§服务器管理、server/config.js（含 `rateLimits.misc`、`roomSettings`、`flowIntervalMs`）、server/ratelimit.js（八连接级档 + `skinFetch`）、server/store.js（`TIDERIFT_DATA_DIR` 与文件名单射）、server/index.mjs（传输上限/Origin/空房回收）、server/admin.html、server/tests/run-all-tests.sh、docs/agent-notes/multiplayer.md（B31/B32/B35/B36/B65/B66 防回退）、docs/agent-notes/infrastructure.md（Docker 与数据卷）、docs/agent-notes/ui.md（管理面板相关）、GitHub Releases beta-build-31 ~ 66

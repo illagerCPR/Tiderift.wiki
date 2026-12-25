@@ -11,7 +11,7 @@ Build 36 把「基地自动化」的地基打完了：物品第一次能在**服
 - **容量**：漏斗自身就是一个 **27 格容器**（即缓冲），右键可打开查看内容（复用箱子界面）。
 - **搬运规则**：每个节拍每只漏斗**最多搬一堆**，且**先出后进**——先把自己缓冲里的东西推进出料口相邻的容器，推不动才从正上方的容器进货。
 - **堆叠合并**：只合并同名、且双方都不带内容数据的物品堆（潜影盒永不并入同名堆），合并上限 64。
-- **数量上限**：每个房间最多 **64** 只漏斗（跨维度合计）。超限放置会被拒绝并回滚，同时收到一条系统提示。
+- **数量上限**：每个房间最多 **64** 只漏斗（跨维度合计）。超限放置会被拒绝并回滚，同时收到一条系统提示；联机批量写入（`block_set_batch`）与单条写入共用同一放置闸门（Build 65）。
 
 > 漏斗是**服务器托管**的：联机时客户端不会自己搬东西，只显示服务器给的结果。所以你手动开箱拖动、与漏斗自动搬运同时发生时，以服务器为准。
 
@@ -79,4 +79,4 @@ Build 36 把「基地自动化」的地基打完了：物品第一次能在**服
 - [网络协议](Network-Protocol) —— `container_set` / `container_deny` / `furnace_*` / `hopper_filter` / `harvest_output`
 - [服务器内部](Server-Internals) —— 搬运 tick 与账本
 
-> 素材来源：project-mc/docs/agent-notes/multiplayer.md（B36 F-1 / F-2 两节）、docs/archives/new-horizon-plan-b35-37.md §六、src/core/HopperFlow.js、src/core/FurnaceTick.js、server/flow.js、server/furnace.js、server/config.js、src/core/Crafting.js（`hopper` 配方）、tests/hopper-unit.mjs（57）、tests/furnace-unit.mjs（112）、server/test-flow.mjs（16）、server/test-furnace.mjs（18）、GitHub Release beta-build-36
+> 素材来源：project-mc/docs/agent-notes/multiplayer.md（B36 F-1 / F-2 两节）、docs/archives/build-plans.md §六、src/core/HopperFlow.js、src/core/FurnaceTick.js、server/flow.js、server/furnace.js、server/config.js、src/core/Crafting.js（`hopper` 配方）、tests/gameplay-systems.mjs（57）、tests/gameplay-systems.mjs（112）、server/tests/gameplay-sync.mjs（16）、server/tests/gameplay-sync.mjs（18）、GitHub Release beta-build-36；beta-build-65（批量放置闸门）

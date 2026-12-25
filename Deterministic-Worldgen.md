@@ -52,7 +52,7 @@
 
 - **已发布的概率/盐值参数是兼容面**：噪声盐偏移、洞穴阈值（0.006/0.66）、村庄选址参数、loot/交易派生、风化比例、`BIOME_SCALES` 档位……任何一项改动都会**移动全世界生成结果**（地形、结构位置、群系分布、箱子内容全部变化）。
 - **联机两端必须同版本**：不同版本客户端对同 seed 生成不同世界。房间 `biomeScale` 首次开房固定，重复开房/加入/重启恢复不得覆盖（3 处 `WORLD_INFO` 发送都必须带 `biomeScale`）。
-- **small=1.0 是逐字节锚点**：`BIOME_SCALES.small` 的 `freqMul=1.0` 必须与旧版逐字节一致（IEEE754 乘 1.0 精确无损）——旧存档、旧联机世界与全部确定性测试依赖它；调档位数值先跑 `tests/biome-scale-determinism.mjs`。
+- **small=1.0 是逐字节锚点**：`BIOME_SCALES.small` 的 `freqMul=1.0` 必须与旧版逐字节一致（IEEE754 乘 1.0 精确无损）——旧存档、旧联机世界与全部确定性测试依赖它；调档位数值先跑 `tests/worldgen.mjs`。
 - 旧存档兼容回落：存档无 `biomeScale` 字段读侧回落 `small`（不回写）；旧联机世界由房间快照恢复档位。
 - 改阈值前先跑漏斗统计（node 双 seed 扫描统计占比/密度锚点），确认移动幅度可接受再动。
 
@@ -75,11 +75,11 @@
 
 | 验证 | 位置 | 断言 |
 |---|---|---|
-| 结构确定性 | `tests/structure-determinism.mjs`（接入 `run-all-tests.sh` 首位，纯 node 不占端口） | 同 seed 双次字节一致 / 生成顺序无关 / 跨区块连续 / 耗时预算 |
-| loot/交易确定性 | `tests/loot-determinism.mjs` | 5 表确定性 / 交易表发散 / 坐标-表名-方块三向一致 / 两端 chests 注册表一致 / `ringPoints` 锚点一致 |
-| 群系确定性 | `tests/biome-determinism.mjs`、`tests/biome-scale-determinism.mjs` | 同 seed 双次一致 / 顺序无关 / 群系占比区间 / small=1.0 锚点 |
-| 洞穴确定性 | `tests/cave-determinism.mjs` | 跨区块连续 / 水面列防倒灌保护壳 |
-| 维度确定性 | `tests/dimension-determinism.mjs` | 各维度生成确定性 |
+| 结构确定性 | `tests/worldgen.mjs`（接入 `run-all-tests.sh` 首位，纯 node 不占端口） | 同 seed 双次字节一致 / 生成顺序无关 / 跨区块连续 / 耗时预算 |
+| loot/交易确定性 | `tests/worldgen.mjs` | 5 表确定性 / 交易表发散 / 坐标-表名-方块三向一致 / 两端 chests 注册表一致 / `ringPoints` 锚点一致 |
+| 群系确定性 | `tests/worldgen.mjs`、`tests/worldgen.mjs` | 同 seed 双次一致 / 顺序无关 / 群系占比区间 / small=1.0 锚点 |
+| 洞穴确定性 | `tests/worldgen.mjs` | 跨区块连续 / 水面列防倒灌保护壳 |
+| 维度确定性 | `tests/worldgen.mjs` | 各维度生成确定性 |
 
 - **同种子双端比对**即上述测试的模型：同 seed 跑两次（等价于两端）比对输出字节。联机冒烟补充锚点：host 选定 `biomeScale` 后 join 端自动一致，两端 `generator.getBiome(同坐标)` 同值；新加入者经服务器账本回放（`block_change` 历史）看到世界现状。
 - 改动任何生成逻辑后的最小回归：先跑 `tests/` 确定性套件，再按 [Testing-Guide](Testing-Guide) 冒烟。
@@ -92,4 +92,4 @@
 - [ ] 是否跑过对应 `tests/*-determinism.mjs` 与漏斗统计？
 - [ ] node 冒烟是否使用**字符串** seed？
 
-> 素材来源：README §架构要点；lan-multiplayer-design.md §2.1-2.2；agent-notes/worldgen-structures.md（自然建筑生成 / T5 / W 批次 / 生物群系规模与群系扩展批次备忘）；agent-notes/ui-misc.md（CubeWorld 改造节、Idea-3B Worker 化批次备忘）
+> 素材来源：README §架构要点；docs/agent-notes/multiplayer.md §2.1-2.2；agent-notes/world.md（自然建筑生成 / T5 / W 批次 / 生物群系规模与群系扩展批次备忘）；agent-notes/ui.md（CubeWorld 改造节、Idea-3B Worker 化批次备忘）

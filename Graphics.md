@@ -57,4 +57,4 @@
 - [操作与键位](Controls) —— 打开设置与其它界面快捷键
 - [常见问题](FAQ) —— 掉帧、画面异常等排查
 
-> 素材来源：src/core/Settings.js（`DEFAULT_SETTINGS` 的 `gfx`/`gfxBloom`/`gfxGodRays`/`gfxWaterReflection`/`gfxShadows`/`gfxSoftShadow`/`gfxColoredLight` 与 `applySettings` 门控）、src/ui/VideoSettings.js（「光影增强」分组行）、src/render/light/LightingModel.js（`GFX_TIERS`）、src/player/Game.js（阴影维度/夜晚/天光门控）、docs/agent-notes/rendering-lighting.md（B59/B60 实测与红线段）、docs/archives/render-lighting-plan-b59.md、plan-b60.md、plan-b61.md；GitHub Releases beta-build-59 / 60 / 61
+> 素材来源：src/core/Settings.js（`DEFAULT_SETTINGS` 的 `gfx`/`gfxBloom`/`gfxGodRays`/`gfxWaterReflection`/`gfxShadows`/`gfxSoftShadow`/`gfxColoredLight` 与 `applySettings` 门控）、src/ui/VideoSettings.js（「光影增强」分组行）、src/render/light/LightingModel.js（`GFX_TIERS`）、src/player/Game.js（阴影维度/夜晚/天光门控）、docs/agent-notes/rendering-animation.md（B59/B60 实测与红线段）、docs/archives/build-plans.md、build-plans.md、build-plans.md；GitHub Releases beta-build-59 / 60 / 61

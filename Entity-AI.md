@@ -74,7 +74,7 @@
 - **B62 补的两层**（旧版只在"选新目标"处门控，切模式时已锁定的目标不会释放）：
   1. **同帧事件层**：`Player.setMode` 的 `onModeChange` 回调 → `Game` 注册 → `MobManager.clearHostileTargets(player)`，清 `target` / `aiState='idle'` / `aggro` / 苦力怕 `fuseTimer`——按钮按下那一帧就生效。
   2. **每帧兜底**：`Mob.update` 通用敌对分支里 `!playerTargetable && this.target === player` 时当场释放（覆盖联机远端、脚本改模式等不经 `setMode` 的路径）。
-- **Boss 也纳入豁免**（旧版完全没看 creative/spectator，会一直环绕/齐射/俯冲）：`DragonAI` 不可索敌时不进 dive/perch、不咬，切模式瞬间若正在俯冲直接收回 circle；`WitherAI` 原地悬停（`rise` 开场直接落 `hover`）、不环绕不齐射；`StormColossusAI` 的 `rise` 照常完成，其余阶段悬停并清震地状态。**召唤与龙战本身不属"激怒"语义**，仍可正常触发（终局调试依赖创造打龙）。回归 `tests/build62-mob-target.mjs`（16 断言）含生存玩家对照，防止把索敌整体关掉。
+- **Boss 也纳入豁免**（旧版完全没看 creative/spectator，会一直环绕/齐射/俯冲）：`DragonAI` 不可索敌时不进 dive/perch、不咬，切模式瞬间若正在俯冲直接收回 circle；`WitherAI` 原地悬停（`rise` 开场直接落 `hover`）、不环绕不齐射；`StormColossusAI` 的 `rise` 照常完成，其余阶段悬停并清震地状态。**召唤与龙战本身不属"激怒"语义**，仍可正常触发（终局调试依赖创造打龙）。回归 `tests/player-world.mjs`（16 断言）含生存玩家对照，防止把索敌整体关掉。
 
 ### 村民与铁傀儡护卫
 
@@ -109,4 +109,4 @@
 5. **经验归属**：击杀经验只奖励**击杀端**且要求 `mob.playerHitAt`（attackMob 内打点）在 **5 秒窗口内**——仇恨杀村民等间接击杀不给；创造模式不加经验；掉落被 minTier 门控拒绝时挖矿经验同理不给（原版口径）。
 6. **弹射物语义对照**：箭矢 = **射端权威**（远端箭 `remote:true, dmg:0` 只做视觉，不结算伤害），事件式同步只广播初速、各端本地积分；凋灵之首 = **命中本地玩家本地结算**（同怪咬人语义），广播纯视觉（服务器仅转发 except 发起者），客户端生成远端弹射物后不再回播（防回声环）。
 
-> 素材来源：project-mc `docs/agent-notes/mobs-entities.md`（主体，含 B57 局部寻路节），辅以 `multiplayer.md` / `survival-items.md` 相关节与 `src/entity/` 源码抽查（Mob.js、mobNavigation.js、MobManager.js、MobTextures.js、DragonAI.js、WitherAI.js、StormColossusAI.js、PlayerSkin.js、RemotePlayer.js）；GitHub Releases alpha-build-14 / 20 / 21
+> 素材来源：project-mc `docs/agent-notes/gameplay.md`（主体，含 B57 局部寻路节），辅以 `multiplayer.md` / `gameplay.md` 相关节与 `src/entity/` 源码抽查（Mob.js、mobNavigation.js、MobManager.js、MobTextures.js、DragonAI.js、WitherAI.js、StormColossusAI.js、PlayerSkin.js、RemotePlayer.js）；GitHub Releases alpha-build-14 / 20 / 21

@@ -41,7 +41,7 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 
 ## 三个"架构红利"
 
-联机模型之所以可行，依赖客户端架构中三个既有事实（lan-multiplayer-design.md §2.2）：
+联机模型之所以可行，依赖客户端架构中三个既有事实（docs/agent-notes/multiplayer.md §2.2）：
 
 | # | 红利 | 内容 | 联机意义 |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 | `src/entity/` | `Mob`、`MobManager`、`RemotePlayer`（远端玩家）、`WitherAI`/`DragonAI`（Boss AI）、`PlayerSkin`（双层皮肤与六面 UV）；**`src/entity/anim/`（B44–B47）**：`HumanoidAnimator`（玩家动作器）、`MobRig`/`MobAnimator`（怪物骨架与六种体型模板）、`YawTurn`（转身限速）、`DeathPose`（类原版侧倒）、`Emotes`（六种表情与权重包络，B63）；`mobNavigation`（敌对生物局部寻路纯逻辑：列分类 / 三采样 / 轴向绕行，B57） |
 | `src/audio/` | `AudioEngine`（WebAudio 程序化合成音效/BGM/怪物语音，模块级单例，零音频资产） |
 | `src/workers/` | `TerrainWorker`(+`TerrainWorkerClient`)、`MeshWorker`(+`MeshWorkerClient`)——地形生成与网格构建下沉 Worker 线程 |
-| `src/ui/` | `MenuScreen`、`HUD`、`Hotbar`、`InventoryScreen`、`ChatBox`、`VideoSettings`、`CommandPanel`、`ChestScreen` 等；New Horizon 新增 `JournalScreen`、`WaymarkScreen`、`RaceScreen`/`RaceHud`、`BlueprintScreen`、`FurnaceScreen`（B34–B36）；**B38–B49 新增**：`PlayerListScreen`（Tab 玩家列表，B38）、`DebugScreen`（F3 调试屏，B49）、`slotBackdrop`（槽位底纹单一入口，B45）；**B51–B56 新增**：`ExtraContentScreen`（世界创建前的模块选择，B51）、`MachineScreen`（潮工机器界面：槽位/配方/供需/进度/停转原因，B52）；**B58 新增**：`GuideScreen`（手册：教程 / 成就两页，`H` 键）、`NoticeBanner`（右上角解锁横幅，队列在 `core/NoticeQueue`）；**B62–B63**：`CommandPanel` 的「教程与成就」卡、`EmoteScreen`（`O` 键表情窗口）、`direction.js`（RTL 唯一收口点：`applyLocaleDirection` / `anchorToSide` / `pinLtr` / `autoDirection`） |
+| `src/ui/` | `MenuScreen`、`HUD`、`Hotbar`、`InventoryScreen`、`ChatBox`、`VideoSettings`、`CommandPanel`、`ChestScreen` 等；New Horizon 新增 `JournalScreen`、`WaymarkScreen`、`RaceScreen`/`RaceHud`、`BlueprintScreen`、`FurnaceScreen`（B34–B36）；**B38–B49 新增**：`PlayerListScreen`（Tab 玩家列表，B38）、`DebugScreen`（F3 调试屏，B49）、`slotBackdrop`（槽位底纹单一入口，B45）；**B51–B56 新增**：`ExtraContentScreen`（世界创建前的模块选择，B51）、`MachineScreen`（潮工机器界面：槽位/配方/供需/进度/停转原因，B52）；**B58 新增**：`GuideScreen`（手册：教程 / 成就两页，`H` 键）、`NoticeBanner`（右上角解锁横幅，队列在 `core/NoticeQueue`）；**B62–B63**：`CommandPanel` 的「教程与成就」卡、`EmoteScreen`（`O` 键表情窗口）、`direction.js`（RTL 唯一收口点：`applyLocaleDirection` / `anchorToSide` / `pinLtr` / `autoDirection`）、`escapeHtml.js`（Build 65 统一的 HTML 转义出口） |
 | `src/net/` | `NetworkManager`（联机客户端网络层，含各房间账本的 pending 缓存与 `onWorldStarted` 冲掉时序）、`playerColor`（玩家配色） |
 
 ## 服务器模块地图（`server/`）
@@ -78,11 +78,11 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 | `server/industry.js` / `server/magic.js` | Build 51：潮工与魔法的服务端薄壳——方块/法术 id 镜像表、归属查表、施法形状与频率硬约束、冷却记账、PvP 封顶，算法与客户端共用同一份纯函数 |
 | `server/config.js` | 服务器配置（默认值 + 读写 `server/config.json`，面板改配置即生效并持久化） |
 | `server/stats.js` | Build 38：每房间消息/字节速率（每秒一点、60 点环形、空房回收，仅内存） |
-| `server/ratelimit.js` | 令牌桶限速（七连接级档 + 皮肤代理按 IP 限频，热生效） |
+| `server/ratelimit.js` | 令牌桶限速（**八个连接级档**，含 `misc` 兜底档 + 皮肤代理按 IP 限频，共九项；热生效） |
 | `server/protocol.js` | 消息类型常量（**92** 个）与 `PROTOCOL_VERSION = 2`（浏览器与服务器共用，见 [Network-Protocol](Network-Protocol)） |
 | `server/admin.html` | 服务器管理面板页面（房间/玩家/配置/世界/白名单/账号管理/重置遗迹） |
-| `server/client-sim.mjs` | 双端验证模拟客户端 |
-| `server/test-*.mjs` + `run-all-tests.sh` | **31** 个服务端回归套件与 CI 同款一键跑批入口（另有 `tests/` **125** 个纯 node 套件，见 [Testing-Guide](Testing-Guide)） |
+| `server/client-sim.mjs` | 双端验证模拟客户端（Build 65 起移出 Docker 运行镜像） |
+| `server/tests/*.mjs` + `server/tests/run-all-tests.sh` | **6** 个服务端域套件（2 纯 node + 4 联机）与 CI 同款一键跑批入口（另有 `tests/` **16** 个客户端套件：10 领域 + 6 独立/元，见 [Testing-Guide](Testing-Guide)） |
 
 ## 关键横向约定
 
@@ -90,7 +90,7 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 
 - `World.setBlock` 是**唯一**方块修改入口，挖掘/放置/TNT 爆炸/活塞全覆盖；所有调用方（含怪物 AI 破坏、红石）都必须走它。
 - 写方块同时维护 `this.modifiedBlocks`（`"x,y,z" -> id` 增量表）并驱动体素光增量更新（见 [Lighting-Engine](Lighting-Engine)）。
-- 联机时：本地发起的修改统一经 `setBlock` 上报服务器；远端落地走 `applyRemoteBlock` 路径，并带 **`_applyingRemote` 防回环标志**——远端落地会再次触发 `setBlock`，若不区分"本地发起"与"远端落地"会造成回环重发。
+- 联机时：本地发起的修改统一经 `setBlock` 上报服务器；远端落地走 `applyRemoteBlock` 路径，并带 **`_applyingRemote` 防回环标志**——远端落地会再次触发 `setBlock`，若不区分"本地发起"与"远端落地"会造成回环重发。**目标区块未加载时走 `World.recordBlockChange`（Build 66）**：只写修改账本与漏斗/收割机/工业派生索引，不 `ensureChunk` 同步生成地形，区块加载时按账本补齐。
 - 新增任何"会改方块"的功能前，先确认它走的是 `setBlock` 而不是直接改 `Chunk` 数组。
 
 ### 2. 新建型资源的生命周期：`start()` 创建 / `_disposeWorld()` 销毁
@@ -98,6 +98,7 @@ Tiderift 是纯前端体素游戏（Vite 5 + Three.js 0.160），单机与联机
 - `Game.start()`（新建/读档/换维/联机重启都走它）会**重建所有"新建型"子系统**：`TerrainWorker`、粒子系统、`CommandPanel`、`ChestScreen` 等 UI 均在 `start()` 中创建。
 - 对应的 `_disposeWorld()` 负责统一销毁：`TerrainWorker` 在首行 `dispose()` terminate，粒子系统 dispose GPU 资源，新建型 UI `el.remove()` 并移除挂在 `document` 上的监听器。
 - **跨存档残留 = 内存泄漏或事件串档**（如监听器引用未移除）。新增子系统一律照此惯例：`start()` 里创建、`_disposeWorld()` 里销毁，不依赖构造/析构时序。
+- **玩家每局状态复位（Build 65）**：`Player` 是跨存档共享实例，`Game.start()` 在装入存档/新世界前调用 `Player.resetForWorld()`（生命/饱食/经验/效果/冲量/视角/蹲伏），随后由读档与 `setMode` 覆写；新增的每局状态字段要同时进 `resetForWorld`。
 
 ### 3. Game.js 域门面委托（Build 32 轮 8 起）
 
@@ -131,6 +132,17 @@ Build 36 引入本项目**第一次由服务器持续模拟物品流**，与既�
 | fail-closed | 归属写错内容 ID 的定义**永不启用**（不会被意外放行）；清单缺失 = 双关、未知 schema = 拒绝，不静默降级 |
 | 单点真值表 | 工业数值只在 `content/industry/defs.js`、法术数值只在 `content/magic/defs.js`；界面、算法与服务器都从这两张表读，**不要写第二份数字** |
 
+### 6. 外部输入的边界（Build 65–66）
+
+外部输入分四道关，细节见[安全与加固](Security)：
+
+| 关 | 位置 | 约定 |
+|---|---|---|
+| 协议 | `src/net/netMessage.js` + `NetworkManager` / `room.js` | 坐标/ID/形状逐项校验（整数、x/z ±3000 万、y ∈ [0, CHUNK_HEIGHT)、id 0..255 且已注册）；服务端消息解析单点 `parseServerMessage` |
+| 界面 | `src/ui/escapeHtml.js` | 所有把外部字符串拼进 HTML 的地方必须先转义（LAN 状态/存档槽/导入对话框/启动错误/tooltip） |
+| 存档 | `src/core/SaveTransfer.js` | 32MB 解压上限 + 逐类重建式净化（潜影盒 27 槽、红石/游记/航标/遗迹/赛道/蓝图），危险键不进对象；`localStorage` 不可用按空槽处理 |
+| 服务器入口 | `server/index.mjs` | WS 帧/连接/未握手帧上限、Origin 校验、管理 API 同源与 `application/json` 校验（体 ≤64 KiB）、过期口令只能自助续期/注销；房间名/昵称清洗与文件名单射 |
+
 ## 部署形态（Build 50）
 
 同一份服务器代码有两种入口，但**默认路径与测试基线不变**：
@@ -155,4 +167,4 @@ Build 36 引入本项目**第一次由服务器持续模拟物品流**，与既�
 | 体素光照 / 渲染 | [Lighting-Engine](Lighting-Engine) / [Rendering-Pipeline](Rendering-Pipeline) |
 | 开发与测试流程 | [Dev-Workflow](Dev-Workflow) / [Testing-Guide](Testing-Guide) |
 
-> 素材来源：README §项目结构、§架构要点、§局域网联机、§Docker 部署；lan-multiplayer-design.md §2.1-2.2、§3；agent-notes/ui-misc.md（CubeWorld 改造节、新建型 UI 惯例、B62/B63 主界面与 RTL）、agent-notes/progress.md（B58 新建型 ProgressSystem / GuideScreen / NoticeBanner、B62 进度锁）、agent-notes/rendering-lighting.md（B59 光模/天空/实体材质、B60 彩色光）、agent-notes/movement.md（B62 蹲伏）、agent-notes/animation.md（B63 表情）；agent-notes/worldgen-structures.md（T5 批次备忘）；agent-notes/journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md、multiplayer.md（B36 F-1/F-2 权威面）、docker.md（B50）；Dockerfile、docker-compose.yml、server/index.mjs、src/net/lanStatus.js、src/entity/PlayerSkin.js；docs/archives/extra-content-master-plan.md、docs/archives/new-horizon-plan-b34.md、new-horizon-plan-b35-37.md、lan-stage12-plan-b38.md、render-greedy-plan-b39.md、render-greedy-fix-b40.md、soul-skin-plan-b41.md、save-transfer-plan-b43.md、plan-b48.md；src/ 与 server/ 源码实测（Game.js 约 3000 行、MSG **92**、套件 **125+31 = 156**）；docs/agent-notes/extra-content.md（B51–B56 归属五道闸与两条主线的分层）
+> 素材来源：README §项目结构、§架构要点、§局域网联机、§Docker 部署；docs/agent-notes/multiplayer.md §2.1-2.2、§3；docs/agent-notes/ui.md（CubeWorld 改造节、新建型 UI 惯例、B62/B63 主界面与 RTL、B65 escapeHtml）；docs/agent-notes/progression.md（B58 新建型 ProgressSystem / GuideScreen / NoticeBanner、B62 进度锁）；docs/agent-notes/rendering-animation.md（B59 光模/天空/实体材质、B60 彩色光、B63 表情）；docs/agent-notes/gameplay.md（B62 蹲伏）、docs/agent-notes/world.md（T5 批次备忘与全景）、docs/agent-notes/infrastructure.md（B50 Docker、B57/B64 流水线）；Dockerfile、docker-compose.yml、server/index.mjs、src/net/lanStatus.js、src/entity/PlayerSkin.js；docs/archives/extra-content-design.md、docs/archives/build-plans.md、docs/archives/narrative-design.md；src/ 与 server/ 源码实测（Game.js 约 3000 行、MSG **92**、套件 **16+6 = 22**、55,724 断言）；docs/agent-notes/extra-content.md（B51–B56 归属五道闸与两条主线的分层）

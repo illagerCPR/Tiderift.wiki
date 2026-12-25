@@ -69,6 +69,7 @@ Tiderift 有四个可游玩的维度：**主世界 / 下界 / 末地 / 天域**�
 
 - 换维 = 用目标维度的生成器重建整个世界，区块以你落点为中心重新生成，有几秒加载窗口（联机约 10-20 秒，别急着判"没传过去"）。
 - **换维追潮**：终局「四界同潮」演出（60 秒，见[世界观](Worldview)）是全局时间窗——演出期间换维度，窗口继续走、自动切到新维度的段落，不会中断重来。
+- **复潮/终局权限（Build 65）**：联机时 `aether_state`（天域复潮）只允许房主/op 且须身处天域；`finale_state` 的候潮献证须房主/op 且在天域（坐标须整数、绝对值 ≤3000 万），听潮完成须房主/op 且在末地。普通玩家触发会被拒并收到系统提示。
 - **天域昼夜状态跨存档隔离**：某存档复潮解除永昼后，新开的存档进天域仍是永昼（单机严格按存档字段恢复，Alpha Build 20 修复；联机由房间权威同步）。
 - 单机换维入口：命令面板（C 键）的维度区，仅"启用命令"的存档可用，见 [命令面板](Commands-Panel)；联机统一用聊天命令 `/dim <名>`，见 [聊天命令](Chat-Commands)。
 - **末地与天域是虚空维度**：掉出世界底（y<-16）每秒扣 6 血；主世界掉出世界底则会被安全网送回高处。
@@ -83,4 +84,4 @@ Tiderift 有四个可游玩的维度：**主世界 / 下界 / 末地 / 天域**�
 - 换维时服务器下发目标维度的权威账本并回放同维掉落物与玩家；新加入/断线重连也会收到当前维度的完整账本。
 - 存档同样分维度：存 `dimension` + 各维度的方块/容器分桶；旧版平铺存档读取时自动迁移进主世界桶。
 
-> 素材来源：project-mc `docs/agent-notes/dimensions-portals.md`、`docs/agent-notes/survival-items.md`（P0 进度链）、`README.md`（多维度/局域网联机·联机按维度同步）、`docs/worldview.md`（复潮与终局演出）、`src/core/Portals.js`、`src/core/dimensions.js`、`src/world/finale-tide.js`、`tests/dimension-determinism.mjs`、GitHub Releases alpha-build-18 / 20
+> 素材来源：project-mc `docs/agent-notes/world.md`、`docs/agent-notes/gameplay.md`（P0 进度链）、`README.md`（多维度/局域网联机·联机按维度同步）、`docs/worldview.md`（复潮与终局演出）、`src/core/Portals.js`、`src/core/dimensions.js`、`src/world/finale-tide.js`、`tests/worldgen.mjs`、GitHub Releases alpha-build-18 / 20、beta-build-65（复潮/终局权限）

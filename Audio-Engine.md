@@ -138,4 +138,4 @@ Tiderift 没有任何音频文件：全部音效、怪物语音、风声与 BGM 
 
 [渲染管线](Rendering-Pipeline) · [架构总览](Architecture-Overview) · [Mobs](Mobs) · [Entity-AI](Entity-AI) · [Testing-Guide](Testing-Guide) · [Known-Pitfalls](Known-Pitfalls)
 
-> 素材来源：docs/agent-notes/ui-misc.md（Idea-3A 音频底座 / Idea-3A-② 怪物音·脚步·BGM）、docs/agent-notes/progress.md（B58 章节解锁 / 成就音效）、docs/agent-notes/animation.md（B63 表情音效 `emote()`）；project-mc/README.md（§特性列表"程序化音频"）；src/audio/AudioEngine.js、src/player/Game.js（音频接线处）、src/player/ProgressSystem.js（B58 音效调用点）结构抽查
+> 素材来源：docs/agent-notes/ui.md（Idea-3A 音频底座 / Idea-3A-② 怪物音·脚步·BGM）、docs/agent-notes/progression.md（B58 章节解锁 / 成就音效）、docs/agent-notes/rendering-animation.md（B63 表情音效 `emote()`）；project-mc/README.md（§特性列表"程序化音频"）；src/audio/AudioEngine.js、src/player/Game.js（音频接线处）、src/player/ProgressSystem.js（B58 音效调用点）结构抽查

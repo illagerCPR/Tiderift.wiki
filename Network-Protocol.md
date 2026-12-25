@@ -5,14 +5,17 @@
 ## 传输与消息封装
 
 - 传输层为 WebSocket（路径固定 `/ws`），全部消息为 JSON 文本帧。
-- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **92** 个常量）。`PROTOCOL_VERSION` 自 Build 32 起为 **2**，Build 33–64 的新增字段与消息全部按"旧端忽略未知字段"的方式追加，未再升版本。Build 57–62 的教程 / 成就进度 / 蹲伏 / 表情 UI 是**零协议面**的本地展示层；Build 63 的 `emote` 是本批唯一新增消息（纯表现层，只广播表情 id，不升协议版本）。
+- 消息统一封装为 `{ t: '<type>', ...fields }`，`t` 为消息类型字符串；类型常量集中在 `server/protocol.js` 的 `MSG` 表（客户端浏览器与服务器共用，共 **92** 个常量）。`PROTOCOL_VERSION` 自 Build 32 起为 **2**，Build 33–66 的新增字段与消息全部按"旧端忽略未知字段"的方式追加，未再升版本（Build 65–66 无新增消息，只做输入校验与传输上限）。Build 57–62 的教程 / 成就进度 / 蹲伏 / 表情 UI 是**零协议面**的本地展示层；Build 63 的 `emote` 是本批唯一新增消息（纯表现层，只广播表情 id，不升协议版本）。
 - 连接建立后客户端首条消息必须是 `hello`，服务器回 `welcome`；之后才接受房间消息（`create_room` / `join_room` 等）。
 - **协议版本协商**（Build 32）：`hello` 携带数字协议版本 `version`（`PROTOCOL_VERSION`，当前 **2**）。服务器校验：`version` 缺省按旧客户端放行并在 `welcome` 回 `legacy: true` 标记；版本号不一致则回 `kicked`（提示刷新页面）并断开，客户端停止自动重连。`welcome` 同时回 `protocol` 字段。Build 33 因新增重连握手消息把版本从 1 升至 2；**Build 34–37 只新增消息类型，不改变既有消息语义，协议版本保持 2**。
 - `selfId` 由服务器分配（全连接递增整数）；S2C 广播一般带 `id` 标注来源玩家，客户端对 `id === selfId` 的消息通常忽略（本地已预测应用），`block_change` 除外（用于冲突校正）。
+- **连接层上限（Build 65）**：WS 单帧 ≤ 1 MiB（`maxPayload`）；总连接 ≤ 256（超出 `1013` 关闭）；未 `hello` 的连接单帧 ≤ 4 KiB、最多 8 帧（超出 `1009` / `1008` 关闭）；进房后连续 20 帧 JSON 解析失败或缺 `t` → `1008` 关闭；每条消息处理包在 try/catch 内。浏览器握手带 `Origin` 时必须同主机或回环等价（`localhost`/`127.0.0.1`/`::1`），否则 `403`；无 `Origin` 的 Node/测试客户端放行。
+- **服务端输入守卫（Build 66）**：方块/容器/漏斗/收割机/熔炉/工业/红石入口统一要求整数坐标、x/z 在 ±3000 万内、y ∈ `[0, CHUNK_HEIGHT)`；客户端 `isNetBlockPos` 用同一口径，非法项在两端都直接丢弃。房间名/文件名折叠孤立代理项，昵称剥 C0/C1 控制字符。
+- **C2S 消息全集**登记在 `server/protocol.js` 的 `C2S_TYPES`（纯元数据，新增 C2S 必须同步登记）；限速回归逐项断言每个 C2S 类型被归类或显式豁免。
 
 ## 消息类型全表（与 `server/protocol.js` 对账）
 
-> 载荷要点以源码（`server/index.mjs`、`server/room.js`、客户端 `src/net/NetworkManager.js`）为准；`protocol.js` 只有常量名，载荷语义来自设计文档 `docs/lan-multiplayer-design.md` §5 与分阶段实现。设计文档 §5 中 `set_time`（写作 `t`）、`player_full`（写作 `slot,inventory?`）、`ping`（只写 `seq`）的字段名与现行源码不一致，下表一律按源码记录。
+> 载荷要点以源码（`server/index.mjs`、`server/room.js`、客户端 `src/net/NetworkManager.js`）为准；`protocol.js` 只有常量名，载荷语义来自设计文档 `docs/agent-notes/multiplayer.md` §5 与分阶段实现。设计文档 §5 中 `set_time`（写作 `t`）、`player_full`（写作 `slot,inventory?`）、`ping`（只写 `seq`）的字段名与现行源码不一致，下表一律按源码记录。
 
 ### 客户端 → 服务器（C2S）
 
@@ -252,10 +255,10 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 
 背包/物品栏不做全量实时同步（各端自管），联机仅同步快捷栏快照、手持槽位与生命/饥饿（见 [Inventory-Crafting](Inventory-Crafting)、[Save-Formats](Save-Formats)）。
 
-## 限速：令牌桶八档（Idea-4C；Build 32 由三档扩为六档，Build 35 增 `ruin`）
+## 限速：令牌桶九项（Idea-4C；Build 32 由三档扩为六档，Build 35 增 `ruin`，Build 65 增 `misc` 兜底）
 
 - `server/ratelimit.js` 提供按连接实例化的 lazy-refill 令牌桶；限额单位为**次数/分钟**，`0 = 不限制`。
-- 七个**连接级**档位（`tierOf` 映射，未列出的消息与 `PING`/`PONG`/`HELLO` 天然豁免，心跳绝不丢），加上一个**按来源 IP** 的 `skinFetch` 档，共八项：
+- **八个连接级档位**（`tierOf` 映射；**显式豁免**只有 `hello` / `world_ready` / `ping` / `pong` / `leave_room`，其余未归类一律落 `misc` 兜底档），加上一个**按来源 IP** 的 `skinFetch` 档，共九项：
 
 | 档位 | 覆盖消息 | 默认值（次/分钟） |
 |---|---|---|
@@ -266,10 +269,13 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 | `skin`（Build 32） | `skin_set`（16KB 皮肤数据向全房广播） | 30 |
 | `profile`（Build 32） | `profile_save`（整档字段校验 + 节流落盘） | 60 |
 | `ruin`（Build 35） | `ruin_state` / `ruin_claim`（每次解开或领取才发一条，低频；房间内另有 20+10/min 令牌桶二次把关） | 120 |
+| `misc`（Build 65） | 所有未归类 C2S（容器/熔炉/掉落/怪物/魔法/记录类等）与未知类型；未知类型不再被静默放行 | 300 |
 
 - 另有 `skinFetch` 档（默认 30 次/分钟）按**来源 IP** 限制 `GET /api/skin/` 皮肤代理，超限回 429 + `Retry-After`（Build 32，S7）。
 - 阈值活读 `config.rateLimits`：管理面板改配置**热生效**（详见 [Server-Internals](Server-Internals)）。
 - 超速消息直接丢弃并计数（`player.dropped[tier]++`），管理面板房间卡「限速丢包」列与聚合日志可见；正常游玩不会触发。
+- **房间级上限（Build 65）**：队伍总数 64、容器账本跨维合计 1024 条、掉落物账本 1024 条；客户端写入到上限后被拒（掉落物过多时服务器从最旧起淘汰）。
+- **`misc` 档的意义**：旧规则对未列出的消息天然豁免，未知/新类型可绕过限速；Build 65 改为默认归类 + 显式豁免清单。
 
 ## RTT 测量与远端玩家插值
 
@@ -292,4 +298,4 @@ Build 34–35 的探索/建造内容共用同一套「房间权威账本」模�
 
 > 说明：设计文档 §5.2 曾把 `set_time` 的载荷字段写作 `t`，而源码 `server/room.js` 的 `onSetTime()` 实际读取 `msg.time`（外层的 `msg.t` 是消息类型分发字段，两者不冲突）。设计文档与源码存在此差异，本页以源码为准。
 
-> 素材来源：project-mc/server/protocol.js（**92** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息，Build 38 新增 `team_*` / `teams`，Build 51–53 新增 `industry_*` / `magic_cast` / `magic_effect` / `hopper_filter` / `harvest_output`）、project-mc/server/room.js（队伍会话内存 / `player.rtt` 透传 / `sendTo` 单一出向漏斗 / 额外内容权威清单 / `tickIndustrySweep` / `onMagicCast`）、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep` / B38 `GET /api/stats`）、project-mc/server/stats.js（60 点环形缓冲 / 空房回收）、project-mc/server/ratelimit.js（七连接级档 + skinFetch）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/server/industry.js、server/magic.js（B51 起两端共用纯函数）、project-mc/src/content/ExtraContent.js（清单规范化与能力协商）、project-mc/src/player/TntSystem.js（B48 点燃与合批）、project-mc/docs/lan-multiplayer-design.md（§5/§7/§10）、project-mc/docs/agent-notes/multiplayer.md（B36 F-1/F-2、B38 L1/L2/L3、B48）、extra-content.md（§6.4 LAN 权威、§10.3 `INDUSTRY_OPEN`、§12.1 落点字段、§14.2 超载目标格）、journal.md、waymarks.md、races.md、ruins.md、blueprints.md、fluid-sim.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 64（新消息；B59–B62 无新增，B63 新增 `emote`，B64 无新增）
+> 素材来源：project-mc/server/protocol.js（**92** 常量实测；Build 33 新增 `world_ready` / `world_resumed`，Build 34–36 新增 31 条房间账本与自动化消息，Build 38 新增 `team_*` / `teams`，Build 51–53 新增 `industry_*` / `magic_cast` / `magic_effect` / `hopper_filter` / `harvest_output`，B63 新增 `emote`；Build 65–66 无新增消息，只加传输上限与输入守卫；`C2S_TYPES` 登记全部 C2S 消息）、project-mc/server/room.js（队伍会话内存 / `player.rtt` 透传 / `sendTo` 单一出向漏斗 / 额外内容权威清单 / `tickIndustrySweep` / `onMagicCast` / B65 权限与坐标校验 / B66 y 范围守卫）、project-mc/server/index.mjs（S11 版本协商 / S12 心跳热读 / B36 `flowSweep` / B38 `GET /api/stats` / B65 WS 上限与 Origin 校验）、project-mc/server/ratelimit.js（八连接级档 + `skinFetch`、显式豁免表、`misc` 兜底）、project-mc/server/stats.js（60 点环形缓冲 / 空房回收）、project-mc/server/flow.js、server/furnace.js（B36 两条同步路径）、project-mc/server/industry.js、server/magic.js（B51 起两端共用纯函数）、project-mc/src/content/ExtraContent.js（清单规范化与能力协商）、project-mc/src/player/TntSystem.js（B48 点燃与合批）、project-mc/src/net/netMessage.js（`parseServerMessage` / `isNetBlockPos` / `isValidNetBlockId`）、project-mc/docs/agent-notes/multiplayer.md（架构、协议、B36 F-1/F-2、B38 L1/L2/L3、B48、B65/B66 加固）、docs/agent-notes/extra-content.md（§6.4 LAN 权威、§10.3 `INDUSTRY_OPEN`、§12.1 落点字段、§14.2 超载目标格）、docs/agent-notes/progression.md、docs/agent-notes/world.md、project-mc/README.md（已知限制）、project-mc/src/net/NetworkManager.js、project-mc/src/net/netStats.js；GitHub Releases alpha-build-10 / 14 / 18 / 21 / 26、beta-build-32 ~ 66（新消息；B59–B62 无新增，B63 新增 `emote`，B64 无新增，B65/B66 无新增）

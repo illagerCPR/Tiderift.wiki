@@ -103,4 +103,4 @@
 - **append-only 纪律**:方块 / 物品 id 只增不改不插,存档数值 id 兼容是世界连续性的工程底线。
 - **机制刻意差异(勿回退)**:天域默认永昼、复潮后解除(`aetherDusk` 单机只信存档字段,防跨存档泄漏);哭嚎者补位空域生态(没有恶魂是有意的);创造 / 旁观对所有生物不可激怒;纹章佩戴严格门控 `finaleDone`,不触碰终局前难度。
 
-> 素材来源:project-mc/docs/worldview.md(总纲,核对至 Alpha Build 23)、docs/aether-storyline.md(天域篇)、docs/whale-barrow-design.md;GitHub Releases alpha-build-14 ~ alpha-build-19 发布说明;src/world/steles.js、src/world/finale-tide.js
+> 素材来源:project-mc/docs/worldview.md(总纲,核对至 Alpha Build 23)、docs/archives/narrative-design.md(天域篇)、docs/archives/narrative-design.md;GitHub Releases alpha-build-14 ~ alpha-build-19 发布说明;src/world/steles.js、src/world/finale-tide.js

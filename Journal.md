@@ -78,4 +78,4 @@
 - [存档格式](Save-Formats) —— 游记字段的存储结构
 - [网络协议](Network-Protocol) —— 共享标记的房间账本
 
-> 素材来源：project-mc/docs/agent-notes/journal.md、phenomena.md、docs/archives/new-horizon-plan-b34.md §三、src/core/Journal.js、src/ui/JournalScreen.js、src/player/Game.js（N 键接线）、server/protocol.js（`journal_marker*`）、tests/journal-unit.mjs、server/test-journal.mjs、GitHub Release beta-build-34 / beta-build-37
+> 素材来源：project-mc/docs/agent-notes/progression.md、progression.md、docs/archives/build-plans.md §三、src/core/Journal.js、src/ui/JournalScreen.js、src/player/Game.js（N 键接线）、server/protocol.js（`journal_marker*`）、tests/gameplay-systems.mjs、server/tests/room-ledgers.mjs、GitHub Release beta-build-34 / beta-build-37

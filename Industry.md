@@ -34,7 +34,7 @@
 - **效率 = min(1, 供给 / 需求)**，全网同一口径：接的机器越多、锅炉越少，整条轴一起变慢；缺压时不是某台机器停，而是**全网按同一效率降速**（截图中机器界面显示的效率与压力表读到的是同一个数）。
 - **不储能量、不攒欠账**：熄火即停，重新点火从当前进度继续；服务器也不会追赶离线生产。
 - **环路安全**：网络是 BFS 去重，节点只计一次。
-- **两道上限会拒绝放置**，而不是悄悄截断：每房间（单机按维度）最多 **512** 个潮工方块，单个机械网络最多 **128** 节点。会被退回并提示。
+- **两道上限会拒绝放置**，而不是悄悄截断：每房间（单机按维度）最多 **512** 个潮工方块，单个机械网络最多 **128** 节点。会被退回并提示。联机时单条 `block_set` 与批量 `block_set_batch` 共用同一放置闸门（Build 65），批量通道不能绕过上限。
 - **拨通离合闸仍可能并出超限网络**：这时整网停转，压力表会指着超限与断路位置——这是有意的，别把它当 bug。
 - **断网保温**：拆断一节轴只让被切断的那一边失去供给，另一侧继续生产；断开期间下游进度**保温**（不推进也不回退），上游锅炉照常燃烧，重新接通后接着做。
 
@@ -131,4 +131,4 @@
 - [存档格式](Save-Formats) —— `extraContent` 与 `dimensionIndustry`
 - [游戏模式](Game-Modes) —— 世界创建时的额外内容选择
 
-> 素材来源：project-mc/README.md §额外内容：魔幻现实（工业：潮工）、§已知限制（额外内容）；project-mc/docs/agent-notes/extra-content.md（§七 R3 / §十 B52 / §十一 B53 / §十四 B56）；project-mc/src/content/industry/defs.js（`BOILER_SUPPLY` / `CRUSHER_DEMAND` / `CUTTER_DEMAND` / `PRESS_DEMAND` / `CRUSH_TIME` / `CUT_TIME` / `PRESS_TIME` / `NETWORK_MAX_NODES` / `INDUSTRY_BLOCK_LIMIT` / `INDUSTRY_TICK_MS`）、src/core/Industry.js、src/player/IndustrySystem.js、src/ui/MachineScreen.js、src/world/structures/tide_workshop.js、server/industry.js、server/room.js（`tickIndustrySweep`）；GitHub Releases beta-build-51 / 52 / 53 / 56
+> 素材来源：project-mc/README.md §额外内容：魔幻现实（工业：潮工）、§已知限制（额外内容）；project-mc/docs/agent-notes/extra-content.md（§七 R3 / §十 B52 / §十一 B53 / §十四 B56）；project-mc/src/content/industry/defs.js（`BOILER_SUPPLY` / `CRUSHER_DEMAND` / `CUTTER_DEMAND` / `PRESS_DEMAND` / `CRUSH_TIME` / `CUT_TIME` / `PRESS_TIME` / `NETWORK_MAX_NODES` / `INDUSTRY_BLOCK_LIMIT` / `INDUSTRY_TICK_MS`）、src/core/Industry.js、src/player/IndustrySystem.js、src/ui/MachineScreen.js、src/world/structures/tide_workshop.js、server/industry.js、server/room.js（`tickIndustrySweep`）；GitHub Releases beta-build-51 / 52 / 53 / 56；beta-build-65（批量放置闸门）

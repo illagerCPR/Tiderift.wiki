@@ -39,6 +39,9 @@ Tiderift 联机采用 thin-host 架构：服务器只做权威账本与消息中
 |---|---|
 | 世界落盘**不含玩家背包/位置** | 落盘是「服务器内存账本 + 磁盘快照」：方块/掉落物/时间会持久化；自然地形由种子确定性生成、无需保存；背包/位置由**玩家档案**单独保存 |
 | 断线自动重连依赖服务器仍在运行 | 重连是回到同一台服务器；服务器重启后需按**相同房间名**重新加入以恢复世界 |
+| 远端方块改动落在尚未加载的区块时只写账本，进入视野/加载区块后才看到 | 进房回放的是整本账本、远处改动落在视距外；逐条同步生成地形会让进房卡顿随改动范围线性增长（Build 66 改为 `World.recordBlockChange`，区块加载时按账本补齐） |
+| 服务器直接丢弃越界坐标的方块/容器/机器改动 | 服务端要求整数坐标、x/z 在 ±3000 万内、y ∈ `[0, 256)`（`CHUNK_HEIGHT`，Build 66）；客户端 `isNetBlockPos` 同口径。否则永远挖不掉的条目会永久留在存档里并反复回放 |
+| 畸形房间名/文件名会被折叠（孤立代理项 → `�`） | 内存房间名与落盘文件名共用 `toWellFormedText` 保证单射（Build 66）；两个只在孤立代理项上不同的房间名会归一为同一个 |
 
 ## 观战与渲染
 
@@ -73,6 +76,20 @@ Tiderift 联机采用 thin-host 架构：服务器只做权威账本与消息中
 | 单机存档里的整炉内容不会随存档迁进联机账本 | 服务器只认自己的账本；进联机后需要重新放料 |
 | 联机下潮候现象的倒计时两端可能差一两帧 | 各端本地推进 `sky.time`，服务器只在 host 改时间/换天时广播；不影响判定与记录 |
 
+## 安全与加固的边界（Build 65–66）
+
+| 现象 | 为什么这么设计 |
+|---|---|
+| 管理面板默认仍**无鉴权**、镜像不内置 TLS、`ws://` 尚无 `wss://` | thin-host 与局域网信任模型未变；B65 只加了 Origin / Content-Type / JSON 校验与过期口令权限收窄，**不是**身份验证，也不替代 TLS。对外暴露前仍须配置管理账号并自行加反代（详见[安全与加固](Security)） |
+| Origin / Content-Type 校验只对浏览器生效 | 非浏览器客户端可以不带或伪造任意头；真正权限仍靠 Bearer token 与 `viewer`/`op` 角色。跨源保护防的是浏览器里的跨站请求，不是恶意脚本 |
+| WS 帧上限（1 MiB）、未握手帧上限（4 KiB / 8 帧）、总连接 256、坏帧 20 次断开 | 防匿名大包/垃圾帧/连接洪泛消耗解析与内存；正常游玩与官方客户端远低于这些上限，触及时会直接断线 |
+| 过期管理口令不能改配置 | 只能续期自身（≤24h）或注销自身，防止过期口令持有者借配置接口提权或替换账号；过期后需在面板自助续期或编辑配置文件后重启 |
+| 远端未加载区块的改动延迟到区块加载才应用 | 只写 `modifiedBlocks` 与派生索引，不 `ensureChunk`；服务器账本已即时更新，新加入者回放拿到同一账本，各端最终一致 |
+| 存档导入会丢弃非法/越界子项而不是整档拒绝 | 深层净化逐类重建（潜影盒 27 槽、红石/游记/航标/遗迹/赛道/蓝图），丢弃项计数并继续导入其余合法数据 |
+| 昵称里的控制字符会被剥掉、截断 16 字符 | 防 ESC 序列/换行伪造终端日志或改写显示；实际显示的昵称可能与输入略有差异 |
+| `localStorage` 被禁用时按「无存档」处理 | iframe 嵌入、隐私模式等场景访问存储直接抛 `SecurityError`；按空槽兜底让主菜单不崩，代价是本次会话读不到/存不了本地档 |
+| 聊天框/按键在界面打开时被门控 | 暂停、死亡、命令面板和容器界面打开时不能开聊天，`controls.enabled=false` 期间不记按键；避免界面操作残留成游戏输入（Build 65） |
+
 ## 部署与容器（Build 50）
 
 | 现象 | 为什么这么设计 |
@@ -82,7 +99,7 @@ Tiderift 联机采用 thin-host 架构：服务器只做权威账本与消息中
 | 镜像不内置 TLS，HTTPS 部署不能只加反向代理 | `lanWsUrl()` 仍硬编码 `ws://`，尚无服务端 TLS 与 `wss://` 推导；在解决这一点前，不建议把管理接口/联机暴露到公网 |
 | 管理面板在 `/admin`，默认仍无鉴权 | 容器包含客户端后 `/` 是游戏而不再是面板；默认开放是局域网信任语义，对外暴露前必须配置管理账号 |
 | 数据卷持久化不等于自动备份 | 世界与配置落在 `/data`，删容器不丢，但删卷（如 `docker compose down -v`）会丢；重要世界应另下载备份 |
-| 镜像不包含测试与文档 | 回归在 CI/源码仓运行，容器只携带运行所需文件；镜像内的冒烟验证不替代全套件 |
+| 镜像不包含测试与文档 | 回归在 CI/源码仓运行，容器只携带运行所需文件；Build 65 起 `client-sim.mjs` 也移出运行镜像，并由回归守卫（`docker-image-files`）；镜像内的冒烟验证不替代全套件 |
 
 ## 额外内容（Build 51–56）
 
@@ -130,4 +147,4 @@ Tiderift 联机采用 thin-host 架构：服务器只做权威账本与消息中
 
 这些边界的共同来源是同一个决定：服务器不重复模拟世界，各端用相同种子本地确定性生成 + 只同步增量。想深挖协议与实现，见 [联机协议](Network-Protocol)、[架构概览](Architecture-Overview)、[确定性世界生成](Deterministic-Worldgen) 与 [服务器内部实现](Server-Internals)。
 
-> 素材来源：README §已知限制（联机）、§Docker 部署；docs/agent-notes/multiplayer.md（阶段 10/11、Idea-2B/4B、B36 F-1/F-2 批次备忘）、journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 已知边界）、docker.md（B50 同源与容器边界）、progress.md（B58 §四：联机会话级、零协议面）；Dockerfile、docker-compose.yml、src/net/lanStatus.js；GitHub Releases beta-build-34 ~ 37 / beta-build-50 / beta-build-58
+> 素材来源：README §已知限制（联机）、§Docker 部署；docs/agent-notes/multiplayer.md（阶段 10/11、Idea-2B/4B、B36 F-1/F-2、B65 安全边界与 B66 远端记账/容器清理）、docs/agent-notes/progression.md（B34–B37 已知边界、B58 §四：联机会话级、零协议面）、docs/agent-notes/infrastructure.md（B50 同源与容器边界、B65 client-sim 移出镜像）、docs/agent-notes/ui.md（locale 与输入门控）、docs/agent-notes/gameplay.md（B65 红石/输入门控）；Dockerfile、docker-compose.yml、src/net/lanStatus.js、server/index.mjs、server/room.js；GitHub Releases beta-build-34 ~ 37 / beta-build-50 / beta-build-58 / beta-build-65 / beta-build-66

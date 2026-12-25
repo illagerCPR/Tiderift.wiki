@@ -36,6 +36,8 @@
 > 在搜索框、聊天框、命令面板输入框等地方**打字不会误触游戏快捷键**（C / E / H / Q / J / N / G / B / P / R / T 全部隔离），输入法合成期间按键也不会被打断（Alpha Build 12）。
 
 > `N` / `G` / `B` / `H` / `O` 五个界面与背包（`E`）、命令面板（`C`）、聊天（`T`）**互斥**：任何一个开着时再按其它界面的键不会叠加打开，按同一个键则合上；`ESC` 一律先关界面。`P`（灵魂出窍）需要先关掉命令面板才能操作相机——面板打开时会暂停游戏并禁用输入。
+>
+> **Build 65 输入门控补全**：暂停、死亡、暂停菜单、命令面板或其它输入阻挡界面打开时**聊天也不能打开**；聊天框里按 ESC 只关闭聊天，不会冒泡去开暂停菜单；`controls.enabled=false`（容器/背包等界面打开）期间不记录新按键，`keyup` 始终清理，因此界面关掉后不会残留 WASD/Space 移动。门/床/活板门等形制方块放置失败会原地中止，不再落入普通放置并扣掉物品。
 
 > 按住 `Tab` 期间切窗口，面板会自动收起（否则松开 `Tab` 的事件收不到会卡在显示态）。`F3` 与常规信息栏同角落，打开时信息栏自动让位。
 
@@ -98,4 +100,4 @@
 - [游戏模式](Game-Modes) —— 创造 / 生存 / 旁观三种模式
 - [联机指南](Multiplayer-Guide) —— 局域网开房、加入与联机玩法
 
-> 素材来源：project-mc/README.md §操作说明/§局域网联机、project-mc/src/player/Game.js（键位接线：`O` 表情窗口、`C` 命令面板、`H` 手册）、project-mc/src/player/constants.js 与 Physics.js（蹲伏眼高/碰撞/移速/防坠边）、project-mc/docs/agent-notes/movement.md（B62 蹲伏全节）、docs/agent-notes/animation.md（B63 表情包络与联机）、docs/agent-notes/ui-misc.md §JEI 伴随面板、§Build 5/6/7/10/12/20 批次备忘（Esc 关闭背包、语言切换入口、Q 丢弃、输入隔离、F5 三视角/F6 保存）、B38 L1（Tab 列表）、B41 M1（灵魂出窍 P）、B42（设置更名）、B49（F3 调试屏）、project-mc/docs/agent-notes/progress.md（B58 手册 `H` 键与界面互斥）
+> 素材来源：project-mc/README.md §操作说明/§局域网联机、project-mc/src/player/Game.js（键位接线：`O` 表情窗口、`C` 命令面板、`H` 手册）、project-mc/src/player/Controls.js（B65 按键残留门控）、project-mc/src/ui/ChatBox.js（B65 聊天门控）、project-mc/src/player/InteractionController.js（B65 形制放置中止）、project-mc/src/player/constants.js 与 Physics.js（蹲伏眼高/碰撞/移速/防坠边）、project-mc/docs/agent-notes/gameplay.md（B62 蹲伏全节）、project-mc/docs/agent-notes/rendering-animation.md（B63 表情包络与联机）、project-mc/docs/agent-notes/ui.md（JEI 伴随面板、Build 5/6/7/10/12/20 批次备忘、B38 L1 Tab 列表、B41 M1 灵魂出窍、B42 设置更名、B49 F3 调试屏、B65 输入门控）、project-mc/docs/agent-notes/progression.md（B58 手册 `H` 键与界面互斥）；GitHub Releases beta-build-44 ~ 65

@@ -107,4 +107,4 @@
 - **复潮控件仅天域显示**：单机可复潮切换 / 一键还原（解除或恢复永昼）；联机为服务器权威，面板按钮禁用并提示。
 - **终局演出调试按钮**（Alpha Build 20 起全维度可用）：预览 60 秒「四界同潮」演出；复潮控件仍仅天域。
 
-> 素材来源：project-mc/docs/agent-notes/ui-misc.md（「命令面板（作弊系统）」节全节、Build 7 批次备忘——怪物名改走名称字典、B41 M1 灵魂出窍、B42 三段式布局）、docs/agent-notes/progress.md（B62 §十一 命令面板「解锁 / 锁定」）；tests/build62-progress-lock.mjs（24 断言）；project-mc/src/ui/CommandPanel.js；project-mc/README.md（特性列表「命令面板」条目、操作说明键位表 C / ESC、局域网联机节「游戏内命令」）；GitHub Releases alpha-build-14 / 15 / 19 / 20（维度检查卡 / 探索列表 / 终局调试）、beta-build-41 / 42
+> 素材来源：project-mc/docs/agent-notes/ui.md（「命令面板（作弊系统）」节全节、Build 7 批次备忘——怪物名改走名称字典、B41 M1 灵魂出窍、B42 三段式布局）、docs/agent-notes/progression.md（B62 §十一 命令面板「解锁 / 锁定」）；tests/gameplay-systems.mjs（24 断言）；project-mc/src/ui/CommandPanel.js；project-mc/README.md（特性列表「命令面板」条目、操作说明键位表 C / ESC、局域网联机节「游戏内命令」）；GitHub Releases alpha-build-14 / 15 / 19 / 20（维度检查卡 / 探索列表 / 终局调试）、beta-build-41 / 42

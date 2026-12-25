@@ -112,4 +112,4 @@
 - [生物图鉴](Mobs) —— 击杀经验与掉落来源
 - [联机指南](Multiplayer-Guide) —— 联机死亡与拾取规则
 
-> 素材来源：project-mc/docs/agent-notes/survival-items.md（P1 盔甲/经验、P2 床、P3 滑翔与摔落、B42 自动跳跃、B48 开门/小台阶/TNT）、project-mc/README.md；Build 30 水中上岸/氧气口径（`src/player/Physics.js` WATER_EXIT_BOOST、`src/core/AirSupply.js`）、Build 33 床重生点保留修复（`tests/game-behavior.mjs` B32-7/8 断言实跑）、Build 42/48 台阶与开门（`src/core/blockShape.js`、`BlockDefs.regDoorFamily` 的 `passable`）、`docs/agent-notes/worldgen-structures.md`（B48 双格床）
+> 素材来源：project-mc/docs/agent-notes/gameplay.md（P1 盔甲/经验、P2 床、P3 滑翔与摔落、B42 自动跳跃、B48 开门/小台阶/TNT）、project-mc/README.md；Build 30 水中上岸/氧气口径（`src/player/Physics.js` WATER_EXIT_BOOST、`src/core/AirSupply.js`）、Build 33 床重生点保留修复（`tests/game-behavior.mjs` B32-7/8 断言实跑）、Build 42/48 台阶与开门（`src/core/blockShape.js`、`BlockDefs.regDoorFamily` 的 `passable`）、`docs/agent-notes/world.md`（B48 双格床）

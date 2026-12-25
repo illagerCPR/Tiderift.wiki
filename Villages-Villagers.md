@@ -104,4 +104,4 @@
 - [管理面板](Admin-Panel) —— 联机房主可开关怪物生成
 - [多人游戏指南](Multiplayer-Guide) —— 联机中的村庄与交易同步
 
-> 素材来源：project-mc/README.md、docs/agent-notes/worldgen-structures.md、mobs-entities.md、tests/loot-determinism.mjs
+> 素材来源：project-mc/README.md、docs/agent-notes/world.md、gameplay.md、tests/worldgen.mjs

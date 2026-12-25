@@ -51,13 +51,13 @@ Tiderift 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，B
 | 情况 | 做法 |
 |---|---|
 | flex 行、文本对齐、grid 自动排布、逻辑属性（`margin-inline-*` / `border-inline-start-width`） | `dir` 一键镜像；游戏 UI 绝大多数布局是 flex 行 + 居中，主体镜像因此自动完成 |
-| 贴边常驻元素（主菜单版本号与许可入口、HUD 版本号、InfoBar、DebugScreen、ChatBox 与输入框、NoticeBanner） | 物理 `left/right` 不会被 `dir` 镜像，必须用 `anchorToSide(el, 'left'|'right', offset)` 登记「逻辑边 + 偏移」，方向变化时换边并置对侧 `auto` |
+| 贴边常驻元素（主菜单版本号与许可入口、HUD 版本号、InfoBar、DebugScreen、ChatBox 与输入框、NoticeBanner） | 物理 `left/right` 不会被 `dir` 镜像，必须用 `anchorToSide(el, 'left'\|'right', offset)` 登记「逻辑边 + 偏移」，方向变化时换边并置对侧 `auto` |
 | 槽位顺序类（HUD 快捷栏、背包两条快捷栏行） | 用 `pinLtr(el)` 钉死 `dir="ltr"`——否则槽位 1 会被排到最右边，而数字键 1 仍选第一个槽 |
 | 用户内容（聊天输入框、昵称/房间名输入框、聊天消息逐条） | `autoDirection(el)` / `dir="auto"`，跟随内容语言；IP/种子输入框直接 `dir="ltr"`（技术串不该跟着翻） |
 | NoticeBanner 左侧强调边 | `border-inline-start-width` 逻辑属性，跟着方向走 |
 | **不要镜像 canvas 里的文字** | 物品图标、`RemoteHotbarSprite` 这类 canvas 2D 字形排布是另一套，强行镜像会把图标弄反；已写进 README 已知限制 |
 
-回归 `tests/build63-rtl.mjs`（61 断言）用最小 `document` 桩驱动 `applyLocaleDirection`，断言锚点在 ltr/rtl 之间换边、监听器只在变化时触发，并对源码做绊线（贴边元素不得再写死 `left:10px`）。
+回归 `tests/ui.mjs`（61 断言）用最小 `document` 桩驱动 `applyLocaleDirection`，断言锚点在 ltr/rtl 之间换边、监听器只在变化时触发，并对源码做绊线（贴边元素不得再写死 `left:10px`）。
 
 ## 相关页面
 
@@ -65,4 +65,4 @@ Tiderift 界面支持 **11 种语言**（Alpha Build 5 引入本地化系统，B
 - [方块图鉴](Blocks) / [物品图鉴](Items) / [生物图鉴](Mobs) —— 名称已按语言切换
 - [踩坑备忘集](Known-Pitfalls) —— i18n 批次踩坑
 
-> 素材来源：GitHub Releases（illagerCPR/Tiderift，alpha-build-5 / 6 / 7 / 9 / 13、beta-build-34 ~ 64 发布说明；B51–B56 两批各扩 ten-语文案（机器原因码、施法失败码、残片与进阶 lore、回响碑文）与 en 键 678 → **825**；B58 教程 12 章正文 + 成就 19 项名称与说明再 +100 → **925**；B59–B63 光效开关 / 蹲伏 / 表情 / 进度锁 / README 文案再 +18 → **943**）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/direction.js（RTL 唯一收口点）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；源码实测（en **943** 键 / names **322** 条 ×11 列）；project-mc/docs/agent-notes/ui-misc.md（Build 5 / 6 / 7 / 9 / 13 批次备忘、B63 RTL 全节）、journal.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 新文案）、ui-misc.md（B42 更名 / B43 导入文案 / B49 面板）；tests/build63-rtl.mjs（61 断言）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）
+> 素材来源：GitHub Releases（illagerCPR/Tiderift，alpha-build-5 / 6 / 7 / 9 / 13、beta-build-34 ~ 64 发布说明；B51–B56 两批各扩 ten-语文案（机器原因码、施法失败码、残片与进阶 lore、回响碑文）与 en 键 678 → **825**；B58 教程 12 章正文 + 成就 19 项名称与说明再 +100 → **925**；B59–B63 光效开关 / 蹲伏 / 表情 / 进度锁 / README 文案再 +18 → **943**）；project-mc/src/i18n/（index.js / names.js / name.js）、src/ui/direction.js（RTL 唯一收口点）、src/ui/itemName.js、src/ui/LanguageScreen.js、src/core/Settings.js；源码实测（en **943** 键 / names **322** 条 ×11 列）；project-mc/docs/agent-notes/ui.md（Build 5 / 6 / 7 / 9 / 13 批次备忘、B63 RTL 全节）、progression.md（B34–B37 新文案）、ui.md（B42 更名 / B43 导入文案 / B49 面板）；tests/ui.mjs（61 断言）；project-mc/README.md（特性列表「多语言界面」条目、已知限制）

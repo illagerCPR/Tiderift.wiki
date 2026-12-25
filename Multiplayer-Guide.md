@@ -56,7 +56,7 @@
 | 鉴权 | 可设管理口令，支持口令过期、多账号与 token 轮换，操作留日志 |
 | 白名单与 op | 按房间配置准入白名单与 op 权限名单 |
 | 房间设置开关 | 按房间开关 PVP 与怪物生成，服务器权威、改完即生效 |
-| 聊天/方块限速 | 令牌桶限速防刷屏刷包（七连接级档 + 按 IP 的皮肤拉取档），超速消息丢弃并在面板统计 |
+| 聊天/方块限速 | 令牌桶限速防刷屏刷包（八个连接级档，含 `misc` 兜底 + 按 IP 的皮肤拉取档），超速消息丢弃并在面板统计 |
 
 > 联机模式**不写本地存档**：世界状态由服务器落盘，你的背包/位置等玩家档案由服务器单独保存。
 
@@ -176,7 +176,7 @@ docker run -d --name tiderift \
 
 服务器内置 Web 管理面板：开房机浏览器打开 `http://127.0.0.1:3001/`（其他电脑用 `http://<服务器IP>:3001/`）。可以做状态总览、修改配置（修改即生效并写入 `server/config.json`，重启保留）、全服公告、踢人、清理掉落物、删除房间、下载世界备份、按房间开关 PVP/怪物生成、配置白名单与管理账号等。默认无鉴权（面向局域网信任环境），需要时可在面板设置管理口令——详见 [管理面板](Admin-Panel) 与 [服主运维](Server-Hosting)。
 
-服主若想验证部署，可运行 `./server/run-all-tests.sh` 一键回归（详见 [测试指南](Testing-Guide)）。
+服主若想验证部署，可运行 `./server/tests/run-all-tests.sh`（即 `npm test`）一键回归（详见 [测试指南](Testing-Guide)）。联机安全边界（WS 帧/连接上限、Origin 校验、限速九项、管理接口守卫）见[安全与加固](Security)，默认无鉴权/无 TLS 的取舍见[联机已知限制](Multiplayer-Limitations)。
 
 ## 深入阅读
 
@@ -185,4 +185,4 @@ docker run -d --name tiderift \
 - [架构概览](Architecture-Overview)、[联机协议](Network-Protocol)：thin-host 架构与消息协议（面向开发者）
 - [存档格式](Save-Formats)：世界落盘与玩家档案的数据格式
 
-> 素材来源：README §局域网联机（§1–4）；docs/agent-notes/multiplayer.md（阶段 5/6/10/11、Idea-3C/4A/4B、B36 F-1/F-2 批次备忘）；journal.md / waymarks.md / races.md / blueprints.md / ruins.md / phenomena.md（B34–B37 联机语义）；`src/ui/SkinScreen.js`（拉取候选回退链）、`src/entity/PlayerSkin.js`（来源与持久化）、`src/net/NetworkManager.js`（上报/应用/重连握手/房间账本 pending 缓存）、`src/net/lanStatus.js`（默认服务器设置）、`server/index.mjs`（`/api/skin/` 代理三跳、`flowSweep`）、`server/room.js`（`skin_set` 与房间共享账本）；GitHub Releases alpha-build-18（FINALE_STATE）/ 21（skin_set）/ 23（LAN 状态组件）/ 24（默认服务器设置交互）/ beta-build-33（重连握手与同步修复）/ 34 ~ 36（房间账本与伺服权威搬运）
+> 素材来源：README §局域网联机（§1–4）；docs/agent-notes/multiplayer.md（阶段 5/6/10/11、Idea-3C/4A/4B、B36 F-1/F-2 批次备忘）；progression.md（B34–B37 联机语义）；`src/ui/SkinScreen.js`（拉取候选回退链）、`src/entity/PlayerSkin.js`（来源与持久化）、`src/net/NetworkManager.js`（上报/应用/重连握手/房间账本 pending 缓存）、`src/net/lanStatus.js`（默认服务器设置）、`server/index.mjs`（`/api/skin/` 代理三跳、`flowSweep`）、`server/room.js`（`skin_set` 与房间共享账本）；GitHub Releases alpha-build-18（FINALE_STATE）/ 21（skin_set）/ 23（LAN 状态组件）/ 24（默认服务器设置交互）/ beta-build-33（重连握手与同步修复）/ 34 ~ 36（房间账本与伺服权威搬运）；beta-build-65 / 66（安全边界与测试入口迁移）

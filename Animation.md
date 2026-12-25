@@ -132,4 +132,4 @@ B44 第二轮把每类型一个合并网格拆成 `group → bodyRoot → 关节
 - **玩家死亡倒地未做**：死亡界面会隐藏模型
 - 死亡动画只对怪物生效（玩家由死亡界面接管）
 
-> 素材来源：src/entity/anim/HumanoidAnimator.js、MobRig.js、MobAnimator.js、YawTurn.js、DeathPose.js、src/render/fpHandPose.js、FirstPersonHand.js、src/entity/{RemotePlayer,LocalPlayerModel,Mob,MobManager}.js、docs/agent-notes/animation.md（B44/B45/B46/B47/B49 节、B63 表情 12.5 节）、docs/agent-notes/movement.md（B62 蹲伏）、docs/agent-notes/mobs-entities.md、GitHub Releases beta-build-44 ~ 47
+> 素材来源：src/entity/anim/HumanoidAnimator.js、MobRig.js、MobAnimator.js、YawTurn.js、DeathPose.js、src/render/fpHandPose.js、FirstPersonHand.js、src/entity/{RemotePlayer,LocalPlayerModel,Mob,MobManager}.js、docs/agent-notes/rendering-animation.md（B44/B45/B46/B47/B49 节、B63 表情 12.5 节）、docs/agent-notes/gameplay.md（B62 蹲伏）、GitHub Releases beta-build-44 ~ 47

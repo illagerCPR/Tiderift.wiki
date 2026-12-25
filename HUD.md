@@ -83,4 +83,4 @@ F3 在浏览器里默认是「查找下一个」，游戏运行时已吞掉该�
 - 开局批量解锁（基础操作章、额外内容引导章）**静默**，不弹横幅——只有后续满足条件的章节才弹。
 - 横幅是纯展示层：不点、不挡鼠标，也不进协议与存档。
 
-> 素材来源：src/ui/InfoBar.js、src/ui/Hud.js、src/core/DebugInfo.js、src/ui/DebugScreen.js、src/ui/PlayerListScreen.js、src/version.js、src/ui/NoticeBanner.js、src/core/NoticeQueue.js、src/ui/GuideScreen.js、docs/agent-notes/ui-misc.md（B38 L1 / B49 节）、docs/agent-notes/multiplayer.md（B38 L1 节）、docs/agent-notes/progress.md（B58 横幅与手册）、GitHub Releases beta-build-38 / 49 / 58
+> 素材来源：src/ui/InfoBar.js、src/ui/Hud.js、src/core/DebugInfo.js、src/ui/DebugScreen.js、src/ui/PlayerListScreen.js、src/version.js、src/ui/NoticeBanner.js、src/core/NoticeQueue.js、src/ui/GuideScreen.js、docs/agent-notes/ui.md（B38 L1 / B49 节）、docs/agent-notes/multiplayer.md（B38 L1 节）、docs/agent-notes/progression.md（B58 横幅与手册）、GitHub Releases beta-build-38 / 49 / 58

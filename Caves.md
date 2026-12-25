@@ -58,4 +58,4 @@
 | [下界](Nether) | 黑曜石传送门通往的维度 |
 | [多维度与传送门](Dimensions-Portals) | 传送门搭建与通行 |
 
-> 素材来源：project-mc/README.md（特性列表、体素光照）；docs/agent-notes/worldgen-structures.md（W 批次）；src/world/terrain.js（洞穴雕刻与岩浆池缘黑曜石）；tests/cave-determinism.mjs
+> 素材来源：project-mc/README.md（特性列表、体素光照）；docs/agent-notes/world.md（W 批次）；src/world/terrain.js（洞穴雕刻与岩浆池缘黑曜石）；tests/worldgen.mjs
